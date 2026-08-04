@@ -9,10 +9,388 @@
   <meta name="apple-mobile-web-app-title" content="عاداتي برو">
   <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  
+  <!-- SEO Meta Tags -->
   <title>عاداتي برو — متتبع العادات الاحترافي</title>
+  <meta name="description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح مع إحصائيات متقدمة وتقارير أسبوعية">
+  <meta name="keywords" content="عادات, تتبع العادات, إنتاجية, تطوير الذات, روتين يومي, عاداتي برو">
+  <meta name="author" content="عاداتي برو">
+  <meta name="robots" content="index, follow">
+  
+  <!-- Open Graph / Social Media -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="عاداتي برو — متتبع العادات الاحترافي">
+  <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح">
+  <meta property="og:locale" content="ar_AR">
+  
+  <!-- Security: Content Security Policy -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob:; worker-src 'self' blob:;\">
+  
+  <!-- PWA: Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        // Register service worker for offline support
+        const swCode = `
+          const CACHE_NAME = 'habits-pro-v1';
+          const urlsToCache = ['./'];
+          
+          self.addEventListener('install', (event) => {
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.addAll(urlsToCache))
+            );
+            self.skipWaiting();
+          });
+          
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(
+              caches.keys().then((cacheNames) => 
+                Promise.all(cacheNames.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)))
+              )
+            );
+            self.clients.claim();
+          });
+          
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+              caches.match(event.request).then((cached) => cached || fetch(event.request))
+            );
+          });
+        `;
+        const blob = new Blob([swCode], {type: 'application/javascript'});
+        const swUrl = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(swUrl)
+          .then(() => console.log('✅ Service Worker registered'))
+          .catch((err) => console.error('❌ SW registration failed:', err));
+      });
+    }
+  </script>
+  
+  <!-- Preconnect & Performance -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="data:application/manifest+json;base64,eyJuYW1lIjoiXGQ4XGRGXFw5NVxcZFw5XFxkOFwxNlxkRlw4XFxkOFwxNlxkOFwxNlxkOFwxNiIsInNob3J0X25hbWUiOiJcZDhcZEZcXDk1XFxkXDlcXGQ4XDE2XFxkRlw4XFxkOFwxNlxkOFwxNlxkOFwxNiIsInN0YXJ0X3VybCI6Ii4iLCJkaXNwbGF5Ijoic3RhbmRhbG9uZSIsImJhY2tncm91bmRfY29sb3IiOiIjRjJGMkY3IiwidGhlbWVfY29sb3IiOiIjRjJGMkY3IiwiaWNvbnMiOltdfQ==">
+  
   <style>
     /* ============================================
-       Foundation (same as v2)
+       Celebration Effects - Confetti Animation
+       ============================================ */
+    @keyframes confetti-fall {
+      0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+    @keyframes confetti-shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-10px) rotate(-10deg); }
+      75% { transform: translateX(10px) rotate(10deg); }
+    }
+    @keyframes pulse-success {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.1); opacity: 0.8; }
+    }
+    @keyframes bounce-in {
+      0% { transform: scale(0.3); opacity: 0; }
+      50% { transform: scale(1.05); }
+      70% { transform: scale(0.9); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes slide-up-fade {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes glow {
+      0%, 100% { box-shadow: 0 0 5px var(--success), 0 0 10px var(--success); }
+      50% { box-shadow: 0 0 20px var(--success), 0 0 30px var(--success); }
+    }
+    
+    .confetti-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9999;
+      overflow: hidden;
+    }
+    .confetti-piece {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      background: var(--accent);
+      animation: confetti-fall 3s ease-out forwards;
+      border-radius: 2px;
+    }
+    .celebration-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(52, 199, 89, 0.15) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 9998;
+      animation: pulse-success 1s ease-in-out;
+    }
+    .streak-fire {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      background: linear-gradient(135deg, #FF9500, #FF3B30);
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      animation: glow 2s ease-in-out infinite;
+    }
+    .achievement-badge {
+      position: relative;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--gold, #FFD60A), var(--orange));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 24px rgba(255, 214, 10, 0.4);
+      animation: bounce-in 0.6s var(--spring);
+    }
+    .achievement-badge svg {
+      width: 32px;
+      height: 32px;
+      stroke: #fff;
+      stroke-width: 2;
+      fill: none;
+    }
+    
+    /* Toast Notifications Enhanced */
+    .toast-container {
+      position: fixed;
+      bottom: calc(var(--safe-bottom) + 100px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 340px;
+      width: 90%;
+    }
+    .toast {
+      background: var(--card-elevated, var(--card));
+      backdrop-filter: saturate(180%) blur(24px);
+      -webkit-backdrop-filter: saturate(180%) blur(24px);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+      border: 0.5px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      animation: slide-up-fade 0.3s var(--ease-out);
+      max-width: 100%;
+    }
+    .toast.success {
+      border-left: 4px solid var(--success);
+    }
+    .toast.error {
+      border-left: 4px solid var(--danger);
+    }
+    .toast.warning {
+      border-left: 4px solid var(--warning);
+    }
+    .toast.info {
+      border-left: 4px solid var(--accent);
+    }
+    .toast-icon {
+      width: 24px;
+      height: 24px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+    }
+    .toast.success .toast-icon {
+      background: rgba(52, 199, 89, 0.15);
+      color: var(--success);
+      animation: pulse-success 1s ease-in-out;
+    }
+    .toast.error .toast-icon {
+      background: rgba(255, 59, 48, 0.15);
+      color: var(--danger);
+    }
+    .toast.warning .toast-icon {
+      background: rgba(255, 149, 10, 0.15);
+      color: var(--warning);
+    }
+    .toast.info .toast-icon {
+      background: rgba(0, 122, 255, 0.15);
+      color: var(--accent);
+    }
+    .toast-message {
+      flex: 1;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.4;
+    }
+    .toast-close {
+      width: 20px;
+      height: 20px;
+      opacity: 0.5;
+      transition: opacity 0.2s;
+    }
+    .toast-close:hover {
+      opacity: 1;
+    }
+    
+    /* Progress Chart Styles */
+    .progress-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 60px;
+      padding: 8px;
+      background: var(--card-2);
+      border-radius: var(--radius-sm);
+    }
+    .chart-bar {
+      flex: 1;
+      background: linear-gradient(to top, var(--accent), var(--purple));
+      border-radius: 4px 4px 0 0;
+      transition: height 0.4s var(--ease-out);
+      position: relative;
+      min-height: 4px;
+    }
+    .chart-bar:hover {
+      opacity: 0.8;
+    }
+    .chart-bar::before {
+      content: attr(data-value);
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-2);
+      padding: 2px 4px;
+      background: var(--card);
+      border-radius: 4px;
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+    .chart-bar:hover::before {
+      opacity: 1;
+    }
+    .chart-labels {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 8px;
+      font-size: 9px;
+      color: var(--text-3);
+      font-weight: 600;
+    }
+    
+    /* Smooth theme transitions */
+    html {
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+    body {
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+    
+    /* Loading shimmer effect */
+    .shimmer {
+      background: linear-gradient(90deg, var(--card-2) 25%, var(--card-3) 50%, var(--card-2) 75%);
+      background-size: 200% 100%;
+      animation: shimmer-loading 1.5s infinite;
+      border-radius: var(--radius-sm);
+    }
+    @keyframes shimmer-loading {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    
+    /* Ripple effect for buttons */
+    .ripple {
+      position: relative;
+      overflow: hidden;
+    }
+    .ripple::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      background: rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      transition: width 0.6s, height 0.6s;
+    }
+    .ripple:active::after {
+      width: 300px;
+      height: 300px;
+    }
+
+    /* ============================================
+       Accessibility: Reduced Motion
+       ============================================ */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .confetti-container, .celebration-overlay {
+        display: none !important;
+      }
+    }
+    
+    /* ============================================
+       Skip Link for Accessibility
+       ============================================ */
+    .skip-link {
+      position: absolute;
+      top: -100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--accent);
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      z-index: 9999;
+      transition: top 0.3s ease;
+      text-decoration: none;
+    }
+    .skip-link:focus {
+      top: 16px;
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    
+    /* ============================================
+       Loading State Skeleton
+       ============================================ */
+    .skeleton {
+      background: linear-gradient(90deg, var(--card-2) 25%, var(--card-3) 50%, var(--card-2) 75%);
+      background-size: 200% 100%;
+      animation: skeleton-loading 1.5s infinite;
+      border-radius: var(--radius-sm);
+    }
+    @keyframes skeleton-loading {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    
+    /* ============================================
+       Foundation
        ============================================ */
     *, *::before, *::after {
       box-sizing: border-box; margin: 0; padding: 0;
@@ -174,6 +552,7 @@
       background: var(--card); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 12px;
       box-shadow: var(--shadow-card); transition: transform 0.2s var(--spring);
       animation: cardEnter 0.4s var(--ease-out) backwards; position: relative; overflow: hidden;
+      content-visibility: auto; contain-intrinsic-size: 0 100px;
     }
     .habit-card:active { transform: scale(0.985); }
     .habit-card::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 3px; background: var(--habit-color, var(--accent)); opacity: 0.9; }
@@ -363,8 +742,11 @@
     /* Toast */
     .toast { position: fixed; top: calc(var(--safe-top) + 16px); left: 50%; transform: translateX(-50%) translateY(-130%); background: var(--text); color: var(--bg); padding: 12px 20px; border-radius: 100px; font-size: 14px; font-weight: 600; box-shadow: 0 10px 32px rgba(0,0,0,0.25); z-index: 300; transition: transform 0.4s var(--spring); max-width: 90%; text-align: center; display: flex; align-items: center; gap: 8px; }
     .toast.show { transform: translateX(-50%) translateY(0); }
-    .toast-icon { width: 18px; height: 18px; background: var(--success); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 800; }
+    .toast-icon { width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 800; }
+    .toast:not(.error):not(.success) .toast-icon { background: var(--success); }
     .toast.error .toast-icon { background: var(--danger); }
+    .toast.success .toast-icon { background: var(--green); animation: pulse 0.6s var(--spring); }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
     .toast-action {
       background: var(--accent);
       color: #fff;
@@ -500,7 +882,10 @@
   </style>
 </head>
 <body>
-  <svg width="0" height="0" style="position:absolute">
+  <!-- Accessibility: Skip Link -->
+  <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
+  
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
         <stop offset="0%" stop-color="#34C759"/>
@@ -508,9 +893,12 @@
       </linearGradient>
     </defs>
   </svg>
-
+  
+  <!-- Loading State -->
+  <div id="app-loading" class="skeleton" style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9999;"></div>
+  
   <!-- Header -->
-  <header class="header" role="banner">
+  <header class="header" role="banner" aria-label="رأس الصفحة">
     <div class="header-top">
       <div class="header-greeting">
         <div class="greeting-label" id="greetingLabel">صباح الخير</div>
@@ -545,7 +933,7 @@
   </div>
 
   <!-- Main views -->
-  <main id="mainContent" role="main">
+  <main id="main-content" role="main" aria-label="المحتوى الرئيسي">
     <div id="homeView">
       <div class="list-header" id="listHeader" style="display:none">
         <div class="list-title">عاداتي</div>
@@ -801,16 +1189,32 @@
     <div class="sort-option" data-sort="created"><span>الأحدث</span><svg class="sort-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
   </div>
 
-  <!-- Toast -->
-  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"><div class="toast-icon">✓</div><span id="toastText"></span></div>
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+  
+  <!-- Legacy Toast (for backward compatibility) -->
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" style="display:none;">
+    <div class="toast-icon">✓</div>
+    <span id="toastText"></span>
+  </div>
 
-  <script>
+  <script defer>
   (function() {
     'use strict';
 
     /* ============================================
        عاداتي برو v3.0 — 17 ميزة متقدمة
        ============================================ */
+    
+    // Remove loading skeleton when DOM is ready
+    window.addEventListener('DOMContentLoaded', function() {
+      const loadingEl = document.getElementById('app-loading');
+      if (loadingEl) {
+        loadingEl.style.opacity = '0';
+        loadingEl.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => loadingEl.remove(), 300);
+      }
+    });
 
     const STORAGE_KEY = 'loopHabitTracker.v3';
     const SETTINGS_KEY = 'loopHabitTracker.settings';
@@ -1072,8 +1476,75 @@
             g.gain.setValueAtTime(0.1, ctx.currentTime);
             g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
             o.start(); o.stop(ctx.currentTime + 0.12);
+          } else if (type === 'achievement') {
+            // Celebration sound for achievements
+            [523, 659, 784, 1047].forEach((freq, i) => {
+              setTimeout(() => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.3);
+              }, i * 100);
+            });
           }
         } catch(e) {}
+      },
+      
+      // Confetti celebration effect
+      celebrate(colors = ['#007AFF', '#34C759', '#FF9500', '#FF3B30', '#AF52DE', '#FF2D55']) {
+        const container = document.createElement('div');
+        container.className = 'confetti-container';
+        document.body.appendChild(container);
+        
+        const pieces = 50;
+        for (let i = 0; i < pieces; i++) {
+          const piece = document.createElement('div');
+          piece.className = 'confetti-piece';
+          piece.style.left = Math.random() * 100 + '%';
+          piece.style.animationDelay = Math.random() * 0.5 + 's';
+          piece.style.animationDuration = (Math.random() * 2 + 2) + 's';
+          piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+          piece.style.width = (Math.random() * 10 + 5) + 'px';
+          piece.style.height = (Math.random() * 10 + 5) + 'px';
+          piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+          container.appendChild(piece);
+          
+          // Remove after animation
+          setTimeout(() => piece.remove(), 4000);
+        }
+        
+        // Cleanup container
+        setTimeout(() => container.remove(), 4500);
+      },
+      
+      // Show achievement badge
+      showAchievement(icon = '🏆', title = 'إنجاز جديد!') {
+        const overlay = document.createElement('div');
+        overlay.className = 'celebration-overlay';
+        document.body.appendChild(overlay);
+        
+        const badge = document.createElement('div');
+        badge.className = 'achievement-badge';
+        badge.innerHTML = `<svg viewBox="0 0 24 24"><path d=\"M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z\" fill=\"currentColor\" stroke=\"none\"/></svg>`;
+        badge.style.position = 'fixed';
+        badge.style.top = '50%';
+        badge.style.left = '50%';
+        badge.style.transform = 'translate(-50%, -50%)';
+        badge.style.zIndex = '99999';
+        document.body.appendChild(badge);
+        
+        this.playSound('achievement');
+        this.celebrate();
+        
+        setTimeout(() => {
+          badge.remove();
+          overlay.remove();
+        }, 2000);
       }
     };
 
@@ -1164,16 +1635,37 @@
           // For quant, set to target
           const current = this.getCompletion(habit, dateStr);
           this.setQuantValue(habit, dateStr, current ? 0 : habit.target);
+          // Celebration for completing quant habit
+          if (!current && habit.target > 0) {
+            setTimeout(() => {
+              Feedback.celebrate();
+              Feedback.haptic(50);
+            }, 100);
+          }
           return;
         }
         if (habit.hType === 'negative') {
           // For negative: "completed" means AVOIDED the bad habit
           const current = this.getCompletion(habit, dateStr);
           this.setCompletion(habit, dateStr, current === 'completed' ? null : 'completed');
+          // Celebration for avoiding bad habit
+          if (current !== 'completed') {
+            setTimeout(() => {
+              Feedback.celebrate();
+              Feedback.haptic(50);
+            }, 100);
+          }
           return;
         }
         const current = this.getCompletion(habit, dateStr);
         this.setCompletion(habit, dateStr, current === 'completed' ? null : 'completed');
+        // Celebration for completing normal habit
+        if (current !== 'completed') {
+          setTimeout(() => {
+            Feedback.celebrate();
+            Feedback.haptic(50);
+          }, 100);
+        }
       },
       isQuantComplete(habit, dateStr) {
         const v = this.getCompletion(habit, dateStr);
@@ -1623,8 +2115,13 @@
         });
         if (newlyUnlocked.length > 0) {
           Storage.saveNow();
-          newlyUnlocked.forEach(a => {
-            setTimeout(() => UI.toast(`🏆 إنجاز جديد: ${a.title}`), 300);
+          newlyUnlocked.forEach((a, index) => {
+            setTimeout(() => {
+              // Show enhanced achievement notification with celebration
+              UI.showAchievement(`🏆 ${a.title}`, a.desc || 'أحسنت!');
+              Feedback.playSound('achievement');
+              Feedback.celebrate();
+            }, index * 800);
           });
         }
       },
@@ -1711,6 +2208,40 @@
 
         return canvas;
       },
+      
+      // Enhanced share with celebration
+      async shareWithCelebration(habit) {
+        try {
+          const canvas = await this.generate(habit);
+          const dataUrl = canvas.toDataURL('image/png');
+          
+          // Show celebration before sharing
+          Feedback.celebrate();
+          Feedback.playSound('achievement');
+          
+          // Try to share natively
+          if (navigator.share && navigator.canShare) {
+            const blob = await fetch(dataUrl).then(r => r.blob());
+            const file = new File([blob], 'habit-progress.png', { type: 'image/png' });
+            await navigator.share({
+              files: [file],
+              title: `تقدمي في ${habit.name}`,
+              text: `أنا أحقق تقدمًا رائعًا في "${habit.name}" على عاداتي برو!`
+            });
+            UI.toast('تمت المشاركة بنجاح!', 'success');
+          } else {
+            // Fallback: download image
+            const link = document.createElement('a');
+            link.href = dataUrl;
+            link.download = `habit-${habit.name.replace(/\s+/g, '-')}-${Date.now()}.png`;
+            link.click();
+            UI.toast('تم حفظ الصورة!', 'success');
+          }
+        } catch (err) {
+          console.error('Share error:', err);
+          UI.toast('فشلت المشاركة', 'error');
+        }
+      }
       async share(habit) {
         const canvas = await this.generate(habit);
         canvas.toBlob(async (blob) => {
@@ -1726,7 +2257,7 @@
             a.href = url; a.download = `streak-${habit.name}.png`;
             document.body.appendChild(a); a.click(); document.body.removeChild(a);
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-            UI.toast('تم حفظ الصورة');
+            UI.toast('تم حفظ الصورة ✓', 'success');
           }
         }, 'image/png');
       }
@@ -1735,38 +2266,104 @@
     // ---------- UI Module ----------
     const UI = {
       el(id) { return document.getElementById(id); },
-      toast(msg, type) {
-        const t = this.el('toast');
-        // Remove any existing action button
-        const existingBtn = t.querySelector('.toast-action');
-        if (existingBtn) existingBtn.remove();
-        this.el('toastText').textContent = msg;
-        t.classList.toggle('error', type === 'error');
-        t.classList.add('show');
-        clearTimeout(this._toastTimer);
-        this._toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
-      },
-      // Toast with an action button (e.g., "تراجع"). Stays visible for 5s.
-      toastWithAction(msg, actionLabel, actionCallback) {
-        const t = this.el('toast');
-        const existingBtn = t.querySelector('.toast-action');
-        if (existingBtn) existingBtn.remove();
-        this.el('toastText').textContent = msg;
-        t.classList.remove('error');
-        t.classList.add('show');
-        const btn = document.createElement('button');
-        btn.className = 'toast-action';
-        btn.textContent = actionLabel;
-        btn.addEventListener('click', () => {
-          actionCallback();
-          t.classList.remove('show');
+      
+      // Enhanced toast notification system with multiple toasts support
+      toast(msg, type = 'info') {
+        const container = this.el('toastContainer');
+        if (!container) return;
+        
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        
+        const icons = {
+          success: '✓',
+          error: '✕',
+          warning: '⚠',
+          info: 'ℹ'
+        };
+        
+        toast.innerHTML = `
+          <div class="toast-icon">${icons[type] || icons.info}</div>
+          <span class="toast-message">${escapeHtml(msg)}</span>
+          <button class="toast-close" aria-label="إغلاق">✕</button>
+        `;
+        
+        container.appendChild(toast);
+        
+        // Close button functionality
+        const closeBtn = toast.querySelector('.toast-close');
+        closeBtn.addEventListener('click', () => {
+          toast.style.animation = 'slide-up-fade 0.3s reverse';
+          setTimeout(() => toast.remove(), 300);
         });
-        t.appendChild(btn);
-        clearTimeout(this._toastTimer);
-        this._toastTimer = setTimeout(() => {
-          t.classList.remove('show');
-          if (btn.parentNode) btn.remove();
+        
+        // Celebration effect for achievements and successes
+        if (type === 'success' || msg.includes('🏆') || msg.includes('إنجاز') || msg.includes('تهانينا')) {
+          Feedback.haptic(50);
+          Feedback.celebrate();
+        } else if (type === 'error') {
+          Feedback.haptic([30, 50, 30]);
+        }
+        
+        // Auto-remove after delay
+        const duration = type === 'error' ? 4000 : 2500;
+        setTimeout(() => {
+          if (toast.parentNode) {
+            toast.style.animation = 'slide-up-fade 0.3s reverse';
+            setTimeout(() => toast.remove(), 300);
+          }
+        }, duration);
+      },
+      
+      // Toast with an action button (e.g., "تراجع"). Stays visible for 5s.
+      toastWithAction(msg, actionLabel, actionCallback, type = 'info') {
+        const container = this.el('toastContainer');
+        if (!container) return;
+        
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        
+        toast.innerHTML = `
+          <div class="toast-icon">${type === 'success' ? '✓' : 'ℹ'}</div>
+          <span class="toast-message">${escapeHtml(msg)}</span>
+          <button class="toast-action">${escapeHtml(actionLabel)}</button>
+        `;
+        
+        container.appendChild(toast);
+        
+        const actionBtn = toast.querySelector('.toast-action');
+        actionBtn.addEventListener('click', () => {
+          actionCallback();
+          toast.style.animation = 'slide-up-fade 0.3s reverse';
+          setTimeout(() => toast.remove(), 300);
+        });
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+          if (toast.parentNode) {
+            toast.style.animation = 'slide-up-fade 0.3s reverse';
+            setTimeout(() => toast.remove(), 300);
+          }
         }, 5000);
+      },
+      
+      // Show achievement badge with celebration
+      showAchievement(title, description) {
+        this.toast(`🏆 ${title}`, 'success');
+        Feedback.showAchievement();
+        
+        // Optional: Show browser notification
+        if ('Notification' in window && Notification.permission === 'granted') {
+          new Notification('🏆 إنجاز جديد!', {
+            body: title + (description ? ' - ' + description : ''),
+            icon: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="%23FFD60A"/><text x="12" y="16" text-anchor="middle" font-size="12" fill="white">🏆</text></svg>'
+          });
+        }
+      },
+      
+      // Legacy triggerConfetti (kept for backward compatibility)
+      triggerConfetti() {
+        Feedback.celebrate();
       },
       render() {
         this.renderHeader();
@@ -2156,10 +2753,10 @@
         const draft = { ...State.formDraft, name };
         if (State.editingHabitId) {
           Habits.update(State.editingHabitId, draft);
-          UI.toast('تم تحديث العادة');
+          UI.toast('تم تحديث العادة ✓', 'success');
         } else {
           Habits.create(draft);
-          UI.toast('تم إنشاء العادة');
+          UI.toast('تم إنشاء العادة ✓', 'success');
         }
         // Schedule reminders if needed
         if (draft.reminder) Notifications.scheduleAll();
@@ -2342,14 +2939,14 @@
         this.on('click', '#fabBtn', () => UI.openEditor(null));
         this.on('click', '#settingsBtn', () => UI.openSettings());
         this.on('click', '#settingsClose', () => UI.closeSettings());
-        this.on('click', '#exportRow', () => { Storage.exportJSON(); UI.toast('تم تصدير JSON'); });
-        this.on('click', '#exportCsvRow', () => { Storage.exportCSV(); UI.toast('تم تصدير CSV'); });
+        this.on('click', '#exportRow', () => { Storage.exportJSON(); UI.toast('تم تصدير JSON ✓', 'success'); });
+        this.on('click', '#exportCsvRow', () => { Storage.exportCSV(); UI.toast('تم تصدير CSV ✓', 'success'); });
         this.on('click', '#importRow', () => this.el('importFile').click());
         this.on('click', '#importLoopRow', () => this.el('importLoopFile').click());
         this.on('change', '#importFile', (e) => {
           const file = e.target.files[0]; if (!file) return;
           Storage.importJSON(file, (ok) => {
-            if (ok) { UI.toast('تم الاستيراد بنجاح'); UI.render(); UI.closeSettings(); }
+            if (ok) { UI.toast('تم الاستيراد بنجاح ✓', 'success'); UI.render(); UI.closeSettings(); }
             else { UI.toast('فشل الاستيراد', 'error'); }
             e.target.value = '';
           });
@@ -2357,7 +2954,7 @@
         this.on('change', '#importLoopFile', (e) => {
           const file = e.target.files[0]; if (!file) return;
           Storage.importLoopDB(file, (ok, count) => {
-            if (ok) { UI.toast(`تم استيراد ${count} عادة من Loop`); UI.render(); UI.closeSettings(); }
+            if (ok) { UI.toast(`تم استيراد ${count} عادة من Loop ✓`, 'success'); UI.render(); UI.closeSettings(); }
             else { UI.toast('فشل استيراد Loop', 'error'); }
             e.target.value = '';
           });
@@ -2396,7 +2993,7 @@
                 Habits._invalidateCache();
                 Storage.save();
                 UI.render();
-                UI.toast('تم استرجاع العادة ✓');
+                UI.toast('تم استرجاع العادة ✓', 'success');
               }
             });
           }
@@ -2628,8 +3225,19 @@
     Storage.load();
     Events.init();
     UI.render();
+    
     // Schedule reminders on load
     Notifications.scheduleAll();
+    
+    // Request notification permission (non-blocking)
+    if ('Notification' in window && Notification.permission === 'default') {
+      // Ask for permission on first user interaction
+      document.addEventListener('click', () => {
+        Notification.requestPermission().then(permission => {
+          console.log('🔔 Notification permission:', permission);
+        });
+      }, { once: true });
+    }
 
     // Flush pending writes when the page is hidden or unloaded
     // (prevents data loss with debounced saves)
