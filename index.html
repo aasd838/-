@@ -452,11 +452,13 @@
       -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
       overflow-x: hidden; touch-action: manipulation; overscroll-behavior-y: none;
       text-rendering: optimizeLegibility;
+      visibility: visible !important;
     }
     body {
       padding-top: calc(var(--safe-top) + 130px);
       padding-bottom: calc(var(--safe-bottom) + 120px);
       min-height: 100vh;
+      opacity: 1 !important;
     }
     button { font-family: inherit; font-size: inherit; color: inherit; background: none; border: none; cursor: pointer; touch-action: manipulation; -webkit-appearance: none; appearance: none; }
     input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; -webkit-appearance: none; appearance: none; }
