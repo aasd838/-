@@ -9,10 +9,123 @@
   <meta name="apple-mobile-web-app-title" content="عاداتي برو">
   <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  
+  <!-- SEO Meta Tags -->
   <title>عاداتي برو — متتبع العادات الاحترافي</title>
+  <meta name="description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح مع إحصائيات متقدمة وتقارير أسبوعية">
+  <meta name="keywords" content="عادات, تتبع العادات, إنتاجية, تطوير الذات, روتين يومي, عاداتي برو">
+  <meta name="author" content="عاداتي برو">
+  <meta name="robots" content="index, follow">
+  
+  <!-- Open Graph / Social Media -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="عاداتي برو — متتبع العادات الاحترافي">
+  <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح">
+  <meta property="og:locale" content="ar_AR">
+  
+  <!-- Security: Content Security Policy -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob:; worker-src 'self' blob:;\">
+  
+  <!-- PWA: Service Worker Registration -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        // Register service worker for offline support
+        const swCode = `
+          const CACHE_NAME = 'habits-pro-v1';
+          const urlsToCache = ['./'];
+          
+          self.addEventListener('install', (event) => {
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.addAll(urlsToCache))
+            );
+            self.skipWaiting();
+          });
+          
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(
+              caches.keys().then((cacheNames) => 
+                Promise.all(cacheNames.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)))
+              )
+            );
+            self.clients.claim();
+          });
+          
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            event.respondWith(
+              caches.match(event.request).then((cached) => cached || fetch(event.request))
+            );
+          });
+        `;
+        const blob = new Blob([swCode], {type: 'application/javascript'});
+        const swUrl = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(swUrl)
+          .then(() => console.log('✅ Service Worker registered'))
+          .catch((err) => console.error('❌ SW registration failed:', err));
+      });
+    }
+  </script>
+  
+  <!-- Preconnect & Performance -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="data:application/manifest+json;base64,eyJuYW1lIjoiXGQ4XGRGXFw5NVxcZFw5XFxkOFwxNlxkRlw4XFxkOFwxNlxkOFwxNlxkOFwxNiIsInNob3J0X25hbWUiOiJcZDhcZEZcXDk1XFxkXDlcXGQ4XDE2XFxkRlw4XFxkOFwxNlxkOFwxNlxkOFwxNiIsInN0YXJ0X3VybCI6Ii4iLCJkaXNwbGF5Ijoic3RhbmRhbG9uZSIsImJhY2tncm91bmRfY29sb3IiOiIjRjJGMkY3IiwidGhlbWVfY29sb3IiOiIjRjJGMkY3IiwiaWNvbnMiOltdfQ==">
+  
   <style>
     /* ============================================
-       Foundation (same as v2)
+       Accessibility: Reduced Motion
+       ============================================ */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+    
+    /* ============================================
+       Skip Link for Accessibility
+       ============================================ */
+    .skip-link {
+      position: absolute;
+      top: -100px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--accent);
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      z-index: 9999;
+      transition: top 0.3s ease;
+      text-decoration: none;
+    }
+    .skip-link:focus {
+      top: 16px;
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    
+    /* ============================================
+       Loading State Skeleton
+       ============================================ */
+    .skeleton {
+      background: linear-gradient(90deg, var(--card-2) 25%, var(--card-3) 50%, var(--card-2) 75%);
+      background-size: 200% 100%;
+      animation: skeleton-loading 1.5s infinite;
+      border-radius: var(--radius-sm);
+    }
+    @keyframes skeleton-loading {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    
+    /* ============================================
+       Foundation
        ============================================ */
     *, *::before, *::after {
       box-sizing: border-box; margin: 0; padding: 0;
@@ -174,6 +287,7 @@
       background: var(--card); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 12px;
       box-shadow: var(--shadow-card); transition: transform 0.2s var(--spring);
       animation: cardEnter 0.4s var(--ease-out) backwards; position: relative; overflow: hidden;
+      content-visibility: auto; contain-intrinsic-size: 0 100px;
     }
     .habit-card:active { transform: scale(0.985); }
     .habit-card::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; width: 3px; background: var(--habit-color, var(--accent)); opacity: 0.9; }
@@ -363,8 +477,11 @@
     /* Toast */
     .toast { position: fixed; top: calc(var(--safe-top) + 16px); left: 50%; transform: translateX(-50%) translateY(-130%); background: var(--text); color: var(--bg); padding: 12px 20px; border-radius: 100px; font-size: 14px; font-weight: 600; box-shadow: 0 10px 32px rgba(0,0,0,0.25); z-index: 300; transition: transform 0.4s var(--spring); max-width: 90%; text-align: center; display: flex; align-items: center; gap: 8px; }
     .toast.show { transform: translateX(-50%) translateY(0); }
-    .toast-icon { width: 18px; height: 18px; background: var(--success); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 800; }
+    .toast-icon { width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 800; }
+    .toast:not(.error):not(.success) .toast-icon { background: var(--success); }
     .toast.error .toast-icon { background: var(--danger); }
+    .toast.success .toast-icon { background: var(--green); animation: pulse 0.6s var(--spring); }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.15); } }
     .toast-action {
       background: var(--accent);
       color: #fff;
@@ -500,7 +617,10 @@
   </style>
 </head>
 <body>
-  <svg width="0" height="0" style="position:absolute">
+  <!-- Accessibility: Skip Link -->
+  <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
+  
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
         <stop offset="0%" stop-color="#34C759"/>
@@ -508,9 +628,12 @@
       </linearGradient>
     </defs>
   </svg>
-
+  
+  <!-- Loading State -->
+  <div id="app-loading" class="skeleton" style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9999;"></div>
+  
   <!-- Header -->
-  <header class="header" role="banner">
+  <header class="header" role="banner" aria-label="رأس الصفحة">
     <div class="header-top">
       <div class="header-greeting">
         <div class="greeting-label" id="greetingLabel">صباح الخير</div>
@@ -545,7 +668,7 @@
   </div>
 
   <!-- Main views -->
-  <main id="mainContent" role="main">
+  <main id="main-content" role="main" aria-label="المحتوى الرئيسي">
     <div id="homeView">
       <div class="list-header" id="listHeader" style="display:none">
         <div class="list-title">عاداتي</div>
@@ -804,13 +927,23 @@
   <!-- Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"><div class="toast-icon">✓</div><span id="toastText"></span></div>
 
-  <script>
+  <script defer>
   (function() {
     'use strict';
 
     /* ============================================
        عاداتي برو v3.0 — 17 ميزة متقدمة
        ============================================ */
+    
+    // Remove loading skeleton when DOM is ready
+    window.addEventListener('DOMContentLoaded', function() {
+      const loadingEl = document.getElementById('app-loading');
+      if (loadingEl) {
+        loadingEl.style.opacity = '0';
+        loadingEl.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => loadingEl.remove(), 300);
+      }
+    });
 
     const STORAGE_KEY = 'loopHabitTracker.v3';
     const SETTINGS_KEY = 'loopHabitTracker.settings';
@@ -1726,7 +1859,7 @@
             a.href = url; a.download = `streak-${habit.name}.png`;
             document.body.appendChild(a); a.click(); document.body.removeChild(a);
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-            UI.toast('تم حفظ الصورة');
+            UI.toast('تم حفظ الصورة ✓', 'success');
           }
         }, 'image/png');
       }
@@ -1735,6 +1868,8 @@
     // ---------- UI Module ----------
     const UI = {
       el(id) { return document.getElementById(id); },
+      
+      // Enhanced toast with celebration effect for achievements
       toast(msg, type) {
         const t = this.el('toast');
         // Remove any existing action button
@@ -1742,17 +1877,28 @@
         if (existingBtn) existingBtn.remove();
         this.el('toastText').textContent = msg;
         t.classList.toggle('error', type === 'error');
+        t.classList.toggle('success', type === 'success');
         t.classList.add('show');
+        
+        // Celebration effect for success toasts
+        if (type === 'success' || msg.includes('🏆') || msg.includes('إنجاز')) {
+          Feedback.haptic(50);
+          this.triggerConfetti();
+        }
+        
         clearTimeout(this._toastTimer);
-        this._toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+        this._toastTimer = setTimeout(() => {
+          t.classList.remove('show', 'success');
+        }, type === 'error' ? 3000 : 2200);
       },
+      
       // Toast with an action button (e.g., "تراجع"). Stays visible for 5s.
       toastWithAction(msg, actionLabel, actionCallback) {
         const t = this.el('toast');
         const existingBtn = t.querySelector('.toast-action');
         if (existingBtn) existingBtn.remove();
         this.el('toastText').textContent = msg;
-        t.classList.remove('error');
+        t.classList.remove('error', 'success');
         t.classList.add('show');
         const btn = document.createElement('button');
         btn.className = 'toast-action';
@@ -1767,6 +1913,41 @@
           t.classList.remove('show');
           if (btn.parentNode) btn.remove();
         }, 5000);
+      },
+      
+      // Confetti celebration effect
+      triggerConfetti() {
+        const colors = ['#007AFF', '#34C759', '#FF9500', '#FF2D55', '#AF52DE', '#5AC8FA'];
+        const confettiCount = 60;
+        const container = document.createElement('div');
+        container.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden;';
+        document.body.appendChild(container);
+        
+        for (let i = 0; i < confettiCount; i++) {
+          const conf = document.createElement('div');
+          conf.style.cssText = `
+            position:absolute;width:8px;height:8px;background:${colors[Math.floor(Math.random()*colors.length)]};
+            border-radius:${Math.random()>0.5?'50%':'0'};left:${Math.random()*100}%;top:-10px;
+            opacity:${0.7+Math.random()*0.3};transform:rotate(${Math.random()*360}deg);
+          `;
+          container.appendChild(conf);
+          
+          const duration = 2 + Math.random() * 2;
+          const delay = Math.random() * 0.5;
+          const translateX = (Math.random() - 0.5) * 200;
+          
+          conf.animate([
+            { transform: `translateY(0) translateX(0) rotate(0deg)`, opacity: 1 },
+            { transform: `translateY(${window.innerHeight}px) translateX(${translateX}px) rotate(${Math.random()*720}deg)`, opacity: 0 }
+          ], {
+            duration: duration * 1000,
+            delay: delay * 1000,
+            easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+            fill: 'forwards'
+          });
+        }
+        
+        setTimeout(() => container.remove(), 4000);
       },
       render() {
         this.renderHeader();
@@ -2156,10 +2337,10 @@
         const draft = { ...State.formDraft, name };
         if (State.editingHabitId) {
           Habits.update(State.editingHabitId, draft);
-          UI.toast('تم تحديث العادة');
+          UI.toast('تم تحديث العادة ✓', 'success');
         } else {
           Habits.create(draft);
-          UI.toast('تم إنشاء العادة');
+          UI.toast('تم إنشاء العادة ✓', 'success');
         }
         // Schedule reminders if needed
         if (draft.reminder) Notifications.scheduleAll();
@@ -2342,14 +2523,14 @@
         this.on('click', '#fabBtn', () => UI.openEditor(null));
         this.on('click', '#settingsBtn', () => UI.openSettings());
         this.on('click', '#settingsClose', () => UI.closeSettings());
-        this.on('click', '#exportRow', () => { Storage.exportJSON(); UI.toast('تم تصدير JSON'); });
-        this.on('click', '#exportCsvRow', () => { Storage.exportCSV(); UI.toast('تم تصدير CSV'); });
+        this.on('click', '#exportRow', () => { Storage.exportJSON(); UI.toast('تم تصدير JSON ✓', 'success'); });
+        this.on('click', '#exportCsvRow', () => { Storage.exportCSV(); UI.toast('تم تصدير CSV ✓', 'success'); });
         this.on('click', '#importRow', () => this.el('importFile').click());
         this.on('click', '#importLoopRow', () => this.el('importLoopFile').click());
         this.on('change', '#importFile', (e) => {
           const file = e.target.files[0]; if (!file) return;
           Storage.importJSON(file, (ok) => {
-            if (ok) { UI.toast('تم الاستيراد بنجاح'); UI.render(); UI.closeSettings(); }
+            if (ok) { UI.toast('تم الاستيراد بنجاح ✓', 'success'); UI.render(); UI.closeSettings(); }
             else { UI.toast('فشل الاستيراد', 'error'); }
             e.target.value = '';
           });
@@ -2357,7 +2538,7 @@
         this.on('change', '#importLoopFile', (e) => {
           const file = e.target.files[0]; if (!file) return;
           Storage.importLoopDB(file, (ok, count) => {
-            if (ok) { UI.toast(`تم استيراد ${count} عادة من Loop`); UI.render(); UI.closeSettings(); }
+            if (ok) { UI.toast(`تم استيراد ${count} عادة من Loop ✓`, 'success'); UI.render(); UI.closeSettings(); }
             else { UI.toast('فشل استيراد Loop', 'error'); }
             e.target.value = '';
           });
@@ -2396,7 +2577,7 @@
                 Habits._invalidateCache();
                 Storage.save();
                 UI.render();
-                UI.toast('تم استرجاع العادة ✓');
+                UI.toast('تم استرجاع العادة ✓', 'success');
               }
             });
           }
@@ -2628,8 +2809,19 @@
     Storage.load();
     Events.init();
     UI.render();
+    
     // Schedule reminders on load
     Notifications.scheduleAll();
+    
+    // Request notification permission (non-blocking)
+    if ('Notification' in window && Notification.permission === 'default') {
+      // Ask for permission on first user interaction
+      document.addEventListener('click', () => {
+        Notification.requestPermission().then(permission => {
+          console.log('🔔 Notification permission:', permission);
+        });
+      }, { once: true });
+    }
 
     // Flush pending writes when the page is hidden or unloaded
     // (prevents data loss with debounced saves)
