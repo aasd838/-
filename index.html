@@ -9,23 +9,23 @@
   <meta name="apple-mobile-web-app-title" content="عاداتي برو">
   <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-  
+
   <!-- SEO Meta Tags -->
   <title>عاداتي برو — متتبع العادات الاحترافي</title>
   <meta name="description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح مع إحصائيات متقدمة وتقارير أسبوعية">
   <meta name="keywords" content="عادات, تتبع العادات, إنتاجية, تطوير الذات, روتين يومي, عاداتي برو">
   <meta name="author" content="عاداتي برو">
   <meta name="robots" content="index, follow">
-  
+
   <!-- Open Graph / Social Media -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="عاداتي برو — متتبع العادات الاحترافي">
   <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح">
   <meta property="og:locale" content="ar_AR">
-  
+
   <!-- Security: Content Security Policy -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob:; worker-src 'self' blob:;">
-  
+
   <!-- PWA: Service Worker Registration -->
   <script>
     if ('serviceWorker' in navigator) {
@@ -34,23 +34,23 @@
         const swCode = `
           const CACHE_NAME = 'habits-pro-v1';
           const urlsToCache = ['./'];
-          
+
           self.addEventListener('install', (event) => {
             event.waitUntil(
               caches.open(CACHE_NAME).then((cache) => cache.addAll(urlsToCache))
             );
             self.skipWaiting();
           });
-          
+
           self.addEventListener('activate', (event) => {
             event.waitUntil(
-              caches.keys().then((cacheNames) => 
+              caches.keys().then((cacheNames) =>
                 Promise.all(cacheNames.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)))
               )
             );
             self.clients.claim();
           });
-          
+
           self.addEventListener('fetch', (event) => {
             if (event.request.method !== 'GET') return;
             event.respondWith(
@@ -66,13 +66,13 @@
       });
     }
   </script>
-  
+
   <!-- Preconnect & Performance -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  
+
   <!-- PWA Manifest -->
   <link rel="manifest" href="data:application/manifest+json;base64,eyJuYW1lIjogIti52KfYr9in2KrZiiDYqNix2YgiLCAic2hvcnRfbmFtZSI6ICLYudin2K/Yp9iq2Yog2KjYsdmIIiwgInN0YXJ0X3VybCI6ICIuLyIsICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLCAiYmFja2dyb3VuZF9jb2xvciI6ICIjRjJGMkY3IiwgInRoZW1lX2NvbG9yIjogIiNGMkYyRjciLCAiaWNvbnMiOiBbXX0=">
-  
+
   <style>
     /* ============================================
        Celebration Effects - Confetti Animation
@@ -104,7 +104,7 @@
       0%, 100% { box-shadow: 0 0 5px var(--success), 0 0 10px var(--success); }
       50% { box-shadow: 0 0 20px var(--success), 0 0 30px var(--success); }
     }
-    
+
     .confetti-container {
       position: fixed;
       top: 0;
@@ -162,7 +162,7 @@
       stroke-width: 2;
       fill: none;
     }
-    
+
     /* Toast Notifications Enhanced */
     .toast-container {
       position: fixed;
@@ -244,7 +244,7 @@
     .toast-close:hover {
       opacity: 1;
     }
-    
+
     /* Progress Chart Styles */
     .progress-chart {
       display: flex;
@@ -293,7 +293,7 @@
       color: var(--text-3);
       font-weight: 600;
     }
-    
+
     /* Smooth theme transitions */
     html {
       transition: background-color 0.3s ease, color 0.3s ease;
@@ -301,7 +301,7 @@
     body {
       transition: background-color 0.3s ease, color 0.3s ease;
     }
-    
+
     /* Loading shimmer effect */
     .shimmer {
       background: linear-gradient(90deg, var(--card-2) 25%, var(--card-3) 50%, var(--card-2) 75%);
@@ -313,7 +313,7 @@
       0% { background-position: 200% 0; }
       100% { background-position: -200% 0; }
     }
-    
+
     /* Ripple effect for buttons */
     .ripple {
       position: relative;
@@ -350,7 +350,7 @@
         display: none !important;
       }
     }
-    
+
     /* ============================================
        Skip Link for Accessibility
        ============================================ */
@@ -374,7 +374,7 @@
       outline: 3px solid var(--accent);
       outline-offset: 2px;
     }
-    
+
     /* ============================================
        Loading State Skeleton
        ============================================ */
@@ -388,7 +388,7 @@
       0% { background-position: 200% 0; }
       100% { background-position: -200% 0; }
     }
-    
+
     /* ============================================
        Foundation
        ============================================ */
@@ -886,8 +886,8 @@
 <body>
   <!-- Accessibility: Skip Link -->
   <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
-  
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+
+  <svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
     <defs>
       <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
         <stop offset="0%" stop-color="#34C759"/>
@@ -895,12 +895,12 @@
       </linearGradient>
     </defs>
   </svg>
-  
+
   <!-- Loading State -->
-  <div id="app-loading" class="skeleton" style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9999;"></div>
-  
+  <div id="app-loading" class="skeleton" style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9999;display:none;"></div>
+
   <!-- Header -->
-  <header class="header" role="banner" aria-label="رأس الصفحة">
+  <header class="header" aria-label="رأس الصفحة">
     <div class="header-top">
       <div class="header-greeting">
         <div class="greeting-label" id="greetingLabel">صباح الخير</div>
@@ -914,7 +914,7 @@
         </svg>
         <div class="progress-ring-text" id="progressText">0%</div>
       </div>
-      <button class="header-icon-btn" id="settingsBtn" aria-label="الإعدادات">
+      <button type="button" class="header-icon-btn" id="settingsBtn" aria-label="الإعدادات">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
@@ -927,19 +927,19 @@
 
   <!-- Filters (only shown on home view) -->
   <div class="filters" id="filters">
-    <button class="filter-chip active" data-filter="all">الكل <span class="filter-chip-count" id="countAll">0</span></button>
-    <button class="filter-chip" data-filter="today">اليوم <span class="filter-chip-count" id="countToday">0</span></button>
-    <button class="filter-chip" data-filter="pending">متبقية <span class="filter-chip-count" id="countPending">0</span></button>
-    <button class="filter-chip" data-filter="strong">قوية <span class="filter-chip-count" id="countStrong">0</span></button>
-    <button class="filter-chip" data-filter="weak">ضعيفة <span class="filter-chip-count" id="countWeak">0</span></button>
+    <button type="button" class="filter-chip active" data-filter="all">الكل <span class="filter-chip-count" id="countAll">0</span></button>
+    <button type="button" class="filter-chip" data-filter="today">اليوم <span class="filter-chip-count" id="countToday">0</span></button>
+    <button type="button" class="filter-chip" data-filter="pending">متبقية <span class="filter-chip-count" id="countPending">0</span></button>
+    <button type="button" class="filter-chip" data-filter="strong">قوية <span class="filter-chip-count" id="countStrong">0</span></button>
+    <button type="button" class="filter-chip" data-filter="weak">ضعيفة <span class="filter-chip-count" id="countWeak">0</span></button>
   </div>
 
   <!-- Main views -->
-  <main id="main-content" role="main" aria-label="المحتوى الرئيسي">
+  <main id="main-content" aria-label="المحتوى الرئيسي">
     <div id="homeView">
       <div class="list-header" id="listHeader" style="display:none">
         <div class="list-title">عاداتي</div>
-        <button class="sort-btn" id="sortBtn"><span id="sortLabel">حسب السلسلة</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg></button>
+        <button type="button" class="sort-btn" id="sortBtn"><span id="sortLabel">حسب السلسلة</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg></button>
       </div>
       <div id="habitList"></div>
     </div>
@@ -948,30 +948,30 @@
 
   <!-- Bottom Navigation -->
   <nav class="bottom-nav" role="tablist" aria-label="التنقل بين الشاشات">
-    <button class="nav-item active" data-view="home" role="tab" aria-selected="true" aria-label="الرئيسية">
+    <button type="button" class="nav-item active" data-view="home" role="tab" aria-selected="true" aria-label="الرئيسية">
       <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
       <span>الرئيسية</span>
     </button>
-    <button class="nav-item" data-view="focus" role="tab" aria-selected="false" aria-label="وضع التركيز">
+    <button type="button" class="nav-item" data-view="focus" role="tab" aria-selected="false" aria-label="وضع التركيز">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
       <span>التركيز</span>
     </button>
-    <button class="nav-item" data-view="insights" role="tab" aria-selected="false" aria-label="الإحصائيات">
+    <button type="button" class="nav-item" data-view="insights" role="tab" aria-selected="false" aria-label="الإحصائيات">
       <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
       <span>إحصائيات</span>
     </button>
-    <button class="nav-item" data-view="garden" role="tab" aria-selected="false" aria-label="حديقة السلاسل">
+    <button type="button" class="nav-item" data-view="garden" role="tab" aria-selected="false" aria-label="حديقة السلاسل">
       <svg viewBox="0 0 24 24"><path d="M12 22V8"/><path d="M12 8c0-3 2-5 5-5s5 2 5 5-2 5-5 5h-5z"/><path d="M12 8c0-3-2-5-5-5S2 5 2 8s2 5 5 5h5z"/></svg>
       <span>الحديقة</span>
     </button>
-    <button class="nav-item" data-view="achievements" role="tab" aria-selected="false" aria-label="الإنجازات">
+    <button type="button" class="nav-item" data-view="achievements" role="tab" aria-selected="false" aria-label="الإنجازات">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
       <span>الإنجازات</span>
     </button>
   </nav>
 
   <!-- FAB (only home view) -->
-  <button class="fab" id="fabBtn" aria-label="إضافة عادة">
+  <button type="button" class="fab" id="fabBtn" aria-label="إضافة عادة">
     <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
   </button>
 
@@ -980,9 +980,9 @@
     <div class="modal" role="document">
       <div class="modal-handle"></div>
       <div class="modal-header">
-        <button class="modal-btn muted" id="editorCancel">إلغاء</button>
+        <button type="button" class="modal-btn muted" id="editorCancel">إلغاء</button>
         <div class="modal-title" id="editorTitle">عادة جديدة</div>
-        <button class="modal-btn" id="editorSave">حفظ</button>
+        <button type="button" class="modal-btn" id="editorSave">حفظ</button>
       </div>
       <div class="modal-section">
         <div class="modal-label">اسم العادة</div>
@@ -999,9 +999,9 @@
       <div class="modal-section" id="quantOptions" style="display:none">
         <div class="modal-label">الهدف اليومي</div>
         <div class="stepper">
-          <button class="stepper-btn" id="targetMinus">−</button>
+          <button type="button" class="stepper-btn" id="targetMinus">−</button>
           <div><span class="stepper-value" id="targetValue">8</span><span class="stepper-unit" id="targetUnit">أكواب</span></div>
-          <button class="stepper-btn" id="targetPlus">+</button>
+          <button type="button" class="stepper-btn" id="targetPlus">+</button>
         </div>
         <input type="text" class="text-input" id="unitInput" placeholder="وحدة القياس (مثال: أكواب، صفحات، دقائق)" style="margin-top:12px;">
       </div>
@@ -1024,9 +1024,9 @@
       <div class="modal-section" id="frequencyOptions" style="display:none">
         <div class="modal-label">عدد المرات في الأسبوع</div>
         <div class="stepper">
-          <button class="stepper-btn" id="freqMinus">−</button>
+          <button type="button" class="stepper-btn" id="freqMinus">−</button>
           <div class="stepper-value" id="freqValue">3</div>
-          <button class="stepper-btn" id="freqPlus">+</button>
+          <button type="button" class="stepper-btn" id="freqPlus">+</button>
         </div>
       </div>
       <div class="modal-section">
@@ -1038,7 +1038,7 @@
         <input type="time" class="text-input" id="reminderInput" style="background:var(--card-2);">
       </div>
       <div class="modal-section" id="deleteSection" style="display:none">
-        <button class="modal-btn danger" id="editorDelete" style="width:100%; text-align:center; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600;">حذف العادة</button>
+        <button type="button" class="modal-btn danger" id="editorDelete" style="width:100%; text-align:center; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600;">حذف العادة</button>
       </div>
     </div>
   </div>
@@ -1048,9 +1048,9 @@
     <div class="modal" role="document">
       <div class="modal-handle"></div>
       <div class="modal-header">
-        <button class="modal-btn muted" id="detailClose">إغلاق</button>
+        <button type="button" class="modal-btn muted" id="detailClose">إغلاق</button>
         <div class="modal-title">تفاصيل العادة</div>
-        <button class="modal-btn" id="detailEdit">تعديل</button>
+        <button type="button" class="modal-btn" id="detailEdit">تعديل</button>
       </div>
       <div class="detail-hero">
         <div class="detail-hero-icon" id="detailHeroIcon"></div>
@@ -1092,7 +1092,7 @@
         <div class="journal-history" id="journalHistory"></div>
       </div>
       <div class="modal-section">
-        <button class="modal-btn" id="shareStreakBtn" style="width:100%; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600; text-align:center;">📤 مشاركة صورة السلسلة</button>
+        <button type="button" class="modal-btn" id="shareStreakBtn" style="width:100%; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600; text-align:center;">📤 مشاركة صورة السلسلة</button>
       </div>
     </div>
   </div>
@@ -1102,7 +1102,7 @@
     <div class="modal" role="document">
       <div class="modal-handle"></div>
       <div class="modal-header">
-        <button class="modal-btn muted" id="settingsClose">إغلاق</button>
+        <button type="button" class="modal-btn muted" id="settingsClose">إغلاق</button>
         <div class="modal-title">الإعدادات</div>
         <div style="width:50px"></div>
       </div>
@@ -1173,12 +1173,12 @@
   <!-- Action Sheet -->
   <div class="action-sheet" id="dayActionSheet">
     <div class="action-sheet-group">
-      <button class="action-sheet-btn" id="actionComplete">✓ إكمال</button>
-      <button class="action-sheet-btn" id="actionSkip">⏭ تخطي (Skip Day)</button>
-      <button class="action-sheet-btn danger" id="actionClear">مسح الحالة</button>
+      <button type="button" class="action-sheet-btn" id="actionComplete">✓ إكمال</button>
+      <button type="button" class="action-sheet-btn" id="actionSkip">⏭ تخطي (Skip Day)</button>
+      <button type="button" class="action-sheet-btn danger" id="actionClear">مسح الحالة</button>
     </div>
     <div class="action-sheet-group">
-      <button class="action-sheet-btn cancel" id="actionCancel">إلغاء</button>
+      <button type="button" class="action-sheet-btn cancel" id="actionCancel">إلغاء</button>
     </div>
   </div>
 
@@ -1193,7 +1193,7 @@
 
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer"></div>
-  
+
   <!-- Legacy Toast (for backward compatibility) -->
   <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" style="display:none;">
     <div class="toast-icon">✓</div>
@@ -1207,14 +1207,35 @@
     /* ============================================
        عاداتي برو v3.0 — 17 ميزة متقدمة
        ============================================ */
-    
-    // Remove loading skeleton when DOM is ready
+
+    // Remove loading skeleton when DOM is ready and initialize app
     window.addEventListener('DOMContentLoaded', function() {
       const loadingEl = document.getElementById('app-loading');
       if (loadingEl) {
         loadingEl.style.opacity = '0';
         loadingEl.style.transition = 'opacity 0.3s ease';
         setTimeout(() => loadingEl.remove(), 300);
+      }
+
+      // Initialize the application
+      Settings.load();
+      Settings.apply();
+      Storage.load();
+      Events.init();
+      UI.render();
+
+      // Schedule reminders on load
+      Notifications.scheduleAll();
+
+      // Request notification permission (non-blocking)
+      if ('Notification' in window && Notification.permission === 'default') {
+        setTimeout(() => {
+          Notification.requestPermission().then(permission => {
+            if (permission === 'granted') {
+              console.log('✅ Notification permission granted');
+            }
+          });
+        }, 3000);
       }
     });
 
@@ -1496,13 +1517,13 @@
           }
         } catch(e) {}
       },
-      
+
       // Confetti celebration effect
       celebrate(colors = ['#007AFF', '#34C759', '#FF9500', '#FF3B30', '#AF52DE', '#FF2D55']) {
         const container = document.createElement('div');
         container.className = 'confetti-container';
         document.body.appendChild(container);
-        
+
         const pieces = 50;
         for (let i = 0; i < pieces; i++) {
           const piece = document.createElement('div');
@@ -1515,21 +1536,21 @@
           piece.style.height = (Math.random() * 10 + 5) + 'px';
           piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
           container.appendChild(piece);
-          
+
           // Remove after animation
           setTimeout(() => piece.remove(), 4000);
         }
-        
+
         // Cleanup container
         setTimeout(() => container.remove(), 4500);
       },
-      
+
       // Show achievement badge
       showAchievement(icon = '🏆', title = 'إنجاز جديد!') {
         const overlay = document.createElement('div');
         overlay.className = 'celebration-overlay';
         document.body.appendChild(overlay);
-        
+
         const badge = document.createElement('div');
         badge.className = 'achievement-badge';
         badge.innerHTML = `<svg viewBox="0 0 24 24"><path d=\"M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z\" fill=\"currentColor\" stroke=\"none\"/></svg>`;
@@ -1539,10 +1560,10 @@
         badge.style.transform = 'translate(-50%, -50%)';
         badge.style.zIndex = '99999';
         document.body.appendChild(badge);
-        
+
         this.playSound('achievement');
         this.celebrate();
-        
+
         setTimeout(() => {
           badge.remove();
           overlay.remove();
@@ -2210,17 +2231,17 @@
 
         return canvas;
       },
-      
+
       // Enhanced share with celebration
       async shareWithCelebration(habit) {
         try {
           const canvas = await this.generate(habit);
           const dataUrl = canvas.toDataURL('image/png');
-          
+
           // Show celebration before sharing
           Feedback.celebrate();
           Feedback.playSound('achievement');
-          
+
           // Try to share natively
           if (navigator.share && navigator.canShare) {
             const blob = await fetch(dataUrl).then(r => r.blob());
@@ -2268,37 +2289,37 @@
     // ---------- UI Module ----------
     const UI = {
       el(id) { return document.getElementById(id); },
-      
+
       // Enhanced toast notification system with multiple toasts support
       toast(msg, type = 'info') {
         const container = this.el('toastContainer');
         if (!container) return;
-        
+
         const toast = document.createElement('div');
         toast.className = `toast ${type}`;
-        
+
         const icons = {
           success: '✓',
           error: '✕',
           warning: '⚠',
           info: 'ℹ'
         };
-        
+
         toast.innerHTML = `
           <div class="toast-icon">${icons[type] || icons.info}</div>
           <span class="toast-message">${escapeHtml(msg)}</span>
-          <button class="toast-close" aria-label="إغلاق">✕</button>
+          <button type="button" class="toast-close" aria-label="إغلاق">✕</button>
         `;
-        
+
         container.appendChild(toast);
-        
+
         // Close button functionality
         const closeBtn = toast.querySelector('.toast-close');
         closeBtn.addEventListener('click', () => {
           toast.style.animation = 'slide-up-fade 0.3s reverse';
           setTimeout(() => toast.remove(), 300);
         });
-        
+
         // Celebration effect for achievements and successes
         if (type === 'success' || msg.includes('🏆') || msg.includes('إنجاز') || msg.includes('تهانينا')) {
           Feedback.haptic(50);
@@ -2306,7 +2327,7 @@
         } else if (type === 'error') {
           Feedback.haptic([30, 50, 30]);
         }
-        
+
         // Auto-remove after delay
         const duration = type === 'error' ? 4000 : 2500;
         setTimeout(() => {
@@ -2316,30 +2337,30 @@
           }
         }, duration);
       },
-      
+
       // Toast with an action button (e.g., "تراجع"). Stays visible for 5s.
       toastWithAction(msg, actionLabel, actionCallback, type = 'info') {
         const container = this.el('toastContainer');
         if (!container) return;
-        
+
         const toast = document.createElement('div');
         toast.className = `toast ${type}`;
-        
+
         toast.innerHTML = `
           <div class="toast-icon">${type === 'success' ? '✓' : 'ℹ'}</div>
           <span class="toast-message">${escapeHtml(msg)}</span>
           <button class="toast-action">${escapeHtml(actionLabel)}</button>
         `;
-        
+
         container.appendChild(toast);
-        
+
         const actionBtn = toast.querySelector('.toast-action');
         actionBtn.addEventListener('click', () => {
           actionCallback();
           toast.style.animation = 'slide-up-fade 0.3s reverse';
           setTimeout(() => toast.remove(), 300);
         });
-        
+
         // Auto-remove after 5 seconds
         setTimeout(() => {
           if (toast.parentNode) {
@@ -2348,12 +2369,12 @@
           }
         }, 5000);
       },
-      
+
       // Show achievement badge with celebration
       showAchievement(title, description) {
         this.toast(`🏆 ${title}`, 'success');
         Feedback.showAchievement();
-        
+
         // Optional: Show browser notification
         if ('Notification' in window && Notification.permission === 'granted') {
           new Notification('🏆 إنجاز جديد!', {
@@ -2362,7 +2383,7 @@
           });
         }
       },
-      
+
       // Legacy triggerConfetti (kept for backward compatibility)
       triggerConfetti() {
         Feedback.celebrate();
@@ -3221,25 +3242,8 @@
       }
     };
 
-    // ---------- Boot ----------
-    Settings.load();
-    Settings.apply();
-    Storage.load();
-    Events.init();
-    UI.render();
-    
-    // Schedule reminders on load
-    Notifications.scheduleAll();
-    
-    // Request notification permission (non-blocking)
-    if ('Notification' in window && Notification.permission === 'default') {
-      // Ask for permission on first user interaction
-      document.addEventListener('click', () => {
-        Notification.requestPermission().then(permission => {
-          console.log('🔔 Notification permission:', permission);
-        });
-      }, { once: true });
-    }
+    // ---------- Boot (moved to DOMContentLoaded) ----------
+    // App initialization is now handled in DOMContentLoaded event listener above
 
     // Flush pending writes when the page is hidden or unloaded
     // (prevents data loss with debounced saves)
