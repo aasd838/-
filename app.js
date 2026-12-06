@@ -207,7 +207,7 @@ const Storage = {
   },
   exportJSON() {
     this.saveNow();
-    const data = JSON.stringify({ habits: State.habits, exportedAt: new Date().toISOString(), version: SCHEMA_VERSION }, null, 2);
+    const data = JSON.stringify({ habits: State.habits, unlockedAchievements: Array.from(State.unlockedAchievements), exportedAt: new Date().toISOString(), version: SCHEMA_VERSION }, null, 2);
     const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -225,7 +225,9 @@ const Storage = {
         const journal = (h.journals && h.journals[date]) || '';
         const journalEsc = '"' + journal.replace(/"/g, '""') + '"';
         const nameEsc = '"' + h.name.replace(/"/g, '""') + '"';
-        csv += `${h.id},${nameEsc},${h.color},${date},${status},1,${journalEsc}\n`;
+        const isNum = typeof status === 'number';
+        const st = isNum ? (status >= h.target ? 'completed' : 'partial') : status;
+        csv += `${h.id},${nameEsc},${h.color},${date},${st},${isNum ? status : 1},${journalEsc}\n`;
       });
     });
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -244,6 +246,7 @@ const Storage = {
         // نسخة احتياطية تلقائية من البيانات الحالية قبل الاستبدال
         try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch(e) {}
         State.habits = parsed.habits.map(h => Storage.normalizeHabit(h));
+        if (Array.isArray(parsed.unlockedAchievements)) State.unlockedAchievements = new Set(parsed.unlockedAchievements);
         Storage.saveNow(); cb(true);
       } catch (err) { cb(false); }
     };
@@ -271,6 +274,7 @@ const Storage = {
   _parseLoopJSON(parsed) {
     const habits = parsed.habits || parsed;
     if (!Array.isArray(habits)) return [];
+    const loopIds = {};
     const mapped = habits.filter(h => h && h.name).map(h => ({
       id: generateId(),
       name: String(h.name),
@@ -280,16 +284,22 @@ const Storage = {
       schedule: { type: 'daily', days: [0,1,2,3,4,5,6], frequency: 7 },
       completions: {}, journals: {}, times: {}
     }));
+    habits.filter(h => h && h.name).forEach((h, i) => { if (h.id !== undefined) loopIds[String(h.id)] = mapped[i]; });
     if (Array.isArray(parsed.repetitions)) {
       parsed.repetitions.forEach(r => {
         if (!r || !r.timestamp) return;
-        const idx = habits.findIndex(h => h.id === r.habit);
-        if (idx >= 0 && mapped[idx]) {
-          const key = String(r.timestamp).substring(0, 10);
-          if (/^\d{4}-\d{2}-\d{2}$/.test(key)) mapped[idx].completions[key] = 'completed';
-        }
+        const target = loopIds[String(r.habit)];
+        if (!target) return;
+        const ts = Number(r.timestamp);
+        const key = Number.isFinite(ts) && ts > 1e9 ? DateUtils.format(new Date(ts)) : String(r.timestamp).substring(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(key)) target.completions[key] = 'completed';
       });
     }
+    // بدء العادة من أقدم يوم مسجّل حتى لا تضيع السلاسل القديمة
+    mapped.forEach(m => {
+      const ks = Object.keys(m.completions).sort();
+      if (ks.length) { const t = DateUtils.parse(ks[0]).getTime(); if (t < m.createdAt) m.createdAt = t; }
+    });
     return mapped;
   },
   _parseLoopCSV(text) {
@@ -533,9 +543,18 @@ const Habits = {
   },
   // إصلاح: دالة موحّدة لـ"مكتمل؟" — التخطي يُحتسب مكتملًا في كل المكانات،
   // والكمية تُقاس رقميًا. كانت هناك 6 نسخ متضاربة من هذا الشرط.
+  // يوم الراحة مجاني فقط إن كان قبله أقل من يومي راحة في آخر 6 أيام، وإلا يُحتسب ناقصاً
+  _skipIsFree(habit, dateStr) {
+    const d = DateUtils.parse(dateStr);
+    let n = 0;
+    for (let i = 1; i <= 6; i++) {
+      if (this.getCompletion(habit, DateUtils.format(DateUtils.addDays(d, -i))) === 'skipped') n++;
+    }
+    return n < 2;
+  },
   isDoneOn(habit, dateStr) {
     const s = this.getCompletion(habit, dateStr);
-    if (s === 'skipped') return true;
+    if (s === 'skipped') return this._skipIsFree(habit, dateStr);
     if (habit.hType === 'quant') return typeof s === 'number' && s >= habit.target;
     return s === 'completed';
   },
@@ -553,7 +572,7 @@ const Habits = {
       for (let i = 1; i <= 6; i++) {
         const d = DateUtils.addDays(date, -i);
         const status = this.getCompletion(habit, DateUtils.format(d));
-        if (status === 'completed' || status === 'skipped') count++;
+        if (this.isDoneOn(habit, DateUtils.format(d))) count++;
       }
       return count < s.frequency;
     }
@@ -624,9 +643,9 @@ const Habits = {
         let score = 0;
         if (habit.hType === 'quant') {
           if (typeof status === 'number') score = Math.min(1, status / habit.target);
-          else if (status === 'skipped') score = 1;
+          else if (status === 'skipped') score = this._skipIsFree(habit, dateStr) ? 1 : 0;
         } else {
-          score = (status === 'completed' || status === 'skipped') ? 1 : 0;
+          score = this.isDoneOn(habit, dateStr) ? 1 : 0;
         }
         weightedSum += weight * score;
         totalWeight += weight;
@@ -1936,7 +1955,7 @@ const Events = {
 window.addEventListener('beforeunload', () => Storage.saveNow());
 document.addEventListener('visibilitychange', () => { if (document.hidden) Storage.saveNow(); });
 // يكشف الأجزاء التي تحتاجها وحدة المزامنة (sync.js) فقط
-window.HabitsApp = { State, Storage, UI, Notifications, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
+window.HabitsApp = { State, Storage, UI, Notifications, Habits, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
 })();
 
 // حالات الضغط والاختيار للقراءة بالتقنيات المساعدة: تُحدَّث بعد كل نقرة
@@ -1961,4 +1980,4 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   });
-}
+    }
