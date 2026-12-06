@@ -15,9 +15,10 @@ window.addEventListener('DOMContentLoaded', function() {
   Settings.apply();
   Storage.load();
   Events.init();
+  (function(){ const hd=document.querySelector('.header'); if(!hd) return; const set=()=>document.documentElement.style.setProperty('--header-h', Math.ceil(hd.getBoundingClientRect().height)+8+'px'); set(); if (window.ResizeObserver) new ResizeObserver(set).observe(hd); window.addEventListener('resize', set); })();
   UI.render();
   Notifications.scheduleAll();
-  if ('Notification' in window && Notification.permission === 'default') {
+  if ('Notification' in window && Notification.permission === 'default' && State.habits.some(h => h.reminder)) {
     setTimeout(() => {
       Notification.requestPermission().then(permission => {
         // إصلاح: إعادة جدولة التذكيرات بعد منح الإذن مباشرة
@@ -162,8 +163,13 @@ const Storage = {
       : [];
     return { habits, unlockedAchievements: ach, schemaVersion: SCHEMA_VERSION, fromVersion };
   },
+  dedupeIds(list) {
+    const seen = new Set();
+    list.forEach(h => { if (seen.has(h.id)) h.id = generateId(); seen.add(h.id); });
+    return list;
+  },
   _apply(model) {
-    State.habits = model.habits;
+    State.habits = this.dedupeIds(model.habits);
     State.unlockedAchievements = new Set(model.unlockedAchievements);
   },
   normalizeHabit(h) {
@@ -264,7 +270,8 @@ const Storage = {
         if (trimmed.startsWith('{') || trimmed.startsWith('[')) mapped = this._parseLoopJSON(JSON.parse(trimmed));
         else mapped = this._parseLoopCSV(text);
         if (!mapped.length) throw new Error('لا توجد عادات صالحة');
-        State.habits = State.habits.concat(mapped);
+        try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch (e) {}
+        State.habits = this.dedupeIds(State.habits.concat(mapped));
         Storage.saveNow(); cb(true, mapped.length);
       } catch (err) { cb(false, 0); }
     };
@@ -561,6 +568,7 @@ const Habits = {
   // إصلاح: دالة موحّدة لـ"مكتمل؟" — التخطي يُحتسب مكتملًا في كل المكانات،
   // والكمية تُقاس رقميًا. كانت هناك 6 نسخ متضاربة من هذا الشرط.
   // يوم الراحة مجاني فقط إن كان قبله أقل من يومي راحة في آخر 6 أيام، وإلا يُحتسب ناقصاً
+  existedOn(habit, date) { return date >= DateUtils.startOfDay(new Date(habit.createdAt)); },
   _skipIsFree(habit, dateStr) {
     const d = DateUtils.parse(dateStr);
     let n = 0;
@@ -604,11 +612,12 @@ const Habits = {
   _weekDoneBefore(habit, date) {
     const ws = this._weekStart(date);
     const d0 = DateUtils.startOfDay(date);
-    let n = 0;
+    let real = 0, rest = 0;
     for (let d = new Date(ws); d < d0; d = DateUtils.addDays(d, 1)) {
-      if (this.isDoneOn(habit, DateUtils.format(d))) n++;
+      const ds = DateUtils.format(d);
+      if (this.isDoneOn(habit, ds)) { if (this.getCompletion(habit, ds) === 'skipped') rest++; else real++; }
     }
-    return n;
+    return real + (real >= 1 ? rest : 0);
   },
   _computeWeeklyStreak(habit) {
     const f = habit.schedule.frequency;
@@ -617,12 +626,14 @@ const Habits = {
     const thisWeek = this._weekStart(today);
     let best = 0, running = 0, safety = 0;
     for (let w = new Date(first); w <= thisWeek && safety < 800; w = DateUtils.addDays(w, 7), safety++) {
-      let n = 0;
+      let real = 0, rest = 0;
       for (let i = 0; i < 7; i++) {
         const d = DateUtils.addDays(w, i);
         if (d > today) break;
-        if (this.isDoneOn(habit, DateUtils.format(d))) n++;
+        const ds = DateUtils.format(d);
+        if (this.isDoneOn(habit, ds)) { if (this.getCompletion(habit, ds) === 'skipped') rest++; else real++; }
       }
+      const n = real + (real >= 1 ? rest : 0);
       const isThis = w.getTime() === thisWeek.getTime();
       if (n >= f) { running++; if (running > best) best = running; }
       else if (!isThis) running = 0;
@@ -727,7 +738,7 @@ const Habits = {
     let total = 0, skips = 0;
     State.habits.forEach(h => {
       Object.values(h.completions).forEach(s => {
-        if (s === 'completed' || s === 'skipped' || typeof s === 'number') total++;
+        if (s === 'completed' || typeof s === 'number') total++;
         if (s === 'skipped') skips++;
       });
     });
@@ -830,7 +841,7 @@ const Analytics = {
       const dateStr = DateUtils.format(date);
       let scheduled = 0, done = 0;
       State.habits.forEach(h => {
-        if (Habits.isScheduled(h, date)) {
+        if (Habits.isScheduled(h, date) && Habits.existedOn(h, date)) {
           scheduled++;
           if (Habits.isDoneOn(h, dateStr)) done++;
         }
@@ -843,7 +854,7 @@ const Analytics = {
       const date = DateUtils.addDays(today, -i);
       const dateStr = DateUtils.format(date);
       State.habits.forEach(h => {
-        if (Habits.isScheduled(h, date)) {
+        if (Habits.isScheduled(h, date) && Habits.existedOn(h, date)) {
           lastWeekTotal++;
           if (Habits.isDoneOn(h, dateStr)) lastWeekDone++;
         }
@@ -879,7 +890,7 @@ const Analytics = {
     const dates = [];
     for (let i = 0; i < 60; i++) {
       const d = DateUtils.addDays(today, -i);
-      if (Habits.isScheduled(h1, d) && Habits.isScheduled(h2, d)) dates.push(DateUtils.format(d));
+      if (Habits.isScheduled(h1, d) && Habits.isScheduled(h2, d) && Habits.existedOn(h1, d) && Habits.existedOn(h2, d)) dates.push(DateUtils.format(d));
     }
     if (dates.length < 10) return null;
     let both = 0, only1 = 0, only2 = 0, neither = 0;
@@ -1611,7 +1622,8 @@ const UI = {
           else if (status >= habit.target * 0.5) cls += ' level-3';
           else cls += ' level-2';
         }
-        else if (status === 'completed') cls += ' level-4';
+        else if (status === 'slipped') cls += ' slipped';
+        else if (status === 'completed' || (habit.hType === 'negative' && isScheduled && Habits.isDoneOn(habit, dateStr))) cls += ' level-4';
         else if (!isScheduled) cls += ' level-0';
         else cls += ' level-1';
         html += `<div class="${cls}" title="${dateStr}"></div>`;
@@ -1641,10 +1653,16 @@ const UI = {
           if (typeof status === 'number') {
             statusLabel = `${status} / ${habit.target} ${escapeHtml(habit.unit || '')}`;
             if (status >= habit.target) { statusLabel += ' ✓'; statusClass = 'completed'; }
+            else statusLabel += ' (جزئي)';
           } else if (i === 0) statusLabel = 'بانتظار الإكمال';
           else statusLabel = '✗ غير مكتمل';
         } else if (status === 'completed') { statusLabel = '✓ مكتمل'; statusClass = 'completed'; }
-        else if (status === 'skipped') { statusLabel = '⏭ يوم راحة'; statusClass = 'skipped'; }
+        else if (status === 'skipped') {
+          if (Habits._skipIsFree(habit, dateStr)) { statusLabel = '⏭ يوم راحة'; statusClass = 'skipped'; }
+          else { statusLabel = '⏭ تخطّي (فوق الحد، يكسر السلسلة)'; statusClass = 'slipped'; }
+        }
+        else if (habit.hType === 'negative' && status === 'slipped') { statusLabel = '✗ زلّة'; statusClass = 'slipped'; }
+        else if (habit.hType === 'negative' && Habits.isDoneOn(habit, dateStr)) { statusLabel = '✓ صمدت'; statusClass = 'completed'; }
         else if (i === 0) statusLabel = 'بانتظار الإكمال';
         else statusLabel = '✗ غير مكتمل';
       }
@@ -1708,7 +1726,7 @@ const UI = {
     const status = Habits.getCompletion(h, dateStr);
     const doneQ = h.hType === 'quant' && typeof status === 'number' && status >= h.target;
     this.el('actionComplete').textContent = (status === 'completed' || doneQ) ? '✓ مكتمل (إلغاء)' : '✓ إكمال';
-    this.el('actionSkip').textContent = status === 'skipped' ? '⏭ يوم راحة (إلغاء)' : '⏭ تخطي اليوم';
+    this.el('actionSkip').textContent = status === 'skipped' ? '⏭ يوم راحة (إلغاء)' : '⏭ تخطي اليوم (مجاني يومين كل 7 أيام)';
     this.el('dayActionSheet').classList.add('active');
   },
   hideActionSheet() { this.el('dayActionSheet').classList.remove('active'); State.pendingDayAction = null; },
@@ -1731,6 +1749,20 @@ const Events = {
     this.on('click', '#exportRow', () => { Storage.exportJSON(); UI.toast('تم تصدير JSON ✓', 'success'); });
     this.on('click', '#exportCsvRow', () => { Storage.exportCSV(); UI.toast('تم تصدير CSV ✓', 'success'); });
     this.on('click', '#importRow', () => this.el('importFile').click());
+    this.on('click', '#restoreLocalRow', () => {
+      const bak = localStorage.getItem(BACKUP_KEY);
+      if (!bak) { UI.toast('ما في نسخة احتياطية محلية', 'error'); return; }
+      let n = 0, when = '';
+      try { const p = JSON.parse(bak); n = (p.habits || []).length; } catch (err) { UI.toast('النسخة الاحتياطية تالفة', 'error'); return; }
+      if (!confirm('استرجاع النسخة الاحتياطية المحلية (' + n + ' عادة)؟ بياناتك الحالية ستُحفظ مكانها كنسخة احتياطية.')) return;
+      const cur = localStorage.getItem(STORAGE_KEY);
+      try {
+        localStorage.setItem(STORAGE_KEY, bak);
+        if (cur !== null) localStorage.setItem(BACKUP_KEY, cur);
+        Storage.load(); Notifications.scheduleAll(); UI.render(); UI.closeSettings();
+        UI.toast('تم استرجاع النسخة الاحتياطية ✓', 'success');
+      } catch (err) { UI.toast('تعذّر الاسترجاع', 'error'); }
+    });
     this.on('click', '#importLoopRow', () => this.el('importLoopFile').click());
     this.on('change', '#importFile', (e) => {
       const file = e.target.files[0]; if (!file) return;
@@ -1743,6 +1775,7 @@ const Events = {
     });
     this.on('change', '#importLoopFile', (e) => {
       const file = e.target.files[0]; if (!file) return;
+      if (!confirm('سنضيف عادات الملف إلى عاداتك الحالية (لن نحذف شيئاً). سنحفظ نسخة احتياطية قبل الإضافة. متابعة؟')) { e.target.value = ''; return; }
       Storage.importLoopDB(file, (ok, count) => {
         if (ok) { Notifications.scheduleAll(); UI.toast(`تم استيراد ${count} عادة ✓`, 'success'); UI.render(); UI.closeSettings(); }
         else { UI.toast('تعذّر الاستيراد — تأكد أن الملف JSON أو CSV مُصدَّر من تطبيق Loop', 'error'); }
@@ -1788,7 +1821,7 @@ const Events = {
     this.on('input', '#habitNameInput', (e) => { State.formDraft.name = e.target.value; });
     this.on('input', '#unitInput', (e) => { State.formDraft.unit = e.target.value; });
     this.on('input', '#stackInput', (e) => { State.formDraft.stack = e.target.value; });
-    this.on('change', '#reminderInput', (e) => { State.formDraft.reminder = e.target.value; });
+    this.on('change', '#reminderInput', (e) => { State.formDraft.reminder = e.target.value; if (e.target.value) Notifications.requestPermission().then(ok => { if (ok) Notifications.scheduleAll(); }); });
     this.on('click', '#colorGrid .color-swatch', (e) => { State.formDraft.color = e.target.dataset.color; UI.renderEditor(); });
     this.on('click', '#habitTypeSegmented .segmented-btn', (e) => { State.formDraft.hType = e.target.dataset.htype; UI.renderEditor(); });
     this.on('click', '#scheduleSegmented .segmented-btn', (e) => { State.formDraft.scheduleType = e.target.dataset.type; UI.renderEditor(); });
@@ -2013,6 +2046,10 @@ const Events = {
 window.addEventListener('beforeunload', () => Storage.saveNow());
 document.addEventListener('visibilitychange', () => { if (document.hidden) Storage.saveNow(); });
 // يكشف الأجزاء التي تحتاجها وحدة المزامنة (sync.js) فقط
+(function(){ let day = DateUtils.todayStr(); const chk = () => { const n = DateUtils.todayStr(); if (n !== day) { day = n; try { UI.render(); Notifications.scheduleAll(); } catch (e) {} } }; setInterval(chk, 30000); document.addEventListener('visibilitychange', chk); })();
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (ev) => {
+  if (ev.data && ev.data.type === 'sw-updated') UI.toast('تم تحديث التطبيق. أعد فتحه لتفعيل التحديث', 'info');
+});
 window.HabitsApp = { State, Storage, UI, Notifications, Habits, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
 })();
 
@@ -2038,4 +2075,4 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   });
-    }
+           }
