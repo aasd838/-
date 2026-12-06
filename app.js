@@ -51,7 +51,7 @@ const ACHIEVEMENTS = [
   { id: 'total_500', icon: '🎖️', title: 'محترف', desc: '500 إكمال', check: (s, ctx) => ctx.totalCompletions >= 500 },
   { id: 'total_1000', icon: '👑', title: 'الملك', desc: '1000 إكمال', check: (s, ctx) => ctx.totalCompletions >= 1000 },
   { id: 'perfect_day', icon: '✨', title: 'يوم مثالي', desc: 'أكمل كل عادات اليوم', check: (s, ctx) => ctx.perfectDays >= 1 },
-  { id: 'perfect_week', icon: '🌟', title: 'أسبوع ذهبي', desc: '7 أيام مثلية', check: (s, ctx) => ctx.perfectDays >= 7 },
+  { id: 'perfect_week', icon: '🌟', title: 'أسبوع ذهبي', desc: '7 أيام مثالية', check: (s, ctx) => ctx.perfectDays >= 7 },
   { id: 'strong_habit', icon: '💪', title: 'قوي', desc: 'عادة بقوة 90%+', check: (s, ctx) => ctx.maxStrength >= 90 },
   { id: 'skip_master', icon: '⏭️', title: 'متوازن', desc: 'استخدم تخطي اليوم 5 مرات', check: (s, ctx) => ctx.totalSkips >= 5 },
   { id: 'journal_keeper', icon: '📝', title: 'كاتب', desc: '10 ملاحظات', check: (s, ctx) => ctx.totalJournals >= 10 },
@@ -168,9 +168,9 @@ const Storage = {
   },
   normalizeHabit(h) {
     return {
-      id: h.id || generateId(),
+      id: (typeof h.id === 'string' && /^[a-zA-Z0-9_\-]+$/.test(h.id)) ? h.id : generateId(),
       name: h.name || 'عادة',
-      color: h.color || COLORS[1].value,
+      color: safeColor(h.color || COLORS[1].value),
       createdAt: h.createdAt || Date.now(),
       hType: h.hType || 'normal',
       target: h.target || 1,
@@ -241,6 +241,8 @@ const Storage = {
       try {
         const parsed = JSON.parse(e.target.result);
         if (!Array.isArray(parsed.habits)) throw new Error('بنية الملف غير صحيحة');
+        // نسخة احتياطية تلقائية من البيانات الحالية قبل الاستبدال
+        try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch(e) {}
         State.habits = parsed.habits.map(h => Storage.normalizeHabit(h));
         Storage.saveNow(); cb(true);
       } catch (err) { cb(false); }
@@ -341,6 +343,8 @@ const Storage = {
 
 function generateId() { return 'h_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8); }
 function escapeHtml(str) { const div = document.createElement('div'); div.textContent = str; return div.innerHTML; }
+// حماية: اللون يُدخل في سمة style، فنسمح فقط بصيغ ألوان آمنة (مثل var(--blue) أو #hex)
+function safeColor(c) { return (typeof c === 'string' && /^[#a-zA-Z0-9(),.\s%\-]+$/.test(c)) ? c : 'var(--green)'; }
 
 const Feedback = {
   haptic(pattern) {
@@ -567,7 +571,7 @@ const Habits = {
     return '';
   },
   typeLabel(habit) {
-    if (habit.hType === 'quant') return `كمية (${habit.target} ${habit.unit})`;
+    if (habit.hType === 'quant') return `كمية (${habit.target} ${escapeHtml(habit.unit)})`;
     if (habit.hType === 'negative') return 'سلبية';
     return 'عادية';
   },
@@ -1228,7 +1232,7 @@ const UI = {
         <div class="quant-progress-bar"><div class="quant-progress-fill" style="width:${pct}%"></div></div>
       </div>`;
     }
-    return `<div class="${cardClass}" data-habit-id="${habit.id}" style="animation-delay:${index * 0.04}s; --habit-color:${habit.color}">
+    return `<div class="${cardClass}" data-habit-id="${habit.id}" style="animation-delay:${index * 0.04}s; --habit-color:${safeColor(habit.color)}">
       <div class="habit-card-header" data-action="open-detail" data-habit-id="${habit.id}">
         <div class="habit-icon-circle"></div>
         <div class="habit-info">
@@ -1299,7 +1303,7 @@ const UI = {
           <button class="focus-quant-btn" data-action="quant-inc" data-habit-id="${h.id}">+</button>
         </div>`;
       }
-      return `<div class="focus-item ${isDone ? 'done' : ''}" style="--habit-color:${h.color}" data-habit-id="${h.id}">
+      return `<div class="focus-item ${isDone ? 'done' : ''}" style="--habit-color:${safeColor(h.color)}" data-habit-id="${h.id}">
         <div class="focus-checkbox" data-action="focus-toggle" data-habit-id="${h.id}">
           <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
@@ -1559,7 +1563,7 @@ const UI = {
       if (scheduled) {
         if (habit.hType === 'quant') {
           if (typeof status === 'number') {
-            statusLabel = `${status} / ${habit.target} ${habit.unit || ''}`;
+            statusLabel = `${status} / ${habit.target} ${escapeHtml(habit.unit || '')}`;
             if (status >= habit.target) { statusLabel += ' ✓'; statusClass = 'completed'; }
           } else if (i === 0) statusLabel = 'بانتظار الإكمال';
           else statusLabel = '✗ غير مكتمل';
@@ -1654,8 +1658,9 @@ const Events = {
     this.on('click', '#importLoopRow', () => this.el('importLoopFile').click());
     this.on('change', '#importFile', (e) => {
       const file = e.target.files[0]; if (!file) return;
+      if (!confirm('الاستيراد سيستبدل كل بياناتك الحالية. سنحفظ نسخة احتياطية منها تلقائياً قبل الاستبدال. متابعة؟')) { e.target.value = ''; return; }
       Storage.importJSON(file, (ok) => {
-        if (ok) { Notifications.scheduleAll(); UI.toast('تم الاستيراد بنجاح ✓', 'success'); UI.render(); UI.closeSettings(); }
+        if (ok) { Notifications.scheduleAll(); UI.toast('تم الاستيراد بنجاح ✓ (بياناتك السابقة محفوظة كنسخة احتياطية)', 'success'); UI.render(); UI.closeSettings(); }
         else { UI.toast('فشل الاستيراد — تأكد من صحة الملف', 'error'); }
         e.target.value = '';
       });
@@ -1948,3 +1953,10 @@ function syncAria() {
 }
 document.addEventListener('click', () => setTimeout(syncAria, 0));
 syncAria();
+
+// تسجيل عامل الخدمة للعمل دون إنترنت (PWA)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+       }
