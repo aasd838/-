@@ -1,33 +1,12 @@
 (function() {
 'use strict';
-/* ============================================
-   عاداتي برو v3.0 — النسخة المُصحَّحة
-============================================ */
-
-window.addEventListener('DOMContentLoaded', function() {
-  const loadingEl = document.getElementById('app-loading');
-  if (loadingEl) {
-    loadingEl.style.opacity = '0';
-    loadingEl.style.transition = 'opacity 0.3s ease';
-    setTimeout(() => loadingEl.remove(), 300);
-  }
-  Settings.load();
-  Settings.apply();
-  Storage.load();
-  Events.init();
-  (function(){ const hd=document.querySelector('.header'); if(!hd) return; const set=()=>document.documentElement.style.setProperty('--header-h', Math.ceil(hd.getBoundingClientRect().height)+8+'px'); set(); if (window.ResizeObserver) new ResizeObserver(set).observe(hd); window.addEventListener('resize', set); })();
-  UI.render();
-  Notifications.scheduleAll();
-  if ('Notification' in window && Notification.permission === 'default' && State.habits.some(h => h.reminder)) {
-    setTimeout(() => {
-      Notification.requestPermission().then(permission => {
-        // إصلاح: إعادة جدولة التذكيرات بعد منح الإذن مباشرة
-        if (permission === 'granted') Notifications.scheduleAll();
-      }).catch(() => {});
-    }, 3000);
-  }
-});
-
+/* ============================================================
+00 - الثوابت والحالة العامة والإعدادات وأدوات التاريخ
+- مفاتيح التخزين ثابتة ولا تتغير أبداً (بياناتك تُقرأ من نفس المفاتيح)
+- State: الحالة الحية في الذاكرة (العادات + الإنجازات المفتوحة + حالة الواجهة)
+- Settings: إعدادات المظهر والصوت والاهتزاز
+- DateUtils: تواريخ بصيغة YYYY-MM-DD بالتوقيت المحلي
+============================================================ */
 const STORAGE_KEY = 'loopHabitTracker.v3';
 const SETTINGS_KEY = 'loopHabitTracker.settings';
 const COLORS = [
@@ -40,27 +19,6 @@ const WEEKDAY_LABELS = ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جم�
 const WEEKDAY_FULL = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const MONTHS_SHORT = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-
-const ACHIEVEMENTS = [
-  { id: 'first_habit', icon: '🌱', title: 'البداية', desc: 'أضف عادتك الأولى', check: (s) => s.habits.length >= 1 },
-  { id: 'five_habits', icon: '📚', title: 'مكتبة', desc: '5 عادات نشطة', check: (s) => s.habits.length >= 5 },
-  { id: 'streak_7', icon: '🔥', title: 'أسبوع كامل', desc: 'سلسلة 7 أيام', check: (s, ctx) => ctx.maxStreak >= 7 },
-  { id: 'streak_30', icon: '🏆', title: 'بطل', desc: 'سلسلة 30 يوم', check: (s, ctx) => ctx.maxStreak >= 30 },
-  { id: 'streak_100', icon: '💎', title: 'أسطورة', desc: 'سلسلة 100 يوم', check: (s, ctx) => ctx.maxStreak >= 100 },
-  { id: 'streak_365', icon: '⭐', title: 'سنة كاملة', desc: 'سلسلة 365 يوم', check: (s, ctx) => ctx.maxStreak >= 365 },
-  { id: 'total_100', icon: '💯', title: 'مئة', desc: '100 إكمال', check: (s, ctx) => ctx.totalCompletions >= 100 },
-  { id: 'total_500', icon: '🎖️', title: 'محترف', desc: '500 إكمال', check: (s, ctx) => ctx.totalCompletions >= 500 },
-  { id: 'total_1000', icon: '👑', title: 'الملك', desc: '1000 إكمال', check: (s, ctx) => ctx.totalCompletions >= 1000 },
-  { id: 'perfect_day', icon: '✨', title: 'يوم مثالي', desc: 'أكمل كل عادات اليوم', check: (s, ctx) => ctx.perfectDays >= 1 },
-  { id: 'perfect_week', icon: '🌟', title: 'أسبوع ذهبي', desc: '7 أيام مثالية', check: (s, ctx) => ctx.perfectDays >= 7 },
-  { id: 'strong_habit', icon: '💪', title: 'قوي', desc: 'عادة بقوة 90%+', check: (s, ctx) => ctx.maxStrength >= 90 },
-  { id: 'skip_master', icon: '⏭️', title: 'متوازن', desc: 'استخدم تخطي اليوم 5 مرات', check: (s, ctx) => ctx.totalSkips >= 5 },
-  { id: 'journal_keeper', icon: '📝', title: 'كاتب', desc: '10 ملاحظات', check: (s, ctx) => ctx.totalJournals >= 10 },
-  { id: 'early_bird', icon: '🌅', title: 'مبكر النشاط', desc: 'أكمل قبل 9 صباحاً', check: (s, ctx) => ctx.earlyCompletes >= 1 },
-  { id: 'night_owl', icon: '🦉', title: 'سهار', desc: 'أكمل بعد 10 مساءً', check: (s, ctx) => ctx.lateCompletes >= 1 },
-  { id: 'variety', icon: '🎨', title: 'منوّع', desc: '3 ألوان مختلفة', check: (s) => new Set(s.habits.map(h => h.color)).size >= 3 },
-  { id: 'consistent', icon: '📅', title: 'منتظم', desc: '10 أيام متتالية بأي عادة', check: (s, ctx) => ctx.maxStreak >= 10 }
-];
 
 const State = {
   habits: [],
@@ -122,6 +80,12 @@ const BACKUP_KEY = 'loopHabitTracker.v3.backup';
 // معرّفات الإنجازات القديمة التي تغيّرت (المسافة في المعرّف كانت خطأ)
 const ACHIEVEMENT_ID_FIX = { 'journal keeper': 'journal_keeper' };
 
+/* ============================================================
+01 - التخزين: التحميل مع الترحيل الآمن، الحفظ، التصدير والاستيراد
+- القفل Storage._locked: لو البيانات تالفة أو من إصدار أحدث، لا نكتب فوقها أبداً
+- تُحفظ نسخة من التالف في ".corrupt" قبل أي كتابة
+- شكل البيانات في loopHabitTracker.v3: { schemaVersion, habits[], unlockedAchievements[] }
+============================================================ */
 const Storage = {
   _saveTimer: null,
   _locked: false, // true عند وجود بيانات من إصدار أحدث: لا نكتب فوقها
@@ -360,6 +324,9 @@ const Storage = {
   }
 };
 
+/* ============================================================
+02 - دوال مساعدة (معرّف، تهريب HTML، لون آمن) والتغذية الراجعة (اهتزاز، صوت، احتفال)
+============================================================ */
 function generateId() { return 'h_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8); }
 function escapeHtml(str) { const div = document.createElement('div'); div.textContent = str; return div.innerHTML; }
 // حماية: اللون يُدخل في سمة style، فنسمح فقط بصيغ ألوان آمنة (مثل var(--blue) أو #hex)
@@ -447,6 +414,14 @@ const Feedback = {
   }
 };
 
+/* ============================================================
+03 - منطق العادات (المصدر الوحيد للحقيقة)
+- isDoneOn: هل اليوم "مكتمل" (يراعي النوع: عادية/كمية/سلبية، وأيام الراحة)
+- العادة السلبية: العدّ يبدأ من أول تسجيل فعلي (✓ أو ✗)، وبعده اليوم الماضي بلا تسجيل = صمدت
+- أيام الراحة: يومان مجانيان لكل 7 أيام متحركة
+- الأسابيع من السبت إلى الجمعة للعادات "X مرات أسبوعياً"
+- السلسلة والقوة تُحسبان هنا فقط ثم تُخزَّنان مؤقتاً في _cache
+============================================================ */
 const Habits = {
   _cache: new WeakMap(),
   _cacheInvalid: true,
@@ -585,6 +560,15 @@ const Habits = {
     }
     return n < 2;
   },
+  // العادة السلبية تبدأ العدّ من أول تسجيل فعلي (صمدت أو زلّة)، لا من تاريخ الإنشاء
+  _negAnchor(habit) {
+    let min = null;
+    for (const k in habit.completions) {
+      const v = habit.completions[k];
+      if ((v === 'completed' || v === 'slipped') && (min === null || k < min)) min = k;
+    }
+    return min;
+  },
   isDoneOn(habit, dateStr) {
     const s = this.getCompletion(habit, dateStr);
     if (s === 'skipped') return this._skipIsFree(habit, dateStr);
@@ -594,7 +578,9 @@ const Habits = {
       if (s === 'completed') return true;
       if (s === null || s === undefined) {
         const d = DateUtils.parse(dateStr);
-        return d < DateUtils.startOfDay(new Date()) && d >= DateUtils.startOfDay(new Date(habit.createdAt));
+        const anchor = this._negAnchor(habit);
+        if (anchor === null) return false;
+        return d < DateUtils.startOfDay(new Date()) && dateStr > anchor && d >= DateUtils.startOfDay(new Date(habit.createdAt));
       }
       return false;
     }
@@ -731,6 +717,7 @@ const Habits = {
       cursor = DateUtils.addDays(cursor, -1);
       const created = DateUtils.startOfDay(new Date(habit.createdAt));
       if (cursor < created) break;
+      if (habit.hType === 'negative') { const an = this._negAnchor(habit); if (an === null || DateUtils.format(cursor) < an) break; }
     }
     if (totalWeight === 0) return 0;
     return Math.round(Math.pow(weightedSum / totalWeight, 0.7) * 100);
@@ -844,6 +831,89 @@ const Habits = {
   }
 };
 
+/* ============================================================
+04 - التذكيرات المحلية (تعمل والتطبيق مفتوح). التذكيرات الخلفية الحقيقية في push.js
+============================================================ */
+const Notifications = {
+  _timers: [],
+  async requestPermission() {
+    if (!('Notification' in window)) return false;
+    if (Notification.permission === 'granted') return true;
+    if (Notification.permission === 'denied') return false;
+    try {
+      const result = await Notification.requestPermission();
+      return result === 'granted';
+    } catch(e) { return false; }
+  },
+  scheduleAll() {
+    this.cancelAll();
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const today = new Date();
+    for (let i = 0; i < 7; i++) {
+      const date = DateUtils.addDays(today, i);
+      State.habits.forEach(h => {
+        if (!h.reminder) return;
+        // إصلاح: عادات "X/أسبوع" كانت تُستبعد من التذكيرات المستقبلية
+        const scheduled = h.schedule.type === 'frequency' ? true : Habits.isScheduled(h, date);
+        if (!scheduled) return;
+        const parts = h.reminder.split(':').map(Number);
+        // إصلاح: حماية من توقيت غير صالح (NaN) كان يطلق إشعارًا فوريًا
+        if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return;
+        const fireTime = new Date(date);
+        fireTime.setHours(parts[0], parts[1], 0, 0);
+        if (fireTime > new Date()) {
+          const delay = fireTime.getTime() - Date.now();
+          const habitId = h.id;
+          const timer = setTimeout(() => {
+            // إصلاح: التحقق أن العادة ما زالت موجودة ومجدولة وقت الإطلاق
+            const habit = Habits.getById(habitId);
+            if (!habit) return;
+            if (Habits.isDoneOn(habit, DateUtils.todayStr()) && habit.hType !== 'negative') return;
+            if (habit.schedule.type === 'frequency' || Habits.isScheduled(habit, new Date())) {
+              this.show('عاداتي برو 🔔', `حان وقت: ${habit.name}`);
+            }
+          }, delay);
+          this._timers.push(timer);
+        }
+      });
+    }
+  },
+  cancelAll() {
+    this._timers.forEach(t => clearTimeout(t));
+    this._timers = [];
+  },
+  show(title, body) {
+    try {
+      new Notification(title, { body });
+      Feedback.haptic([30, 50, 30]);
+    } catch(e) {}
+  }
+};
+
+/* ============================================================
+05 - التحليلات، الحديقة، الإنجازات، مشاركة الصورة
+============================================================ */
+const ACHIEVEMENTS = [
+  { id: 'first_habit', icon: '🌱', title: 'البداية', desc: 'أضف عادتك الأولى', check: (s) => s.habits.length >= 1 },
+  { id: 'five_habits', icon: '📚', title: 'مكتبة', desc: '5 عادات نشطة', check: (s) => s.habits.length >= 5 },
+  { id: 'streak_7', icon: '🔥', title: 'أسبوع كامل', desc: 'سلسلة 7 أيام', check: (s, ctx) => ctx.maxStreak >= 7 },
+  { id: 'streak_30', icon: '🏆', title: 'بطل', desc: 'سلسلة 30 يوم', check: (s, ctx) => ctx.maxStreak >= 30 },
+  { id: 'streak_100', icon: '💎', title: 'أسطورة', desc: 'سلسلة 100 يوم', check: (s, ctx) => ctx.maxStreak >= 100 },
+  { id: 'streak_365', icon: '⭐', title: 'سنة كاملة', desc: 'سلسلة 365 يوم', check: (s, ctx) => ctx.maxStreak >= 365 },
+  { id: 'total_100', icon: '💯', title: 'مئة', desc: '100 إكمال', check: (s, ctx) => ctx.totalCompletions >= 100 },
+  { id: 'total_500', icon: '🎖️', title: 'محترف', desc: '500 إكمال', check: (s, ctx) => ctx.totalCompletions >= 500 },
+  { id: 'total_1000', icon: '👑', title: 'الملك', desc: '1000 إكمال', check: (s, ctx) => ctx.totalCompletions >= 1000 },
+  { id: 'perfect_day', icon: '✨', title: 'يوم مثالي', desc: 'أكمل كل عادات اليوم', check: (s, ctx) => ctx.perfectDays >= 1 },
+  { id: 'perfect_week', icon: '🌟', title: 'أسبوع ذهبي', desc: '7 أيام مثالية', check: (s, ctx) => ctx.perfectDays >= 7 },
+  { id: 'strong_habit', icon: '💪', title: 'قوي', desc: 'عادة بقوة 90%+', check: (s, ctx) => ctx.maxStrength >= 90 },
+  { id: 'skip_master', icon: '⏭️', title: 'متوازن', desc: 'استخدم تخطي اليوم 5 مرات', check: (s, ctx) => ctx.totalSkips >= 5 },
+  { id: 'journal_keeper', icon: '📝', title: 'كاتب', desc: '10 ملاحظات', check: (s, ctx) => ctx.totalJournals >= 10 },
+  { id: 'early_bird', icon: '🌅', title: 'مبكر النشاط', desc: 'أكمل قبل 9 صباحاً', check: (s, ctx) => ctx.earlyCompletes >= 1 },
+  { id: 'night_owl', icon: '🦉', title: 'سهار', desc: 'أكمل بعد 10 مساءً', check: (s, ctx) => ctx.lateCompletes >= 1 },
+  { id: 'variety', icon: '🎨', title: 'منوّع', desc: '3 ألوان مختلفة', check: (s) => new Set(s.habits.map(h => h.color)).size >= 3 },
+  { id: 'consistent', icon: '📅', title: 'منتظم', desc: '10 أيام متتالية بأي عادة', check: (s, ctx) => ctx.maxStreak >= 10 }
+];
+
 const Analytics = {
   weeklyInsights() {
     const today = new Date();
@@ -956,62 +1026,6 @@ const Garden = {
       ${stage.stage >= 4 ? '<circle cx="80" cy="60" r="6" fill="#FF3B30"/><circle cx="120" cy="55" r="5" fill="#FF9500"/><circle cx="100" cy="45" r="6" fill="#FFCC00"/>' : ''}
       ${stage.stage >= 5 ? '<text x="100" y="30" text-anchor="middle" font-size="24">👑</text>' : ''}
     </svg>`;
-  }
-};
-
-const Notifications = {
-  _timers: [],
-  async requestPermission() {
-    if (!('Notification' in window)) return false;
-    if (Notification.permission === 'granted') return true;
-    if (Notification.permission === 'denied') return false;
-    try {
-      const result = await Notification.requestPermission();
-      return result === 'granted';
-    } catch(e) { return false; }
-  },
-  scheduleAll() {
-    this.cancelAll();
-    if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    const today = new Date();
-    for (let i = 0; i < 7; i++) {
-      const date = DateUtils.addDays(today, i);
-      State.habits.forEach(h => {
-        if (!h.reminder) return;
-        // إصلاح: عادات "X/أسبوع" كانت تُستبعد من التذكيرات المستقبلية
-        const scheduled = h.schedule.type === 'frequency' ? true : Habits.isScheduled(h, date);
-        if (!scheduled) return;
-        const parts = h.reminder.split(':').map(Number);
-        // إصلاح: حماية من توقيت غير صالح (NaN) كان يطلق إشعارًا فوريًا
-        if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return;
-        const fireTime = new Date(date);
-        fireTime.setHours(parts[0], parts[1], 0, 0);
-        if (fireTime > new Date()) {
-          const delay = fireTime.getTime() - Date.now();
-          const habitId = h.id;
-          const timer = setTimeout(() => {
-            // إصلاح: التحقق أن العادة ما زالت موجودة ومجدولة وقت الإطلاق
-            const habit = Habits.getById(habitId);
-            if (!habit) return;
-            if (Habits.isDoneOn(habit, DateUtils.todayStr()) && habit.hType !== 'negative') return;
-            if (habit.schedule.type === 'frequency' || Habits.isScheduled(habit, new Date())) {
-              this.show('عاداتي برو 🔔', `حان وقت: ${habit.name}`);
-            }
-          }, delay);
-          this._timers.push(timer);
-        }
-      });
-    }
-  },
-  cancelAll() {
-    this._timers.forEach(t => clearTimeout(t));
-    this._timers = [];
-  },
-  show(title, body) {
-    try {
-      new Notification(title, { body });
-      Feedback.haptic([30, 50, 30]);
-    } catch(e) {}
   }
 };
 
@@ -1142,6 +1156,12 @@ const ShareImage = {
   }
 };
 
+/* ============================================================
+06 - الواجهة (UI): كل دوال العرض
+الرأس والفلاتر والقائمة وبطاقة العادة | التركيز | الإحصائيات | الحديقة | الإنجازات
+المحرر | التفاصيل (خريطة حرارية، آخر الأيام، الملاحظات) | الإعدادات | قائمة الإجراءات | الفرز
+القاعدة: دوال UI تعرض فقط، وكل المنطق في Habits
+============================================================ */
 const UI = {
   el(id) { return document.getElementById(id); },
   // إصلاح: إزالة الاحتفال التلقائي من كل توست (كان كونفيتي يظهر عند كل حفظ،
@@ -1682,6 +1702,7 @@ const UI = {
         else if (habit.hType === 'negative' && status === 'slipped') { statusLabel = '✗ زلّة'; statusClass = 'slipped'; }
         else if (habit.hType === 'negative' && Habits.isDoneOn(habit, dateStr)) { statusLabel = '✓ صمدت'; statusClass = 'completed'; }
         else if (i === 0) statusLabel = 'بانتظار الإكمال';
+        else if (habit.hType === 'negative') statusLabel = 'لم يبدأ العدّ بعد';
         else statusLabel = '✗ غير مكتمل';
       }
       // إصلاح: تفعيل زر ✓ للعادات الكمية أيضًا
@@ -1699,7 +1720,7 @@ const UI = {
         </div>
       </div>`;
     }
-    if (habit.hType === 'negative') html = '<div class="neg-note">عادة سلبية: ✓ = صمدت، ✗ = زلّة. الأيام الماضية بدون تسجيل تُحسب صمدت. الضغط مرة ثانية على اليوم يلغي التسجيل.</div>' + html;
+    if (habit.hType === 'negative') html = '<div class="neg-note">عادة سلبية: ✓ = صمدت، ✗ = زلّة. العدّ يبدأ من أول يوم تسجّله، وبعده الأيام بدون تسجيل تُحسب صمدت. الضغط مرة ثانية على اليوم يلغي التسجيل.</div>' + html;
     this.el('recentDaysList').innerHTML = html;
   },
   renderJournal(habit) {
@@ -1762,6 +1783,10 @@ const UI = {
   hideSortMenu() { this.el('sortMenu').classList.remove('active'); }
 };
 
+
+/* ============================================================
+07 - الأحداث: ربط النقرات والضغط المطوّل ولوحة المفاتيح بالواجهة والمنطق
+============================================================ */
 const Events = {
   init() {
     this.on('click', '#fabBtn', () => UI.openEditor(null));
@@ -2066,6 +2091,10 @@ const Events = {
 };
 
 // حفظ فوري عند إخفاء/إغلاق الصفحة (حماية من فقدان البيانات مع الحفظ المؤجل)
+
+/* ============================================================
+08 - الإقلاع: الحفظ عند الإغلاق، تغيّر اليوم، رسائل عامل الخدمة، تسجيل PWA
+============================================================ */
 window.addEventListener('beforeunload', () => Storage.saveNow());
 document.addEventListener('visibilitychange', () => { if (document.hidden) Storage.saveNow(); });
 // يكشف الأجزاء التي تحتاجها وحدة المزامنة (sync.js) فقط
@@ -2080,8 +2109,31 @@ document.addEventListener('DOMContentLoaded', () => {
   upd(); setTimeout(upd, 3000);
 });
 window.HabitsApp = { State, Storage, UI, Notifications, Habits, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
-})();
 
+/* DOMContentLoaded: التهيئة الأولى */
+window.addEventListener('DOMContentLoaded', function() {
+  const loadingEl = document.getElementById('app-loading');
+  if (loadingEl) {
+    loadingEl.style.opacity = '0';
+    loadingEl.style.transition = 'opacity 0.3s ease';
+    setTimeout(() => loadingEl.remove(), 300);
+  }
+  Settings.load();
+  Settings.apply();
+  Storage.load();
+  Events.init();
+  (function(){ const hd=document.querySelector('.header'); if(!hd) return; const set=()=>document.documentElement.style.setProperty('--header-h', Math.ceil(hd.getBoundingClientRect().height)+8+'px'); set(); if (window.ResizeObserver) new ResizeObserver(set).observe(hd); window.addEventListener('resize', set); })();
+  UI.render();
+  Notifications.scheduleAll();
+  if ('Notification' in window && Notification.permission === 'default' && State.habits.some(h => h.reminder)) {
+    setTimeout(() => {
+      Notification.requestPermission().then(permission => {
+        // إصلاح: إعادة جدولة التذكيرات بعد منح الإذن مباشرة
+        if (permission === 'granted') Notifications.scheduleAll();
+      }).catch(() => {});
+    }, 3000);
+  }
+});
 // حالات الضغط والاختيار للقراءة بالتقنيات المساعدة: تُحدَّث بعد كل نقرة
 function syncAria() {
   document.querySelectorAll('.filter-chip, .segmented-btn, .theme-option, .weekday-btn, .color-swatch, .sort-option').forEach(el => {
@@ -2105,3 +2157,5 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   });
 }
+
+})();
