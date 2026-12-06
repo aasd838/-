@@ -1,5 +1,5 @@
 /* عاداتي برو — عامل الخدمة للعمل دون إنترنت */
-const CACHE = 'habits-pro-v7';
+const CACHE = 'habits-pro-v10';
 const ASSETS = [
   './',
   'index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   'app.js',
   'qr.js',
   'sync.js',
+  'push.js',
   'manifest.webmanifest',
   'icon.svg',
   'icon-180.png',
@@ -28,17 +29,20 @@ self.addEventListener('activate', (event) => {
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
+      .then(() => self.clients.matchAll({ type: 'window' }))
+      .then((list) => list.forEach((c) => { try { c.navigate(c.url); } catch (e) {} }))
   );
 });
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
+  if (new URL(req.url).origin !== self.location.origin) return;
 
   // صفحات التنقل: الشبكة أولاً، وعند انقطاع الإنترنت نرجع النسخة المخزنة
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'reload' })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((cache) => cache.put('index.html', copy));
@@ -49,19 +53,36 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // الأصول: النسخة المخزنة أولاً مع تحديث صامت من الشبكة
+  // الأصول: الشبكة أولاً (حتى يصل التحديث فوراً)، وعند انقطاع الإنترنت النسخة المخزنة
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const network = fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
+    fetch(req, { cache: 'reload' })
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
   );
+});
+
+// تذكيرات Web Push: نعرض إشعاراً دائماً (iOS يشترط ذلك)
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) {}
+  event.waitUntil(self.registration.showNotification(d.title || 'عاداتي برو 🔔', {
+    body: d.body || 'حان وقت عادتك',
+    tag: d.tag || 'habit',
+    icon: 'icon-192.png',
+    badge: 'icon-192.png',
+    data: { url: d.url || './' }
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) { if ('focus' in c) return c.focus(); }
+    return self.clients.openWindow((event.notification.data && event.notification.data.url) || './');
+  }));
 });
