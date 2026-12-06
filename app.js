@@ -525,6 +525,17 @@ const Habits = {
     this._invalidateCache();
     Storage.save();
   },
+  // خطوة العادة الكمية: 1، وللأهداف الكبيرة عُشر الهدف
+  quantStep(habit) { return habit.target > 20 ? Math.max(1, Math.round(habit.target / 10)) : 1; },
+  tapQuant(habit, dateStr) {
+    const cur = this.getCompletion(habit, dateStr);
+    const v = typeof cur === 'number' ? cur : 0;
+    if (v >= habit.target) { UI.toast('اكتمل الهدف. اضغط مطوّلاً للتعديل أو الإلغاء', 'success'); return false; }
+    const next = Math.min(habit.target, v + this.quantStep(habit));
+    this.setQuantValue(habit, dateStr, next);
+    if (next >= habit.target) setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
+    return true;
+  },
   toggle(habit, dateStr) {
     if (habit.hType === 'quant') {
       const current = this.getCompletion(habit, dateStr);
@@ -533,6 +544,12 @@ const Habits = {
       if (!wasDone && habit.target > 0) {
         setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
       }
+      return;
+    }
+    if (habit.hType === 'negative') {
+      const wasDone = this.isDoneOn(habit, dateStr);
+      this.setCompletion(habit, dateStr, wasDone ? 'slipped' : 'completed');
+      if (!wasDone) setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
       return;
     }
     const current = this.getCompletion(habit, dateStr);
@@ -555,6 +572,16 @@ const Habits = {
   isDoneOn(habit, dateStr) {
     const s = this.getCompletion(habit, dateStr);
     if (s === 'skipped') return this._skipIsFree(habit, dateStr);
+    if (habit.hType === 'negative') {
+      // عادة سلبية: اليوم الماضي بلا تسجيل = صمدت. «زلّة» تفشّله. اليوم الحالي معلّق حتى تضغط
+      if (s === 'slipped') return false;
+      if (s === 'completed') return true;
+      if (s === null || s === undefined) {
+        const d = DateUtils.parse(dateStr);
+        return d < DateUtils.startOfDay(new Date()) && d >= DateUtils.startOfDay(new Date(habit.createdAt));
+      }
+      return false;
+    }
     if (habit.hType === 'quant') return typeof s === 'number' && s >= habit.target;
     return s === 'completed';
   },
@@ -568,15 +595,39 @@ const Habits = {
     if (s.type === 'weekly') return s.days.includes(date.getDay());
     if (s.type === 'frequency') {
       if (date > new Date() && !DateUtils.isToday(date)) return false;
-      let count = 0;
-      for (let i = 1; i <= 6; i++) {
-        const d = DateUtils.addDays(date, -i);
-        const status = this.getCompletion(habit, DateUtils.format(d));
-        if (this.isDoneOn(habit, DateUtils.format(d))) count++;
-      }
-      return count < s.frequency;
+      // الأسبوع من السبت إلى الجمعة. بعد بلوغ الهدف تختفي العادة لبقية الأسبوع
+      return this._weekDoneBefore(habit, date) < s.frequency;
     }
     return true;
+  },
+  _weekStart(date) { return DateUtils.addDays(DateUtils.startOfDay(date), -((date.getDay() + 1) % 7)); },
+  _weekDoneBefore(habit, date) {
+    const ws = this._weekStart(date);
+    const d0 = DateUtils.startOfDay(date);
+    let n = 0;
+    for (let d = new Date(ws); d < d0; d = DateUtils.addDays(d, 1)) {
+      if (this.isDoneOn(habit, DateUtils.format(d))) n++;
+    }
+    return n;
+  },
+  _computeWeeklyStreak(habit) {
+    const f = habit.schedule.frequency;
+    const today = DateUtils.startOfDay(new Date());
+    const first = this._weekStart(new Date(habit.createdAt));
+    const thisWeek = this._weekStart(today);
+    let best = 0, running = 0, safety = 0;
+    for (let w = new Date(first); w <= thisWeek && safety < 800; w = DateUtils.addDays(w, 7), safety++) {
+      let n = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = DateUtils.addDays(w, i);
+        if (d > today) break;
+        if (this.isDoneOn(habit, DateUtils.format(d))) n++;
+      }
+      const isThis = w.getTime() === thisWeek.getTime();
+      if (n >= f) { running++; if (running > best) best = running; }
+      else if (!isThis) running = 0;
+    }
+    return { current: running, best };
   },
   scheduleLabel(habit) {
     const s = habit.schedule;
@@ -598,6 +649,7 @@ const Habits = {
     return this._getCached(habit, 'streak', () => this._computeStreak(habit));
   },
   _computeStreak(habit) {
+    if (habit.schedule.type === 'frequency') return this._computeWeeklyStreak(habit);
     const today = DateUtils.startOfDay(new Date());
     const createdDate = DateUtils.startOfDay(new Date(habit.createdAt));
     const startDate = createdDate > today ? today : createdDate;
@@ -1287,11 +1339,16 @@ const UI = {
         quantMark = `<span class="quant-mark">${status}</span>`;
       }
     } else {
-      if (status === 'completed') classes += ' completed';
+      if (habit.hType === 'negative') {
+        if (status === 'skipped') classes += ' skipped';
+        else if (status === 'slipped') classes += ' slipped';
+        else if (Habits.isDoneOn(habit, dateStr)) classes += ' completed';
+      }
+      else if (status === 'completed') classes += ' completed';
       else if (status === 'skipped') classes += ' skipped';
     }
     // إصلاح: يوم له سجل (مكتمل/متخطٍ) لا يُعلَّم "غير مجدول" مهما قال منطق النافذة
-    if (!scheduled && status === null) classes += ' not-scheduled';
+    if (!scheduled && status === null && !classes.includes(' completed')) classes += ' not-scheduled';
     if (isToday) classes += ' today';
     if (isFuture) classes += ' future';
     return `<div class="${classes}" data-action="toggle-day" data-habit-id="${habit.id}" data-date="${dateStr}">
@@ -1810,6 +1867,7 @@ const Events = {
         const habit = Habits.getById(habitId); if (!habit) return;
         const date = DateUtils.parse(dateStr);
         if (date > new Date() && !DateUtils.isToday(date)) { UI.toast('لا يمكن تفعيل يوم مستقبلي', 'error'); return; }
+        if (habit.hType === 'quant') { if (Habits.tapQuant(habit, dateStr)) { Feedback.haptic(10); } UI.render(); return; }
         Habits.toggle(habit, dateStr);
         const wasCompleted = Habits.isCompletedToday(habit) && DateUtils.isToday(date);
         if (wasCompleted) { Feedback.haptic(15); Feedback.playSound('complete'); }
@@ -1980,4 +2038,4 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   });
-}
+    }
