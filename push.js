@@ -34,7 +34,16 @@ const Push = {
   async once(method, path, body) {
     const k = this.key();
     if (path === '/push' && method === 'PUT') { path = '/push/save'; method = 'POST'; }
-    const r = await fetch(this.BASE + path + '?k=' + encodeURIComponent(k), { method, headers: { 'Content-Type': 'text/plain' }, body: body ? JSON.stringify(body) : undefined });
+    const payload = body ? JSON.stringify(body) : undefined;
+    let r = null;
+    // المفتاح في ترويسة (ما يظهر في الرابط ولا في السجلات). لو الخادم ما يدعمها بعد، نرجع للطريقة القديمة ?k=
+    if (!this._queryOnly) {
+      try { r = await fetch(this.BASE + path, { method, headers: { 'Content-Type': 'text/plain', 'X-Habits-Key': k }, body: payload }); }
+      catch (e) { r = null; }
+      if (r && [401, 403, 404, 405].includes(r.status)) r = null;
+      if (!r) this._queryOnly = true;
+    }
+    if (!r) r = await fetch(this.BASE + path + '?k=' + encodeURIComponent(k), { method, headers: { 'Content-Type': 'text/plain' }, body: payload });
     if (!r.ok) throw new Error('http' + r.status);
     return r.json();
   },
