@@ -87,7 +87,9 @@ const Sync = {
     const s = this.get();
     const k = document.getElementById('syncKeyShown');
     if (!k) return;
-    k.textContent = s.key ? s.key : 'لا يوجد مفتاح';
+    // المفتاح مخفي افتراضياً (إخفاء عرض فقط، التخزين المحلي نفسه ما اتغير)
+    k.textContent = !s.key ? 'لا يوجد مفتاح' : (this._shown ? s.key : '••••••••••••' + s.key.slice(-4));
+    const sh = document.getElementById('syncShowLabel'); if (sh) sh.textContent = this._shown ? 'إخفاء المفتاح' : 'إظهار المفتاح';
     const l = document.getElementById('syncLast');
     l.textContent = s.last ? new Date(s.last).toLocaleString('ar') : '—';
   },
@@ -108,6 +110,20 @@ const Sync = {
       this.set({ key: v });
       this.render();
       UI.toast('تم حفظ المفتاح. اضغط «استعادة من السحابة»', 'success');
+    });
+    $('syncShowRow').addEventListener('click', () => {
+      if (!this.get().key) return;
+      this._shown = !this._shown; clearTimeout(this._hideT);
+      if (this._shown) this._hideT = setTimeout(() => { this._shown = false; this.render(); }, 15000);
+      this.render();
+    });
+    $('syncSaveRow').addEventListener('click', () => {
+      const s = this.get(); if (!s.key) { UI.toast('أنشئ مفتاحاً أولاً', 'error'); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['مفتاح مزامنة عاداتي برو (لا تشاركه مع أحد)\n' + s.key + '\n'], { type: 'text/plain' }));
+      a.download = 'habits-pro-sync-key.txt'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      UI.toast('تم حفظ المفتاح كملف. خزّنه في مكان آمن', 'success');
     });
     $('syncCopyRow').addEventListener('click', async () => {
       const s = this.get(); if (!s.key) return;
