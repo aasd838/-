@@ -156,7 +156,9 @@ const Storage = {
       },
       completions: (h.completions && typeof h.completions === 'object') ? h.completions : {},
       journals: (h.journals && typeof h.journals === 'object') ? h.journals : {},
-      times: (h.times && typeof h.times === 'object') ? h.times : {}
+      times: (h.times && typeof h.times === 'object') ? h.times : {},
+      // التقدم الجزئي قبل الإكمال بالضغطة، لنرجعه لو أُلغي الإكمال (عادات كمية)
+      prevPartial: (h.prevPartial && typeof h.prevPartial === 'object') ? h.prevPartial : {}
     };
   },
   save() {
@@ -416,9 +418,13 @@ const Feedback = {
 
 /* ============================================================
 03 - منطق العادات (المصدر الوحيد للحقيقة)
-- isDoneOn: هل اليوم "مكتمل" (يراعي النوع: عادية/كمية/سلبية، وأيام الراحة)
-- العادة السلبية: العدّ يبدأ من أول تسجيل فعلي (✓ أو ✗)، وبعده اليوم الماضي بلا تسجيل = صمدت
-- أيام الراحة: يومان مجانيان لكل 7 أيام متحركة
+- dayState: القاعدة الوحيدة لحالة اليوم: done | rest | pending | missed | before
+  * before: يوم قبل إنشاء العادة. لا يُحسب ولا يُسجَّل فيه شي (السجلات القديمة تبقى محفوظة وتُتجاهل)
+  * rest (تخطي مجاني): يوم راحة محايد. لا يكسر السلسلة ولا يزيد القوة ولا يُحسب منتظراً ولا منجزاً
+  * التخطي الزائد عن يومين لكل 7 أيام يُحسب missed
+  * pending: اليوم الحالي بلا إنجاز بعد (لا يكسر السلسلة قبل نهاية اليوم)
+- isDoneOn = (dayState === 'done'). كل الشاشات تقرأ من هنا
+- العادة السلبية: النجاح هو اليوم الذي ضغطت فيه «صمدت» فقط. اليوم بلا تسجيل ليس نجاحاً
 - الأسابيع من السبت إلى الجمعة للعادات "X مرات أسبوعياً"
 - السلسلة والقوة تُحسبان هنا فقط ثم تُخزَّنان مؤقتاً في _cache
 ============================================================ */
@@ -487,6 +493,7 @@ const Habits = {
     return v === undefined ? null : v;
   },
   setCompletion(habit, dateStr, status) {
+    if (this.dayState(habit, dateStr) === 'before') return false; // لا تسجيل قبل إنشاء العادة
     if (status === null) delete habit.completions[dateStr];
     else habit.completions[dateStr] = status;
     // إصلاح: تسجيل وقت الإكمال لتفعيل إنجازَي early_bird و night_owl
@@ -496,8 +503,11 @@ const Habits = {
     }
     this._invalidateCache();
     Storage.save();
+    return true;
   },
   setQuantValue(habit, dateStr, value) {
+    if (this.dayState(habit, dateStr) === 'before') return false;
+    if (habit.prevPartial) delete habit.prevPartial[dateStr]; // أي تعديل يدوي ينسي الجزئي المحفوظ
     if (value <= 0) delete habit.completions[dateStr];
     else {
       habit.completions[dateStr] = value;
@@ -508,6 +518,22 @@ const Habits = {
     }
     this._invalidateCache();
     Storage.save();
+    return true;
+  },
+  // المسار الوحيد لإكمال/إلغاء إكمال عادة كمية بضغطة واحدة.
+  // جزئي ← يكمل للهدف مع تذكّر الجزئي. إلغاء الإكمال ← يرجع للجزئي السابق (لا يمسحه). يعيد: كانت مكتملة؟
+  toggleQuantComplete(habit, dateStr) {
+    const current = this.getCompletion(habit, dateStr);
+    const wasDone = typeof current === 'number' && current >= habit.target;
+    const prev = habit.prevPartial && habit.prevPartial[dateStr];
+    if (wasDone) {
+      const restore = (typeof prev === 'number' && prev > 0 && prev < habit.target) ? prev : 0;
+      this.setQuantValue(habit, dateStr, restore);
+    } else {
+      this.setQuantValue(habit, dateStr, habit.target);
+      if (typeof current === 'number' && current > 0) { habit.prevPartial = habit.prevPartial || {}; habit.prevPartial[dateStr] = current; Storage.save(); }
+    }
+    return wasDone;
   },
   // خطوة العادة الكمية: 1، وللأهداف الكبيرة عُشر الهدف
   quantStep(habit) { return habit.target > 20 ? Math.max(1, Math.round(habit.target / 10)) : 1; },
@@ -522,22 +548,16 @@ const Habits = {
   },
   toggle(habit, dateStr) {
     if (habit.hType === 'quant') {
-      const current = this.getCompletion(habit, dateStr);
-      const wasDone = typeof current === 'number' && current >= habit.target;
-      // جزئي ← يكمل للهدف. مكتمل ← يصفّر بقصد. ما نصفّر التقدم الجزئي
-      this.setQuantValue(habit, dateStr, wasDone ? 0 : habit.target);
-      if (!wasDone && habit.target > 0) {
+      const wasDone = this.toggleQuantComplete(habit, dateStr);
+      if (wasDone === false && habit.target > 0 && this.isQuantComplete(habit, dateStr)) {
         setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
       }
       return;
     }
     if (habit.hType === 'negative') {
-      // الضغط الثاني يلغي دائماً. اليوم: معلّق ← صمدت ← يلغي. يوم ماضٍ بلا تسجيل (صمدت ضمناً) ← زلّة ← يلغي
+      // بلا تسجيل ← صمدت. أي تسجيل موجود ← يلغي (الضغط الثاني يلغي دائماً)
       const cur = this.getCompletion(habit, dateStr);
-      let next;
-      if (cur === 'completed' || cur === 'slipped' || cur === 'skipped') next = null;
-      else if (DateUtils.isToday(DateUtils.parse(dateStr))) next = 'completed';
-      else next = 'slipped';
+      const next = (cur === null) ? 'completed' : null;
       this.setCompletion(habit, dateStr, next);
       if (next === 'completed') setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
       return;
@@ -560,32 +580,20 @@ const Habits = {
     }
     return n < 2;
   },
-  // العادة السلبية تبدأ العدّ من أول تسجيل فعلي (صمدت أو زلّة)، لا من تاريخ الإنشاء
-  _negAnchor(habit) {
-    let min = null;
-    for (const k in habit.completions) {
-      const v = habit.completions[k];
-      if ((v === 'completed' || v === 'slipped') && (min === null || k < min)) min = k;
-    }
-    return min;
-  },
-  isDoneOn(habit, dateStr) {
+  // القاعدة الوحيدة لحالة اليوم (انظر أعلى الملف)
+  dayState(habit, dateStr) {
+    if (DateUtils.parse(dateStr) < DateUtils.startOfDay(new Date(habit.createdAt))) return 'before';
     const s = this.getCompletion(habit, dateStr);
-    if (s === 'skipped') return this._skipIsFree(habit, dateStr);
-    if (habit.hType === 'negative') {
-      // عادة سلبية: اليوم الماضي بلا تسجيل = صمدت. «زلّة» تفشّله. اليوم الحالي معلّق حتى تضغط
-      if (s === 'slipped') return false;
-      if (s === 'completed') return true;
-      if (s === null || s === undefined) {
-        const d = DateUtils.parse(dateStr);
-        const anchor = this._negAnchor(habit);
-        if (anchor === null) return false;
-        return d < DateUtils.startOfDay(new Date()) && dateStr > anchor && d >= DateUtils.startOfDay(new Date(habit.createdAt));
-      }
-      return false;
-    }
-    if (habit.hType === 'quant') return typeof s === 'number' && s >= habit.target;
-    return s === 'completed';
+    if (s === 'skipped') return this._skipIsFree(habit, dateStr) ? 'rest' : 'missed';
+    const done = habit.hType === 'quant' ? (typeof s === 'number' && s >= habit.target) : s === 'completed';
+    if (done) return 'done';
+    if (dateStr === DateUtils.todayStr() && s !== 'slipped') return 'pending';
+    return 'missed';
+  },
+  isDoneOn(habit, dateStr) { return this.dayState(habit, dateStr) === 'done'; },
+  // يوم يدخل في الحساب: مجدول وموجود والعادة ليست في يوم راحة
+  countsOn(habit, date) {
+    return this.isScheduled(habit, date) && this.existedOn(habit, date) && this.dayState(habit, DateUtils.format(date)) !== 'rest';
   },
   isQuantComplete(habit, dateStr) {
     const v = this.getCompletion(habit, dateStr);
@@ -606,12 +614,11 @@ const Habits = {
   _weekDoneBefore(habit, date) {
     const ws = this._weekStart(date);
     const d0 = DateUtils.startOfDay(date);
-    let real = 0, rest = 0;
+    let real = 0;
     for (let d = new Date(ws); d < d0; d = DateUtils.addDays(d, 1)) {
-      const ds = DateUtils.format(d);
-      if (this.isDoneOn(habit, ds)) { if (this.getCompletion(habit, ds) === 'skipped') rest++; else real++; }
+      if (this.isDoneOn(habit, DateUtils.format(d))) real++;
     }
-    return real + (real >= 1 ? rest : 0);
+    return real;
   },
   _computeWeeklyStreak(habit) {
     const f = habit.schedule.frequency;
@@ -620,18 +627,19 @@ const Habits = {
     const thisWeek = this._weekStart(today);
     let best = 0, running = 0, safety = 0;
     for (let w = new Date(first); w <= thisWeek && safety < 800; w = DateUtils.addDays(w, 7), safety++) {
-      let real = 0, rest = 0;
+      let n = 0, rest = 0;
       for (let i = 0; i < 7; i++) {
         const d = DateUtils.addDays(w, i);
         if (d > today) break;
-        const ds = DateUtils.format(d);
-        if (this.isDoneOn(habit, ds)) { if (this.getCompletion(habit, ds) === 'skipped') rest++; else real++; }
+        const st = this.dayState(habit, DateUtils.format(d));
+        if (st === 'done') n++; else if (st === 'rest') rest++;
       }
-      const n = real + (real >= 1 ? rest : 0);
       const createdDay = DateUtils.startOfDay(new Date(habit.createdAt));
       let avail = 0;
       for (let i = 0; i < 7; i++) { const d = DateUtils.addDays(w, i); if (d >= createdDay && d <= today) avail++; }
-      const need = Math.max(1, Math.min(f, avail || 1));
+      avail -= rest; // أيام الراحة المجانية لا تُطلب فيها إنجازات
+      if (avail <= 0) continue; // أسبوع كله راحة: محايد
+      const need = Math.max(1, Math.min(f, avail));
       const isThis = w.getTime() === thisWeek.getTime();
       if (n >= need) { running++; if (running > best) best = running; }
       else if (!isThis) running = 0;
@@ -667,9 +675,9 @@ const Habits = {
       safety++;
       if (this.isScheduled(habit, cursor)) {
         const dateStr = DateUtils.format(cursor);
-        const isToday = DateUtils.isSameDay(cursor, today);
-        if (this.isDoneOn(habit, dateStr)) { running++; if (running > best) best = running; }
-        else if (isToday && !this.getCompletion(habit, dateStr)) { /* معلّق */ }
+        const st = this.dayState(habit, dateStr);
+        if (st === 'done') { running++; if (running > best) best = running; }
+        else if (st === 'rest' || st === 'pending') { /* محايد: راحة أو اليوم لم ينتهِ */ }
         else { running = 0; }
       }
       cursor = DateUtils.addDays(cursor, 1);
@@ -680,9 +688,9 @@ const Habits = {
       if (cursor < startDate) break;
       if (this.isScheduled(habit, cursor)) {
         const dateStr = DateUtils.format(cursor);
-        const isToday = DateUtils.isSameDay(cursor, today);
-        if (this.isDoneOn(habit, dateStr)) current++;
-        else if (isToday && !this.getCompletion(habit, dateStr)) { /* معلّق */ }
+        const st = this.dayState(habit, dateStr);
+        if (st === 'done') current++;
+        else if (st === 'rest' || st === 'pending') { /* محايد */ }
         else break;
       }
       cursor = DateUtils.addDays(cursor, -1);
@@ -701,23 +709,21 @@ const Habits = {
       if (this.isScheduled(habit, cursor)) {
         const dateStr = DateUtils.format(cursor);
         const status = this.getCompletion(habit, dateStr);
-        if (i === 0 && !this.isDoneOn(habit, dateStr)) { cursor = DateUtils.addDays(cursor, -1); continue; }
-        let score = 0;
-        if (habit.hType === 'quant') {
-          if (typeof status === 'number') score = Math.min(1, status / habit.target);
-          else if (status === 'skipped') score = this._skipIsFree(habit, dateStr) ? 1 : 0;
-        } else {
-          score = this.isDoneOn(habit, dateStr) ? 1 : 0;
+        const st = this.dayState(habit, dateStr);
+        // يوم الراحة واليوم الحالي غير المنجز: محايدان، لا وزن لهما
+        if (st !== 'rest' && !(i === 0 && st === 'pending')) {
+          let score = 0;
+          if (st === 'done') score = 1;
+          else if (habit.hType === 'quant' && typeof status === 'number') score = Math.min(1, status / habit.target);
+          weightedSum += weight * score;
+          totalWeight += weight;
+          weight *= (1 - ALPHA);
+          if (weight < 0.001) break;
         }
-        weightedSum += weight * score;
-        totalWeight += weight;
-        weight *= (1 - ALPHA);
-        if (weight < 0.001) break;
       }
       cursor = DateUtils.addDays(cursor, -1);
       const created = DateUtils.startOfDay(new Date(habit.createdAt));
       if (cursor < created) break;
-      if (habit.hType === 'negative') { const an = this._negAnchor(habit); if (an === null || DateUtils.format(cursor) < an) break; }
     }
     if (totalWeight === 0) return 0;
     return Math.round(Math.pow(weightedSum / totalWeight, 0.7) * 100);
@@ -725,14 +731,15 @@ const Habits = {
   dailyStats() {
     const today = new Date();
     const todayStr = DateUtils.todayStr();
-    let scheduled = 0, done = 0;
+    let scheduled = 0, done = 0, rest = 0;
     State.habits.forEach(h => {
-      if (this.isScheduled(h, today)) {
-        scheduled++;
-        if (this.isDoneOn(h, todayStr)) done++;
-      }
+      if (!this.isScheduled(h, today)) return;
+      const st = this.dayState(h, todayStr);
+      if (st === 'rest') { rest++; return; } // يوم راحة: خارج الحساب
+      scheduled++;
+      if (st === 'done') done++;
     });
-    return { scheduled, done, pending: scheduled - done, percent: scheduled ? Math.round((done / scheduled) * 100) : 0 };
+    return { scheduled, done, rest, pending: scheduled - done, percent: scheduled ? Math.round((done / scheduled) * 100) : 0 };
   },
   totalCompletions() {
     let total = 0, skips = 0;
@@ -771,7 +778,7 @@ const Habits = {
       let cursor = new Date(created), safety = 0;
       while (cursor <= today && safety < 5000) {
         safety++;
-        if (this.isScheduled(h, cursor)) {
+        if (this.countsOn(h, cursor)) {
           const dateStr = DateUtils.format(cursor);
           if (!dayMap[dateStr]) dayMap[dateStr] = { scheduled: 0, done: 0 };
           dayMap[dateStr].scheduled++;
@@ -811,7 +818,7 @@ const Habits = {
         const isDone = this.isDoneOn(h, todayStr);
         switch (State.activeFilter) {
           case 'today': return scheduled;
-          case 'pending': return scheduled && !isDone;
+          case 'pending': return scheduled && !isDone && this.dayState(h, todayStr) !== 'rest';
           case 'strong': return strength >= 70;
           case 'weak': return strength < 40;
           default: return true;
@@ -868,7 +875,8 @@ const Notifications = {
             // إصلاح: التحقق أن العادة ما زالت موجودة ومجدولة وقت الإطلاق
             const habit = Habits.getById(habitId);
             if (!habit) return;
-            if (Habits.isDoneOn(habit, DateUtils.todayStr()) && habit.hType !== 'negative') return;
+            const st = Habits.dayState(habit, DateUtils.todayStr());
+            if ((st === 'done' && habit.hType !== 'negative') || st === 'rest') return;
             if (habit.schedule.type === 'frequency' || Habits.isScheduled(habit, new Date())) {
               this.show('عاداتي برو 🔔', `حان وقت: ${habit.name}`);
             }
@@ -924,7 +932,7 @@ const Analytics = {
       const dateStr = DateUtils.format(date);
       let scheduled = 0, done = 0;
       State.habits.forEach(h => {
-        if (Habits.isScheduled(h, date) && Habits.existedOn(h, date)) {
+        if (Habits.countsOn(h, date)) {
           scheduled++;
           if (Habits.isDoneOn(h, dateStr)) done++;
         }
@@ -937,7 +945,7 @@ const Analytics = {
       const date = DateUtils.addDays(today, -i);
       const dateStr = DateUtils.format(date);
       State.habits.forEach(h => {
-        if (Habits.isScheduled(h, date) && Habits.existedOn(h, date)) {
+        if (Habits.countsOn(h, date)) {
           lastWeekTotal++;
           if (Habits.isDoneOn(h, dateStr)) lastWeekDone++;
         }
@@ -973,7 +981,7 @@ const Analytics = {
     const dates = [];
     for (let i = 0; i < 60; i++) {
       const d = DateUtils.addDays(today, -i);
-      if (Habits.isScheduled(h1, d) && Habits.isScheduled(h2, d) && Habits.existedOn(h1, d) && Habits.existedOn(h2, d)) dates.push(DateUtils.format(d));
+      if (Habits.countsOn(h1, d) && Habits.countsOn(h2, d)) dates.push(DateUtils.format(d));
     }
     if (dates.length < 10) return null;
     let both = 0, only1 = 0, only2 = 0, neither = 0;
@@ -1192,6 +1200,15 @@ const UI = {
       }
     }, duration);
   },
+  // إلغاء إكمال عادة كمية: يرجع للجزئي السابق ويعرض «تراجع» لإعادة الإكمال
+  quantCompleteToggle(habit, dateStr) {
+    const wasDone = Habits.toggleQuantComplete(habit, dateStr);
+    if (wasDone) {
+      const v = Habits.getCompletion(habit, dateStr);
+      const msg = typeof v === 'number' ? `رجعت الكمية إلى ${v} / ${habit.target}` : 'أُلغي الإكمال';
+      this.toastWithAction(msg, 'تراجع', () => { Habits.toggleQuantComplete(habit, dateStr); this.render(); if (State.detailHabitId) this.openDetail(State.detailHabitId); }, 'info');
+    }
+  },
   toastWithAction(msg, actionLabel, actionCallback, type = 'info') {
     const container = this.el('toastContainer');
     if (!container) return;
@@ -1233,7 +1250,8 @@ const UI = {
     this.el('greetingLabel').textContent = DateUtils.greeting();
     const stats = Habits.dailyStats();
     this.el('headerDate').textContent = DateUtils.formatArabic(new Date());
-    if (stats.scheduled === 0) this.el('greetingTitle').textContent = 'أضف عادتك الأولى';
+    if (State.habits.length === 0) this.el('greetingTitle').textContent = 'أضف عادتك الأولى';
+    else if (stats.scheduled === 0) this.el('greetingTitle').textContent = 'يوم راحة، استمتع به';
     else if (stats.done === stats.scheduled) this.el('greetingTitle').textContent = 'أحسنت! أكملت كل عاداتك';
     else if (stats.percent >= 50) this.el('greetingTitle').textContent = 'تقدم رائع اليوم';
     else this.el('greetingTitle').textContent = 'عاداتك بانتظارك';
@@ -1254,7 +1272,7 @@ const UI = {
       const scheduled = Habits.isScheduled(h, today);
       const isDone = Habits.isDoneOn(h, todayStr);
       if (scheduled) counts.today++;
-      if (scheduled && !isDone) counts.pending++;
+      if (scheduled && !isDone && Habits.dayState(h, todayStr) !== 'rest') counts.pending++;
       const strength = Habits.calculateStrength(h);
       if (strength >= 70) counts.strong++;
       if (strength < 40) counts.weak++;
@@ -1378,6 +1396,13 @@ const UI = {
     const isFuture = date > new Date() && !isToday;
     let classes = 'day-cell';
     let quantMark = '';
+    if (Habits.dayState(habit, dateStr) === 'before') {
+      // قبل إنشاء العادة: خلية خامدة، لا حالة ولا تسجيل
+      return `<div class="day-cell before" data-action="toggle-day" data-habit-id="${habit.id}" data-date="${dateStr}">
+      <div class="day-cell-label">${WEEKDAY_LABELS[date.getDay()]}</div>
+      <div class="day-cell-num">${date.getDate()}</div>
+    </div>`;
+    }
     if (habit.hType === 'quant') {
       if (typeof status === 'number') {
         if (status >= habit.target) classes += ' completed quant';
@@ -1413,9 +1438,12 @@ const UI = {
       container.innerHTML = `<div class="focus-view"><div class="focus-intro"><div class="focus-intro-title">يوم راحة</div><div class="focus-intro-sub">لا توجد عادات مجدولة اليوم</div></div></div>`;
       return;
     }
+    // نفس قاعدة الرأس: المنتظر = مجدول ولم يُنجز وليس في يوم راحة
+    const waiting = scheduled.filter(h => Habits.dayState(h, todayStr) === 'pending' || Habits.dayState(h, todayStr) === 'missed').length;
     const items = scheduled.map(h => {
       const status = Habits.getCompletion(h, todayStr);
       const isDone = Habits.isDoneOn(h, todayStr);
+      const isRest = Habits.dayState(h, todayStr) === 'rest';
       let extra = '';
       if (h.hType === 'quant') {
         const v = typeof status === 'number' ? status : 0;
@@ -1425,13 +1453,13 @@ const UI = {
           <button class="focus-quant-btn" data-action="quant-inc" data-habit-id="${h.id}">+</button>
         </div>`;
       }
-      return `<div class="focus-item ${isDone ? 'done' : ''}" style="--habit-color:${safeColor(h.color)}" data-habit-id="${h.id}">
+      return `<div class="focus-item ${isDone ? 'done' : ''}${isRest ? ' rest' : ''}" style="--habit-color:${safeColor(h.color)}" data-habit-id="${h.id}">
         <div class="focus-checkbox" data-action="focus-toggle" data-habit-id="${h.id}">
           <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
         <div class="focus-info">
           <div class="focus-name">${escapeHtml(h.name)}</div>
-          <div class="focus-meta">${Habits.scheduleLabel(h)} • ${Habits.typeLabel(h)}</div>
+          <div class="focus-meta">${Habits.scheduleLabel(h)} • ${Habits.typeLabel(h)}${isRest ? ' • ⏭ يوم راحة' : ''}</div>
           ${extra}
         </div>
       </div>`;
@@ -1439,7 +1467,7 @@ const UI = {
     container.innerHTML = `<div class="focus-view">
       <div class="focus-intro">
         <div class="focus-intro-title">ركز على اليوم</div>
-        <div class="focus-intro-sub">${scheduled.length} عادة بانتظارك</div>
+        <div class="focus-intro-sub">${waiting === 0 ? 'ما في شي بانتظارك اليوم' : waiting + ' عادة بانتظارك'}</div>
       </div>
       ${items}
     </div>`;
@@ -1651,6 +1679,7 @@ const UI = {
         const status = Habits.getCompletion(habit, dateStr);
         let cls = 'heatmap-cell';
         if (isFuture) cls += ' future';
+        else if (Habits.dayState(habit, dateStr) === 'before') cls += ' level-0';
         else if (status === 'skipped') cls += ' skipped';
         else if (habit.hType === 'quant' && typeof status === 'number') {
           if (status >= habit.target) cls += ' level-4';
@@ -1658,7 +1687,7 @@ const UI = {
           else cls += ' level-2';
         }
         else if (status === 'slipped') cls += ' slipped';
-        else if (status === 'completed' || (habit.hType === 'negative' && isScheduled && Habits.isDoneOn(habit, dateStr))) cls += ' level-4';
+        else if (Habits.isDoneOn(habit, dateStr)) cls += ' level-4';
         else if (!isScheduled) cls += ' level-0';
         else cls += ' level-1';
         html += `<div class="${cls}" title="${dateStr}"></div>`;
@@ -1683,7 +1712,9 @@ const UI = {
       const scheduled = Habits.isScheduled(habit, date);
       const dateLabel = i === 0 ? 'اليوم' : (i === 1 ? 'أمس' : DateUtils.formatArabic(date));
       let statusLabel = 'غير مجدول', statusClass = '';
-      if (scheduled) {
+      const isBefore = Habits.dayState(habit, dateStr) === 'before';
+      if (isBefore) statusLabel = 'قبل إنشاء العادة';
+      else if (scheduled) {
         if (habit.hType === 'quant') {
           if (typeof status === 'number') {
             statusLabel = `${status} / ${habit.target} ${escapeHtml(habit.unit || '')}`;
@@ -1700,27 +1731,26 @@ const UI = {
           else { statusLabel = '⏭ تخطّي (فوق الحد، يكسر السلسلة)'; statusClass = 'slipped'; }
         }
         else if (habit.hType === 'negative' && status === 'slipped') { statusLabel = '✗ زلّة'; statusClass = 'slipped'; }
-        else if (habit.hType === 'negative' && Habits.isDoneOn(habit, dateStr)) { statusLabel = '✓ صمدت'; statusClass = 'completed'; }
         else if (i === 0) statusLabel = 'بانتظار الإكمال';
-        else if (habit.hType === 'negative') statusLabel = 'لم يبدأ العدّ بعد';
+        else if (habit.hType === 'negative') statusLabel = 'لم يُسجَّل';
         else statusLabel = '✗ غير مكتمل';
       }
       // إصلاح: تفعيل زر ✓ للعادات الكمية أيضًا
       const completeActive = (status !== 'skipped' && Habits.isDoneOn(habit, dateStr)) ? 'active complete' : '';
       const skipActive = status === 'skipped' ? 'active skip' : '';
-      html += `<div class="recent-day-row">
+      html += `<div class="recent-day-row${isBefore ? ' before' : ''}">
         <div class="recent-day-info">
           <div class="recent-day-date">${dateLabel}</div>
           <div class="recent-day-status ${statusClass}">${statusLabel}</div>
         </div>
-        <div class="recent-day-actions">
+        <div class="recent-day-actions"${isBefore ? ' hidden' : ''}>
           <button class="action-pill ${completeActive}" data-action="set-status" data-habit-id="${habit.id}" data-date="${dateStr}" data-status="completed">✓</button>
           <button class="action-pill ${skipActive}" data-action="set-status" data-habit-id="${habit.id}" data-date="${dateStr}" data-status="skipped">⏭</button>
           ${habit.hType === 'negative' ? `<button class="action-pill ${status === 'slipped' ? 'active slip' : ''}" data-action="set-status" data-habit-id="${habit.id}" data-date="${dateStr}" data-status="slipped">✗</button>` : ''}
         </div>
       </div>`;
     }
-    if (habit.hType === 'negative') html = '<div class="neg-note">عادة سلبية: ✓ = صمدت، ✗ = زلّة. العدّ يبدأ من أول يوم تسجّله، وبعده الأيام بدون تسجيل تُحسب صمدت. الضغط مرة ثانية على اليوم يلغي التسجيل.</div>' + html;
+    if (habit.hType === 'negative') html = '<div class="neg-note">عادة سلبية: ✓ = صمدت، ✗ = زلّة. اليوم بلا تسجيل لا يُحسب نجاحاً: السلسلة من الأيام اللي ضغطت فيها «صمدت» فقط. الضغط مرة ثانية على اليوم يلغي التسجيل.</div>' + html;
     this.el('recentDaysList').innerHTML = html;
   },
   renderJournal(habit) {
@@ -1948,6 +1978,7 @@ const Events = {
         const habit = Habits.getById(habitId); if (!habit) return;
         const date = DateUtils.parse(dateStr);
         if (date > new Date() && !DateUtils.isToday(date)) { UI.toast('لا يمكن تفعيل يوم مستقبلي', 'error'); return; }
+        if (Habits.dayState(habit, dateStr) === 'before') { UI.toast('هذا اليوم قبل إنشاء العادة', 'error'); return; }
         if (habit.hType === 'quant') { if (Habits.tapQuant(habit, dateStr)) { Feedback.haptic(10); } UI.render(); return; }
         Habits.toggle(habit, dateStr);
         const wasCompleted = Habits.isCompletedToday(habit) && DateUtils.isToday(date);
@@ -2008,8 +2039,7 @@ const Events = {
         // إصلاح: العادات الكمية تُخزَّن رقمًا وليس نص 'completed'
         // (تخزين النص كان يكسر شرط الإكمال وحساب القوة والسلسلة)
         if (habit.hType === 'quant' && newStatus === 'completed') {
-          const done = typeof current === 'number' && current >= habit.target;
-          Habits.setQuantValue(habit, dateStr, done ? 0 : habit.target);
+          UI.quantCompleteToggle(habit, dateStr);
         } else {
           Habits.setCompletion(habit, dateStr, current === newStatus ? null : newStatus);
         }
@@ -2046,11 +2076,11 @@ const Events = {
     const habit = Habits.getById(habitId); if (!habit) return;
     const date = DateUtils.parse(dateStr);
     if (date > new Date() && !DateUtils.isToday(date)) { UI.toast('لا يمكن تعديل يوم مستقبلي', 'error'); UI.hideActionSheet(); return; }
+    if (Habits.dayState(habit, dateStr) === 'before') { UI.toast('هذا اليوم قبل إنشاء العادة', 'error'); UI.hideActionSheet(); return; }
     const current = Habits.getCompletion(habit, dateStr);
     // إصلاح: نفس حماية العادات الكمية في قائمة إجراءات اليوم
     if (habit.hType === 'quant' && status === 'completed') {
-      const done = typeof current === 'number' && current >= habit.target;
-      Habits.setQuantValue(habit, dateStr, done ? 0 : habit.target);
+      UI.quantCompleteToggle(habit, dateStr);
     } else {
       Habits.setCompletion(habit, dateStr, current === status ? null : status);
     }
