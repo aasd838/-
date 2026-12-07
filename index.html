@@ -22,7 +22,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="styles.css?b=23">
+<link rel="stylesheet" href="styles.css?b=24">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -168,7 +168,8 @@
     </div>
     <div class="modal-section">
       <label class="modal-label" for="reminderInput">تذكير يومي — اختياري</label>
-      <input type="time" class="text-input" id="reminderInput" style="background:var(--card-2);">
+      <input type="time" class="text-input" id="reminderInput" style="background:var(--card-2);" aria-describedby="reminderHint">
+      <div id="reminderHint" style="font-size:var(--fs-xs);color:var(--text-2);margin-top:6px;">عشان يوصلك التذكير، بنطلب منك إذن الإشعارات لما تحفظ العادة.</div>
     </div>
     <div class="modal-section" id="deleteSection" style="display:none">
       <button type="button" class="modal-btn danger" id="editorDelete" style="width:100%; text-align:center; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600;">حذف العادة</button>
@@ -306,13 +307,15 @@
     <div class="settings-row" id="pushDisableRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(0,122,255,0.12); color:var(--orange);">✕</div><span class="settings-row-label">إيقاف التذكيرات الخلفية</span></div><span class="settings-row-arrow">›</span></div>
     <div class="settings-section-title">المزامنة والنسخ السحابي</div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(0,122,255,0.12); color:var(--blue);">🔑</div><span class="settings-row-label">مفتاح المزامنة</span></div></div>
-    <div class="settings-row"><span class="settings-row-value" id="syncKeyShown" dir="ltr" style="word-break:break-all;font-size:12px;user-select:all;">—</span></div>
+    <div class="settings-row"><span class="settings-row-value" id="syncKeyShown" dir="ltr" style="word-break:break-all;font-size:12px;">—</span></div>
     <div class="settings-row" id="syncGenRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.12); color:var(--green);">＋</div><span class="settings-row-label">إنشاء مفتاح جديد</span></div><span class="settings-row-arrow">›</span></div>
     <div class="settings-row" id="syncShareRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(0,122,255,0.12); color:var(--blue);">🔗</div><span class="settings-row-label">مشاركة رابط الإعداد</span></div><span class="settings-row-arrow">›</span></div>
     <div class="settings-row" id="syncQrRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.12); color:var(--green);">▦</div><span class="settings-row-label">عرض رمز QR</span></div><span class="settings-row-arrow">›</span></div>
     <div id="syncQrBox" style="display:none;text-align:center;padding:12px 0"></div>
     <div class="settings-row" id="syncPasteRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(88,86,214,0.12); color:var(--indigo);">📥</div><span class="settings-row-label">لصق رابط أو مفتاح</span></div><span class="settings-row-arrow">›</span></div>
     <div class="settings-row" id="syncEnterRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(88,86,214,0.12); color:var(--indigo);">⌨</div><span class="settings-row-label">إدخال مفتاح من جهاز آخر</span></div><span class="settings-row-arrow">›</span></div>
+    <div class="settings-row" id="syncShowRow" role="button" tabindex="0"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(0,122,255,0.12); color:var(--blue);">👁</div><span class="settings-row-label" id="syncShowLabel">إظهار المفتاح</span></div><span class="settings-row-arrow">›</span></div>
+    <div class="settings-row" id="syncSaveRow" role="button" tabindex="0"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.12); color:var(--green);">💾</div><span class="settings-row-label">حفظ المفتاح كملف</span></div><span class="settings-row-arrow">›</span></div>
     <div class="settings-row" id="syncCopyRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(255,149,0,0.12); color:var(--orange);">⧉</div><span class="settings-row-label">نسخ المفتاح</span></div><span class="settings-row-arrow">›</span></div>
     <div class="settings-row" id="syncBackupRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(0,122,255,0.12); color:var(--blue);">↑</div><span class="settings-row-label">نسخ للسحابة الآن</span></div><span class="settings-row-arrow">›</span></div>
     <div class="settings-row" id="syncRestoreRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(175,82,222,0.12); color:var(--purple);">↓</div><span class="settings-row-label">استعادة من السحابة</span></div><span class="settings-row-arrow">›</span></div>
@@ -354,10 +357,10 @@
   <span id="toastText"></span>
 </div>
 
-<script src="app.js?b=23"></script>
-<script src="qr.js?b=23"></script>
-<script src="version.js?b=23"></script>
-<script src="sync.js?b=23"></script>
-<script src="push.js?b=23"></script>
+<script src="app.js?b=24"></script>
+<script src="qr.js?b=24"></script>
+<script src="version.js?b=24"></script>
+<script src="sync.js?b=24"></script>
+<script src="push.js?b=24"></script>
 </body>
 </html>
