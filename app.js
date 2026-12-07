@@ -9,6 +9,7 @@
 ============================================================ */
 const STORAGE_KEY = 'loopHabitTracker.v3';
 const SETTINGS_KEY = 'loopHabitTracker.settings';
+const DRAFT_KEY = 'loopHabitTracker.draft'; // مسودة محرر العادة المفتوح (مفتاح إضافي، مفاتيح البيانات لم تتغير)
 const COLORS = [
   { name: 'أزرق', value: 'var(--blue)' }, { name: 'أخضر', value: 'var(--green)' },
   { name: 'برتقالي', value: 'var(--orange)' }, { name: 'أحمر', value: 'var(--red)' },
@@ -86,6 +87,17 @@ const ACHIEVEMENT_ID_FIX = { 'journal keeper': 'journal_keeper' };
 - تُحفظ نسخة من التالف في ".corrupt" قبل أي كتابة
 - شكل البيانات في loopHabitTracker.v3: { schemaVersion, habits[], unlockedAchievements[] }
 ============================================================ */
+/* مسودة المحرر: تُحفظ مع كل تعديل وتُمسح عند الحفظ أو الإلغاء، وتُستعاد بعد إعادة التحميل.
+   ملاحظة الجورنال تُحفظ تلقائياً في العادة نفسها أثناء الكتابة (انظر UI.saveJournal) */
+const Drafts = {
+  saveEditor() {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ editingId: State.editingHabitId || null, form: State.formDraft, ts: Date.now() }));
+    } catch (e) {}
+  },
+  clearEditor() { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} },
+  read() { try { const r = localStorage.getItem(DRAFT_KEY); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
+};
 const Storage = {
   _saveTimer: null,
   _locked: false, // true عند وجود بيانات من إصدار أحدث: لا نكتب فوقها
@@ -235,16 +247,40 @@ const Storage = {
         const trimmed = text.trim();
         if (/\.db$/i.test(file.name)) throw new Error('ملف .db غير مدعوم — صدّر من تطبيق Loop بصيغة JSON أو CSV');
         let mapped;
-        if (trimmed.startsWith('{') || trimmed.startsWith('[')) mapped = this._parseLoopJSON(JSON.parse(trimmed));
-        else mapped = this._parseLoopCSV(text);
+        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+          const json = JSON.parse(trimmed);
+          // ملف تصدير «عاداتي برو» نفسه: لا يُستورد من هنا (كان يكرّر كل العادات)
+          if (this._isOwnExport(json)) { cb(false, 0, 'own'); return; }
+          mapped = this._parseLoopJSON(json);
+        } else mapped = this._parseLoopCSV(text);
         if (!mapped.length) throw new Error('لا توجد عادات صالحة');
+        // لا نضيف عادة اسمها موجود عندك (أو مكرر داخل الملف)
+        const seen = new Set(State.habits.map(h => this._nameKey(h.name)));
+        const fresh = mapped.filter(m => { const k = this._nameKey(m.name); if (seen.has(k)) return false; seen.add(k); return true; });
+        const skipped = mapped.length - fresh.length;
+        if (!fresh.length) { cb(false, 0, 'dup'); return; }
         try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch (e) {}
-        State.habits = this.dedupeIds(State.habits.concat(mapped));
-        Storage.saveNow(); cb(true, mapped.length);
-      } catch (err) { cb(false, 0); }
+        State.habits = this.dedupeIds(State.habits.concat(fresh));
+        Storage.saveNow(); cb(true, fresh.length, skipped);
+      } catch (err) { cb(false, 0, 'bad'); }
     };
     reader.onerror = () => cb(false, 0);
     reader.readAsText(file);
+  },
+  _nameKey(name) { return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); },
+  // شكل تصدير التطبيق: كائن فيه habits[] كل عادة لها schedule وcompletions، مع exportedAt أو version
+  _isOwnExport(json) {
+    return !!json && !Array.isArray(json) && Array.isArray(json.habits) && json.habits.length > 0
+      && (json.exportedAt !== undefined || json.version !== undefined)
+      && json.habits.every(h => h && typeof h.schedule === 'object' && h.schedule && typeof h.completions === 'object');
+  },
+  // العادة المستوردة تبدأ من أقدم يوم في سجلها (لا يوجد سجل قبل ولادة العادة)
+  _anchorCreatedAt(mapped) {
+    mapped.forEach(m => {
+      const ks = Object.keys(m.completions).sort();
+      if (ks.length) { const t = DateUtils.parse(ks[0]).getTime(); if (t < m.createdAt) m.createdAt = t; }
+    });
+    return mapped;
   },
   _parseLoopJSON(parsed) {
     const habits = parsed.habits || parsed;
@@ -271,11 +307,7 @@ const Storage = {
       });
     }
     // بدء العادة من أقدم يوم مسجّل حتى لا تضيع السلاسل القديمة
-    mapped.forEach(m => {
-      const ks = Object.keys(m.completions).sort();
-      if (ks.length) { const t = DateUtils.parse(ks[0]).getTime(); if (t < m.createdAt) m.createdAt = t; }
-    });
-    return mapped;
+    return this._anchorCreatedAt(mapped);
   },
   _parseLoopCSV(text) {
     const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim() !== '');
@@ -316,13 +348,13 @@ const Storage = {
         byName[name][pad(d)] = 'completed';
       });
     }
-    return Object.keys(byName).map(name => ({
+    return this._anchorCreatedAt(Object.keys(byName).map(name => ({
       id: generateId(), name,
       color: COLORS[Math.floor(Math.random() * COLORS.length)].value,
       createdAt: Date.now(), hType: 'normal', target: 1, unit: '', stack: '', reminder: '',
       schedule: { type: 'daily', days: [0,1,2,3,4,5,6], frequency: 7 },
       completions: byName[name], journals: {}, times: {}
-    }));
+    })));
   }
 };
 
@@ -581,8 +613,15 @@ const Habits = {
     return n < 2;
   },
   // القاعدة الوحيدة لحالة اليوم (انظر أعلى الملف)
+  _createdStr(habit) {
+    if (habit._cs === undefined || habit._csFor !== habit.createdAt) {
+      Object.defineProperty(habit, '_cs', { value: DateUtils.format(new Date(habit.createdAt)), writable: true, enumerable: false, configurable: true });
+      Object.defineProperty(habit, '_csFor', { value: habit.createdAt, writable: true, enumerable: false, configurable: true });
+    }
+    return habit._cs;
+  },
   dayState(habit, dateStr) {
-    if (DateUtils.parse(dateStr) < DateUtils.startOfDay(new Date(habit.createdAt))) return 'before';
+    if (dateStr < this._createdStr(habit)) return 'before'; // YYYY-MM-DD تُقارَن نصّياً
     const s = this.getCompletion(habit, dateStr);
     if (s === 'skipped') return this._skipIsFree(habit, dateStr) ? 'rest' : 'missed';
     const done = habit.hType === 'quant' ? (typeof s === 'number' && s >= habit.target) : s === 'completed';
@@ -953,7 +992,8 @@ const Analytics = {
     }
     const thisPct = thisWeekTotal ? Math.round((thisWeekDone/thisWeekTotal)*100) : 0;
     const lastPct = lastWeekTotal ? Math.round((lastWeekDone/lastWeekTotal)*100) : 0;
-    const trend = thisPct - lastPct;
+    // لا أسبوع سابق للمقارنة (العادات لم تكن موجودة) ← لا اتجاه، مش +100%
+    const trend = lastWeekTotal ? thisPct - lastPct : null;
     const peakDay = days.reduce((p, c) => c.value > p.value ? c : p, days[0]);
     return { days, thisPct, lastPct, trend, peakDay, thisWeekDone, thisWeekTotal };
   },
@@ -964,36 +1004,39 @@ const Analytics = {
       return { habit: h, streak, strength };
     }).sort((a, b) => b.streak.current - a.streak.current).slice(0, limit || 5);
   },
+  // متجه الـ60 يوماً لكل عادة مرة واحدة: 0 = خارج الحساب، 1 = منجز، 2 = غير منجز
+  // (كان كل زوج يعيد حساب كل شي: 1225 زوجاً × 60 يوماً مع 50 عادة)
+  _dayVector(h, dates) {
+    return dates.map(d => !Habits.countsOn(h, d.date) ? 0 : (Habits.isDoneOn(h, d.str) ? 1 : 2));
+  },
   correlations() {
     const habits = State.habits.filter(h => h.hType !== 'negative');
     if (habits.length < 2) return [];
+    const today = new Date();
+    const dates = [];
+    for (let i = 0; i < 60; i++) { const date = DateUtils.addDays(today, -i); dates.push({ date, str: DateUtils.format(date) }); }
+    const vecs = habits.map(h => this._dayVector(h, dates));
     const pairs = [];
     for (let i = 0; i < habits.length; i++) {
       for (let j = i + 1; j < habits.length; j++) {
-        const corr = this.computeCorrelation(habits[i], habits[j]);
+        const corr = this.computeCorrelation(vecs[i], vecs[j]);
         if (corr !== null && Math.abs(corr) > 0.3) pairs.push({ a: habits[i], b: habits[j], value: corr });
       }
     }
     return pairs.sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 5);
   },
-  computeCorrelation(h1, h2) {
-    const today = new Date();
-    const dates = [];
-    for (let i = 0; i < 60; i++) {
-      const d = DateUtils.addDays(today, -i);
-      if (Habits.countsOn(h1, d) && Habits.countsOn(h2, d)) dates.push(DateUtils.format(d));
-    }
-    if (dates.length < 10) return null;
-    let both = 0, only1 = 0, only2 = 0, neither = 0;
-    dates.forEach(d => {
-      // إصلاح: العادات الكمية كانت لا تُحتسب أبدًا هنا
-      const d1 = Habits.isDoneOn(h1, d);
-      const d2 = Habits.isDoneOn(h2, d);
+  computeCorrelation(v1, v2) {
+    let n = 0, both = 0, only1 = 0, only2 = 0, neither = 0;
+    for (let k = 0; k < v1.length; k++) {
+      if (!v1[k] || !v2[k]) continue;
+      n++;
+      const d1 = v1[k] === 1, d2 = v2[k] === 1;
       if (d1 && d2) both++;
       else if (d1) only1++;
       else if (d2) only2++;
       else neither++;
-    });
+    }
+    if (n < 10) return null;
     if (both + only1 < 3 || both + only2 < 3) return null;
     const numerator = (both * neither) - (only1 * only2);
     const denom = Math.sqrt((both + only1) * (both + only2) * (neither + only1) * (neither + only2));
@@ -1330,7 +1373,19 @@ const UI = {
       return;
     }
     listHeader.style.display = 'flex';
-    list.innerHTML = habits.map((h, i) => this.renderHabitCard(h, i)).join('');
+    // قوائم طويلة: أول 12 بطاقة فوراً والباقي على دفعات في الإطارات التالية (لا مهمة طويلة واحدة)
+    const FIRST = 12, CHUNK = 12;
+    this._listToken = (this._listToken || 0) + 1;
+    const token = this._listToken;
+    list.innerHTML = habits.slice(0, FIRST).map((h, i) => this.renderHabitCard(h, i)).join('');
+    let next = FIRST;
+    const more = () => {
+      if (token !== this._listToken || next >= habits.length) return;
+      list.insertAdjacentHTML('beforeend', habits.slice(next, next + CHUNK).map((h, i) => this.renderHabitCard(h, next + i)).join(''));
+      next += CHUNK;
+      requestAnimationFrame(more);
+    };
+    if (habits.length > FIRST) requestAnimationFrame(more);
   },
   renderHabitCard(habit, index) {
     const streak = Habits.calculateStreak(habit);
@@ -1367,7 +1422,7 @@ const UI = {
       </div>`;
     }
     return `<div class="${cardClass}" data-habit-id="${habit.id}" style="animation-delay:${index * 0.04}s; --habit-color:${safeColor(habit.color)}">
-      <div class="habit-card-header" data-action="open-detail" data-habit-id="${habit.id}">
+      <div class="habit-card-header" data-action="open-detail" data-habit-id="${habit.id}" role="button" tabindex="0" aria-label="تفاصيل ${escapeHtml(habit.name)}">
         <div class="habit-icon-circle"></div>
         <div class="habit-info">
           <div class="habit-name">${escapeHtml(habit.name)}</div>
@@ -1398,7 +1453,7 @@ const UI = {
     let quantMark = '';
     if (Habits.dayState(habit, dateStr) === 'before') {
       // قبل إنشاء العادة: خلية خامدة، لا حالة ولا تسجيل
-      return `<div class="day-cell before" data-action="toggle-day" data-habit-id="${habit.id}" data-date="${dateStr}">
+      return `<div class="day-cell before" data-action="toggle-day" data-habit-id="${habit.id}" data-date="${dateStr}" role="button" tabindex="-1" aria-disabled="true" aria-label="${escapeHtml(habit.name)}، ${DateUtils.formatArabic(date)}، قبل إنشاء العادة">
       <div class="day-cell-label">${WEEKDAY_LABELS[date.getDay()]}</div>
       <div class="day-cell-num">${date.getDate()}</div>
     </div>`;
@@ -1422,7 +1477,10 @@ const UI = {
     if (!scheduled && status === null && !classes.includes(' completed')) classes += ' not-scheduled';
     if (isToday) classes += ' today';
     if (isFuture) classes += ' future';
-    return `<div class="${classes}" data-action="toggle-day" data-habit-id="${habit.id}" data-date="${dateStr}">
+    const stLabels = { done: 'مكتمل', rest: 'يوم راحة', pending: 'بانتظار الإكمال', missed: status === 'slipped' ? 'زلّة' : 'غير مكتمل' };
+    const aria = `${habit.name}، ${DateUtils.formatArabic(date)}، ${stLabels[Habits.dayState(habit, dateStr)]}${habit.hType === 'quant' && typeof status === 'number' ? '، ' + status + ' من ' + habit.target : ''}`;
+    // tabindex متحرك: خلية اليوم فقط في ترتيب Tab، والأسهم تنقل بين الأيام داخل البطاقة
+    return `<div class="${classes}" data-action="toggle-day" data-habit-id="${habit.id}" data-date="${dateStr}" role="button" tabindex="${isToday ? 0 : -1}" aria-pressed="${Habits.isDoneOn(habit, dateStr)}" aria-label="${escapeHtml(aria)}">
       <div class="day-cell-label">${WEEKDAY_LABELS[date.getDay()]}</div>
       <div class="day-cell-num">${date.getDate()}</div>
       ${quantMark}
@@ -1454,7 +1512,7 @@ const UI = {
         </div>`;
       }
       return `<div class="focus-item ${isDone ? 'done' : ''}${isRest ? ' rest' : ''}" style="--habit-color:${safeColor(h.color)}" data-habit-id="${h.id}">
-        <div class="focus-checkbox" data-action="focus-toggle" data-habit-id="${h.id}">
+        <div class="focus-checkbox" data-action="focus-toggle" data-habit-id="${h.id}" role="checkbox" tabindex="0" aria-checked="${isDone}" aria-label="${escapeHtml(h.name)}">
           <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
         <div class="focus-info">
@@ -1476,7 +1534,8 @@ const UI = {
     const insights = Analytics.weeklyInsights();
     const top = Analytics.topHabits(5);
     const correlations = Analytics.correlations();
-    const trendClass = insights.trend > 0 ? 'up' : insights.trend < 0 ? 'down' : 'same';
+    const noTrend = insights.trend === null;
+    const trendClass = noTrend ? 'same' : insights.trend > 0 ? 'up' : insights.trend < 0 ? 'down' : 'same';
     const trendArrow = insights.trend > 0 ? '↑' : insights.trend < 0 ? '↓' : '→';
     const bars = insights.days.map(d => {
       const height = Math.max(4, d.value * 1.0);
@@ -1514,7 +1573,7 @@ const UI = {
         <div class="insight-hero">
           <div class="insight-hero-number">${insights.thisPct}%</div>
           <div class="insight-hero-label">${insights.thisWeekDone} من ${insights.thisWeekTotal} عادة مكتملة</div>
-          <div class="insight-hero-trend ${trendClass}">${trendArrow} ${Math.abs(insights.trend)}% عن الأسبوع الماضي</div>
+          <div class="insight-hero-trend ${trendClass}">${noTrend ? 'أسبوعك الأول، ما في أسبوع سابق للمقارنة' : trendArrow + ' ' + Math.abs(insights.trend) + '% عن الأسبوع الماضي'}</div>
         </div>
       </div>
       <div class="insight-card">
@@ -1615,7 +1674,28 @@ const UI = {
     this.el('freqValue').textContent = State.formDraft.frequency;
     this.el('targetMinus').disabled = State.formDraft.target <= 1;
   },
-  closeEditor() { this.el('editorOverlay').classList.remove('active'); State.editingHabitId = null; },
+  closeEditor() { this.el('editorOverlay').classList.remove('active'); State.editingHabitId = null; Drafts.clearEditor(); },
+  // يقرأ حقول النص الحالية داخل formDraft (لأن بعضها لا يُحدَّث إلا عند حدث change)
+  collectEditorFields() {
+    State.formDraft.name = this.el('habitNameInput').value;
+    State.formDraft.unit = this.el('unitInput').value;
+    State.formDraft.stack = this.el('stackInput').value;
+    State.formDraft.reminder = this.el('reminderInput').value;
+  },
+  // بعد إعادة التحميل: لو كان محرر مفتوح بمسودة نفتحه بها
+  restoreDrafts() {
+    const d = Drafts.read();
+    if (!d || !d.form) return;
+    if (d.editingId && !Habits.getById(d.editingId)) { Drafts.clearEditor(); return; }
+    State.editingHabitId = d.editingId || null;
+    this.el('editorTitle').textContent = d.editingId ? 'تعديل العادة' : 'عادة جديدة';
+    this.el('deleteSection').style.display = d.editingId ? 'block' : 'none';
+    State.formDraft = { color: COLORS[1].value, scheduleType: 'daily', weeklyDays: [0,1,2,3,4,5,6], frequency: 3, hType: 'normal', target: 8, unit: '', stack: '', reminder: '', name: '', ...d.form };
+    State.formDraft.color = safeColor(State.formDraft.color);
+    this.renderEditor();
+    this.el('editorOverlay').classList.add('active');
+    this.toast('استرجعنا مسودة العادة اللي كنت تكتبها', 'info');
+  },
   saveEditor() {
     const name = this.el('habitNameInput').value.trim();
     if (!name) { UI.toast('اكتب اسم العادة أولاً', 'error'); return; }
@@ -1636,6 +1716,33 @@ const UI = {
     }
     Notifications.scheduleAll();
     this.closeEditor(); this.render();
+    // الإذن يُطلب هنا (بعد ضغطة المستخدم على حفظ) وبس لو في تذكير
+    if (draft.reminder && 'Notification' in window && Notification.permission === 'default') {
+      Notifications.requestPermission().then(ok => {
+        if (ok) Notifications.scheduleAll();
+        else UI.toast('ما وصلنا إذن الإشعارات، التذكير ما حيشتغل لين تسمح به من إعدادات المتصفح', 'info');
+      });
+    }
+  },
+  // بطاقة تثبيت صغيرة تظهر مرة واحدة (فقط لو التطبيق مفتوح من المتصفح مو مثبت)
+  installHint() {
+    const KEY = 'loopHabitTracker.installHint';
+    try {
+      if (localStorage.getItem(KEY)) return;
+      const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+      if (standalone) return;
+      const list = document.getElementById('habitList');
+      if (!list || document.getElementById('installCard')) return;
+      const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const steps = ios
+        ? 'في سفاري: اضغط زر المشاركة (المربع والسهم)، ثم «إضافة إلى الشاشة الرئيسية».'
+        : 'من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
+      const card = document.createElement('div');
+      card.id = 'installCard'; card.className = 'install-card'; card.setAttribute('role', 'region'); card.setAttribute('aria-label', 'تثبيت التطبيق');
+      card.innerHTML = `<div class="install-card-text"><strong>ثبّت التطبيق على جهازك</strong><span>${steps} بيشتغل بعدها بدون إنترنت.</span></div><button type="button" class="install-card-close" id="installCardClose">تمام</button>`;
+      list.parentNode.insertBefore(card, list);
+      document.getElementById('installCardClose').addEventListener('click', () => { try { localStorage.setItem(KEY, '1'); } catch (e) {} card.remove(); });
+    } catch (e) {}
   },
   openDetail(habitId) {
     const h = Habits.getById(habitId); if (!h) return;
@@ -1770,6 +1877,7 @@ const UI = {
     this.el('journalHistory').innerHTML = `<div class="modal-label" style="margin-top:14px;">سجل الملاحظات</div>${historyHtml}`;
   },
   saveJournal() {
+    clearTimeout(this._journalTimer);
     if (!State.detailHabitId) return;
     const h = Habits.getById(State.detailHabitId);
     if (!h) return;
@@ -1852,8 +1960,10 @@ const Events = {
     this.on('change', '#importLoopFile', (e) => {
       const file = e.target.files[0]; if (!file) return;
       if (!confirm('سنضيف عادات الملف إلى عاداتك الحالية (لن نحذف شيئاً). سنحفظ نسخة احتياطية قبل الإضافة. متابعة؟')) { e.target.value = ''; return; }
-      Storage.importLoopDB(file, (ok, count) => {
-        if (ok) { Notifications.scheduleAll(); UI.toast(`تم استيراد ${count} عادة ✓`, 'success'); UI.render(); UI.closeSettings(); }
+      Storage.importLoopDB(file, (ok, count, extra) => {
+        if (ok) { Notifications.scheduleAll(); UI.toast(`تم استيراد ${count} عادة ✓` + (extra ? ` (تخطينا ${extra} موجودة بنفس الاسم)` : ''), 'success'); UI.render(); UI.closeSettings(); }
+        else if (extra === 'own') { UI.toast('هذا ملف تصدير «عاداتي برو» نفسه. استخدم «استيراد JSON» لاسترجاعه', 'error'); }
+        else if (extra === 'dup') { UI.toast('كل عادات الملف موجودة عندك بنفس الأسماء، ما اتضاف شي', 'info'); }
         else { UI.toast('تعذّر الاستيراد — تأكد أن الملف JSON أو CSV مُصدَّر من تطبيق Loop', 'error'); }
         e.target.value = '';
       });
@@ -1894,10 +2004,17 @@ const Events = {
         });
       }
     });
+    // المسودة: تُحفظ بعد كل تعديل داخل المحرر
+    const editorOv = UI.el('editorOverlay');
+    ['input', 'change', 'click'].forEach(t => editorOv.addEventListener(t, () => setTimeout(() => {
+      if (editorOv.classList.contains('active')) { UI.collectEditorFields(); Drafts.saveEditor(); }
+    }, 0)));
+    // ملاحظة اليوم: حفظ تلقائي أثناء الكتابة
+    this.on('input', '#journalInput', () => { clearTimeout(UI._journalTimer); UI._journalTimer = setTimeout(() => UI.saveJournal(), 400); });
     this.on('input', '#habitNameInput', (e) => { State.formDraft.name = e.target.value; });
     this.on('input', '#unitInput', (e) => { State.formDraft.unit = e.target.value; });
     this.on('input', '#stackInput', (e) => { State.formDraft.stack = e.target.value; });
-    this.on('change', '#reminderInput', (e) => { State.formDraft.reminder = e.target.value; if (e.target.value) Notifications.requestPermission().then(ok => { if (ok) Notifications.scheduleAll(); }); });
+    this.on('change', '#reminderInput', (e) => { State.formDraft.reminder = e.target.value; });
     this.on('click', '#colorGrid .color-swatch', (e) => { State.formDraft.color = e.target.dataset.color; UI.renderEditor(); });
     this.on('click', '#habitTypeSegmented .segmented-btn', (e) => { State.formDraft.hType = e.target.dataset.htype; UI.renderEditor(); });
     this.on('click', '#scheduleSegmented .segmented-btn', (e) => { State.formDraft.scheduleType = e.target.dataset.type; UI.renderEditor(); });
@@ -1959,7 +2076,7 @@ const Events = {
           if (overlay.id === 'detailOverlay') UI.saveJournal();
           overlay.classList.remove('active');
           if (overlay.id === 'detailOverlay') { State.detailHabitId = null; UI.render(); }
-          else if (overlay.id === 'editorOverlay') { State.editingHabitId = null; }
+          else if (overlay.id === 'editorOverlay') { State.editingHabitId = null; Drafts.clearEditor(); }
         }
       });
     });
@@ -1991,7 +2108,7 @@ const Events = {
       if (focusToggle) {
         const habit = Habits.getById(focusToggle.dataset.habitId);
         if (habit) {
-          Habits.toggle(habit, DateUtils.todayStr());
+          if (habit.hType === 'quant') UI.quantCompleteToggle(habit, DateUtils.todayStr()); else Habits.toggle(habit, DateUtils.todayStr());
           const done = Habits.isCompletedToday(habit);
           if (done) { Feedback.haptic(15); Feedback.playSound('complete'); }
           else { Feedback.haptic(8); Feedback.playSound('undo'); }
@@ -2048,6 +2165,35 @@ const Events = {
         return;
       }
     });
+    // لوحة المفاتيح: Enter/Space يفعّلان الأزرار المخصصة (بطاقة، خلية يوم، تركيز). الأسهم تتنقل بين أيام البطاقة
+    document.addEventListener('keydown', (e) => {
+      const t = e.target;
+      if (!t || !t.matches || e.altKey || e.ctrlKey || e.metaKey) return;
+      const custom = t.matches('[role="button"][data-action], .focus-checkbox[role="checkbox"], .settings-row[role="button"]');
+      if (!custom) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        const hid = t.dataset.habitId, dt = t.dataset.date, act = t.dataset.action;
+        t.click();
+        // الرسم يُعاد بعد النقر: نعيد التركيز لنفس العنصر
+        const sel = `[data-action="${act}"][data-habit-id="${hid}"]` + (dt ? `[data-date="${dt}"]` : '');
+        const again = document.querySelector(sel);
+        if (again && !document.querySelector('.modal-overlay.active')) again.focus();
+        return;
+      }
+      if (t.classList.contains('day-cell') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+        const grid = t.parentElement;
+        const cells = [...grid.querySelectorAll('.day-cell')];
+        const rtl = getComputedStyle(grid).direction === 'rtl';
+        let i = cells.indexOf(t);
+        if (e.key === 'Home') i = 0; else if (e.key === 'End') i = cells.length - 1;
+        else i += ((e.key === 'ArrowLeft') !== rtl) ? -1 : 1;
+        i = Math.max(0, Math.min(cells.length - 1, i));
+        e.preventDefault();
+        cells.forEach(c => c.setAttribute('tabindex', '-1'));
+        cells[i].setAttribute('tabindex', '0'); cells[i].focus();
+      }
+    });
     document.addEventListener('keydown', (e) => {
       if (e.target.matches('input, textarea')) return;
       if ((e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); UI.openEditor(null); }
@@ -2056,7 +2202,7 @@ const Events = {
         // إصلاح: حفظ الملاحظة قبل الإغلاق بـ Escape وإعادة ضبط الحالة
         if (UI.el('detailOverlay').classList.contains('active')) UI.saveJournal();
         document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
-        State.detailHabitId = null; State.editingHabitId = null;
+        State.detailHabitId = null; State.editingHabitId = null; Drafts.clearEditor();
         UI.hideSortMenu(); UI.hideActionSheet();
         if (anyOpen) UI.render();
       }
@@ -2125,8 +2271,17 @@ const Events = {
 /* ============================================================
 08 - الإقلاع: الحفظ عند الإغلاق، تغيّر اليوم، رسائل عامل الخدمة، تسجيل PWA
 ============================================================ */
-window.addEventListener('beforeunload', () => Storage.saveNow());
-document.addEventListener('visibilitychange', () => { if (document.hidden) Storage.saveNow(); });
+// حفظ فوري عند الإخفاء/الإغلاق: نكتب ملاحظة الجورنال وحقول المحرر المفتوحين ثم نحفظ البيانات
+function flushPending() {
+  try {
+    if (UI.el('detailOverlay').classList.contains('active')) UI.saveJournal();
+    if (UI.el('editorOverlay').classList.contains('active')) { UI.collectEditorFields(); Drafts.saveEditor(); }
+  } catch (e) {}
+  Storage.saveNow();
+}
+window.addEventListener('beforeunload', flushPending);
+window.addEventListener('pagehide', flushPending);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushPending(); });
 // يكشف الأجزاء التي تحتاجها وحدة المزامنة (sync.js) فقط
 (function(){ let day = DateUtils.todayStr(); const chk = () => { const n = DateUtils.todayStr(); if (n !== day) { day = n; try { UI.render(); Notifications.scheduleAll(); } catch (e) {} } }; setInterval(chk, 30000); document.addEventListener('visibilitychange', chk); })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (ev) => {
@@ -2154,15 +2309,9 @@ window.addEventListener('DOMContentLoaded', function() {
   Events.init();
   (function(){ const hd=document.querySelector('.header'); if(!hd) return; const set=()=>document.documentElement.style.setProperty('--header-h', Math.ceil(hd.getBoundingClientRect().height)+8+'px'); set(); if (window.ResizeObserver) new ResizeObserver(set).observe(hd); window.addEventListener('resize', set); })();
   UI.render();
+  UI.restoreDrafts();
   Notifications.scheduleAll();
-  if ('Notification' in window && Notification.permission === 'default' && State.habits.some(h => h.reminder)) {
-    setTimeout(() => {
-      Notification.requestPermission().then(permission => {
-        // إصلاح: إعادة جدولة التذكيرات بعد منح الإذن مباشرة
-        if (permission === 'granted') Notifications.scheduleAll();
-      }).catch(() => {});
-    }, 3000);
-  }
+  UI.installHint();
 });
 // حالات الضغط والاختيار للقراءة بالتقنيات المساعدة: تُحدَّث بعد كل نقرة
 function syncAria() {
