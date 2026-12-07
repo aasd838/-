@@ -421,6 +421,8 @@ button.reminder-toggle.on::after { transform: translateX(20px); }
 .focus-intro-sub { font-size: var(--fs-sm); color: var(--text-2); margin-top: 4px; }
 .focus-item { display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-5); margin-bottom: var(--sp-3); }
 .focus-item.done { opacity: 0.55; }
+.focus-item.rest { opacity: 0.6; }
+.focus-item.rest .focus-checkbox { border-style: dashed; }
 .focus-checkbox { width: 48px; height: 48px; border-radius: 14px; background: var(--card-2); border: 2px solid var(--hairline-strong); display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.2s var(--ease-out); cursor: pointer; }
 .focus-item.done .focus-checkbox { background: var(--habit-color, var(--success)); border-color: var(--habit-color, var(--success)); }
 .focus-checkbox svg { width: 22px; height: 22px; stroke: #fff; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity 0.2s; }
@@ -479,3 +481,8 @@ button:focus-visible, [role="tab"]:focus-visible, .habit-card:focus-visible { ou
   main { padding: 0 var(--sp-6); }
   .achievements-grid { grid-template-columns: repeat(4, 1fr); }
 }
+
+/* pkg2: أيام قبل إنشاء العادة */
+.day-cell.before { opacity: 0.3; background: transparent; border: 1px dashed var(--hairline-strong); cursor: default; }
+.recent-day-row.before { opacity: 0.55; }
+.recent-day-actions[hidden] { display: none; }
