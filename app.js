@@ -39,7 +39,7 @@ const State = {
 };
 
 const Settings = {
-  data: { theme: 'auto', sound: true, haptic: true },
+  data: { theme: 'auto', sound: true, haptic: true, riskAlert: true },
   load() {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
@@ -531,6 +531,22 @@ const Feedback = {
   ويُحسب يوماً واحداً مهما زادت التسجيلات. لا يوجد مسار آخر يكتب الحالة لهذه العادات (انظر _syncLogs)
 - الكمية: على الأقل (qMode atLeast) تكتمل عند بلوغ الهدف ويمكن تجاوزه. على الأكثر (atMost) تنجح ما دامت القيمة ≤ الحد
 ============================================================ */
+/* حزم جاهزة: كل حزمة تُضاف بخطوة واحدة، والعادات فيها مربوطة بالتكديس (كل عادة بعد اللي قبلها) */
+const STARTER_PACKS = [
+  { id: 'morning', icon: '🌅', title: 'صباح هادئ', habits: [
+    { name: 'كوب موية', color: COLORS[0].value, tiny: 'رشفة وحدة', reminders: ['07:00'] },
+    { name: 'تمدد خفيف', color: COLORS[1].value, tiny: 'تمدد ٣٠ ثانية' },
+    { name: 'ترتيب السرير', color: COLORS[2].value, tiny: 'شد الملاية' } ] },
+  { id: 'study', icon: '📚', title: 'تركيز ودراسة', habits: [
+    { name: 'مراجعة', color: COLORS[4].value, hType: 'quant', target: 25, unit: 'دقيقة', timer: true, tiny: 'افتح الكتاب وبس' },
+    { name: 'قراءة', color: COLORS[7].value, hType: 'quant', target: 10, unit: 'صفحة', tiny: 'صفحة وحدة' },
+    { name: 'تجهيز بكرة', color: COLORS[6].value, tiny: 'جهّز الشنطة والمواعيد', reminders: ['21:30'] } ] },
+  { id: 'health', icon: '💪', title: 'صحة', habits: [
+    { name: 'مشي', color: COLORS[1].value, hType: 'quant', target: 20, unit: 'دقيقة', tiny: 'البس الحذاء واطلع' },
+    { name: 'شرب الموية', color: COLORS[0].value, multi: true, perDay: 6 },
+    { name: 'نوم بدري', color: COLORS[4].value, tiny: 'شيل الموبايل من السرير', reminders: ['22:30'] } ] }
+];
+
 const Habits = {
   _cache: new WeakMap(),
   _cacheInvalid: true,
@@ -609,6 +625,36 @@ const Habits = {
     ['multi', 'perDay', 'qMode', 'timer'].forEach(k => { if (data[k] !== undefined) o[k] = data[k]; });
     if (data.hType) o.hType = data.hType;
     return o;
+  },
+  // إضافة حزمة: تتخطى العادات الموجودة بنفس الاسم وتربط كل عادة بما قبلها
+  addPack(packId) {
+    const pack = STARTER_PACKS.find(p => p.id === packId); if (!pack) return 0;
+    let prev = null, added = 0;
+    pack.habits.forEach(d => {
+      const ex = State.habits.find(h => h.name === d.name);
+      if (ex) { prev = ex; return; }
+      prev = this.create({ ...d, after: prev ? prev.id : '' });
+      added++;
+    });
+    return added;
+  },
+  // «لا تفوّتها مرتين»: فاتت أمس وما اتسجلت اليوم
+  missedYesterday(h) {
+    if (h.hType === 'negative') return false;
+    const y = DateUtils.addDays(new Date(), -1), now = new Date();
+    return this.countsOn(h, y) && this.dayState(h, DateUtils.format(y)) === 'missed' &&
+      this.isScheduled(h, now) && this.dayState(h, DateUtils.todayStr()) === 'pending';
+  },
+  // السلسلة في خطر: 3 أيام أو أكثر واليوم لسه ما اتسجل
+  atRisk(h) {
+    if (h.hType === 'negative' || !this.isScheduled(h, new Date())) return false;
+    return this.dayState(h, DateUtils.todayStr()) === 'pending' && this.calculateStreak(h).current >= 3;
+  },
+  atRiskList() { return State.habits.filter(h => this.atRisk(h)); },
+  nudgeText(h) {
+    if (this.atRisk(h)) return `سلسلتك ${this.calculateStreak(h).current} يوم، لا تخليها تضيع اليوم`;
+    if (this.missedYesterday(h)) return 'فاتتك أمس. اليوم لا تفوّتها مرتين';
+    return '';
   },
   delete(id) {
     State.habits = State.habits.filter(h => h.id !== id);
@@ -1166,6 +1212,14 @@ const Notifications = {
     const today = new Date();
     for (let i = 0; i < 7; i++) {
       const date = DateUtils.addDays(today, i);
+      // تنبيه المساء: بيتحقق وقت الإطلاق من السلاسل المعرّضة للضياع
+      if (Settings.data.riskAlert) {
+        const rt = new Date(date); rt.setHours(20, 30, 0, 0);
+        if (rt > new Date()) this._timers.push(setTimeout(() => {
+          const list = Habits.atRiskList();
+          if (list.length) this.show('عاداتي برو 🔥', `سلسلتك في خطر: ${list.slice(0, 3).map(x => x.name).join('، ')}`);
+        }, rt.getTime() - Date.now()));
+      }
       State.habits.forEach(h => {
         if (!h.reminders || !h.reminders.length) return;
         if (Habits.isPausedOn(h, DateUtils.format(date))) return;
@@ -1793,7 +1847,7 @@ const UI = {
     const habits = Habits.getDisplayList();
     if (State.habits.length === 0) {
       listHeader.style.display = 'none';
-      list.innerHTML = `<div class="empty-state"><div class="empty-illustration"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="empty-title">ابدأ رحلتك</div><div class="empty-text">اضغط على زر + لإضافة عادتك الأولى. التغييرات الصغيرة يومياً تصنع فرقاً كبيراً.</div></div>`;
+      list.innerHTML = `<div class="empty-state"><div class="empty-illustration"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div><div class="empty-title">ابدأ رحلتك</div><div class="empty-text">اضغط على زر + لإضافة عادتك الأولى. التغييرات الصغيرة يومياً تصنع فرقاً كبيراً.</div><button type="button" class="install-card-go" id="emptyPacks" style="margin-top:14px">أو ابدأ بحزمة جاهزة</button></div>`;
       return;
     }
     if (habits.length === 0) {
@@ -2022,6 +2076,7 @@ const UI = {
           <div class="focus-name">${escapeHtml(h.name)}</div>
           <div class="focus-meta">${Habits.scheduleLabel(h)} • ${Habits.typeLabel(h)}${isRest ? ' • ⏭ يوم راحة' : ''}${Habits.anchorOf(h) ? ' • ⛓ بعد ' + escapeHtml(Habits.anchorOf(h).name) : ''}</div>
           ${(!isDone && h.tiny) ? `<div class="focus-tiny">ابدأ بالأصغر: ${escapeHtml(h.tiny)}</div>` : ''}
+          ${(!isDone && Habits.nudgeText(h)) ? `<div class="focus-tiny nudge">${escapeHtml(Habits.nudgeText(h))}</div>` : ''}
           ${extra}
         </div>
       </div>`;
@@ -2318,6 +2373,23 @@ const UI = {
     } catch (e) {}
   },
   // بطاقة تثبيت صغيرة تظهر مرة واحدة (فقط لو التطبيق مفتوح من المتصفح مو مثبت)
+  // تنبيه داخل التطبيق مرة في اليوم بعد الخامسة مساءً
+  riskToast() {
+    try {
+      if (!Settings.data.riskAlert || new Date().getHours() < 17) return;
+      const KEY = 'loopHabitTracker.riskShown', t = DateUtils.todayStr();
+      if (localStorage.getItem(KEY) === t) return;
+      const list = Habits.atRiskList(); if (!list.length) return;
+      localStorage.setItem(KEY, t);
+      this.toast(`سلسلتك في خطر اليوم: ${list.slice(0, 3).map(h => h.name).join('، ')}`, 'info');
+    } catch (e) {}
+  },
+  openPacks() {
+    this.el('packsList').innerHTML = STARTER_PACKS.map(p => `<div class="settings-row" data-pack="${p.id}" role="button" tabindex="0" style="cursor:pointer">
+      <div class="settings-row-left"><div class="settings-icon">${p.icon}</div><div><span class="settings-row-label">${escapeHtml(p.title)}</span><div class="field-hint">${p.habits.map(h => escapeHtml(h.name)).join(' ← ')}</div></div></div></div>`).join('');
+    this.el('packsOverlay').classList.add('active');
+  },
+  closePacks() { this.el('packsOverlay').classList.remove('active'); },
   installHint() {
     const KEY = 'loopHabitTracker.installHint';
     try {
@@ -2539,6 +2611,7 @@ const UI = {
     });
     this.el('soundToggle').classList.toggle('on', Settings.data.sound);
     this.el('hapticToggle').classList.toggle('on', Settings.data.haptic);
+    this.el('riskToggle').classList.toggle('on', Settings.data.riskAlert);
     this.el('settingsOverlay').classList.add('active');
   },
   closeSettings() { this.el('settingsOverlay').classList.remove('active'); },
@@ -2630,6 +2703,20 @@ const Events = {
       Settings.save();
       UI.el('hapticToggle').classList.toggle('on', Settings.data.haptic);
       if (Settings.data.haptic) Feedback.haptic(30);
+    });
+    this.on('click', '#riskToggle', () => {
+      Settings.data.riskAlert = !Settings.data.riskAlert;
+      Settings.save();
+      UI.el('riskToggle').classList.toggle('on', Settings.data.riskAlert);
+      Notifications.scheduleAll();
+    });
+    this.on('click', '#packsRow', () => { UI.closeSettings(); UI.openPacks(); });
+    this.on('click', '#emptyPacks', () => UI.openPacks());
+    this.on('click', '#packsClose', () => UI.closePacks());
+    this.on('click', '[data-pack]', function () {
+      const n = Habits.addPack(this.dataset.pack);
+      UI.closePacks(); UI.render(); Notifications.scheduleAll();
+      UI.toast(n ? `تمت إضافة الحزمة (${n} عادات جديدة) ✓` : 'كل عادات الحزمة موجودة عندك', n ? 'success' : 'info');
     });
     this.on('click', '#editorCancel', () => UI.closeEditor());
     this.on('click', '#editorSave', () => UI.saveEditor());
@@ -3048,6 +3135,7 @@ window.addEventListener('DOMContentLoaded', function() {
   UI.installHint();
   UI.renderInstall();
   UI.handleLaunchParams();
+  UI.riskToast();
 });
 // حالات الضغط والاختيار للقراءة بالتقنيات المساعدة: تُحدَّث بعد كل نقرة
 function syncAria() {
@@ -3055,7 +3143,7 @@ function syncAria() {
     const on = el.classList.contains('active') || el.classList.contains('selected');
     el.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
-  ['soundToggle', 'hapticToggle', 'multiToggle', 'timerToggle'].forEach(id => {
+  ['soundToggle', 'hapticToggle', 'riskToggle', 'multiToggle', 'timerToggle'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.setAttribute('aria-checked', el.classList.contains('on') ? 'true' : 'false');
   });
