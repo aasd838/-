@@ -507,3 +507,34 @@ button:focus-visible, [role="tab"]:focus-visible, [role="button"]:focus-visible,
 .install-card-text { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); color: var(--text-2); }
 .install-card-text strong { color: var(--text); font-size: var(--fs-md); }
 .install-card-close { min-height: 44px; min-width: 56px; padding: 0 var(--sp-3); font-weight: 600; color: var(--accent-text); }
+
+/* ---- v24: تسجيلات متعددة، تذكيرات، جداول، مؤقت ---- */
+#scheduleSegmented { flex-wrap: wrap; }
+#scheduleSegmented .segmented-btn { flex: 1 1 30%; }
+.month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--sp-2); }
+.month-grid .weekday-btn.wide { grid-column: span 7; }
+.settings-row-inline { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.settings-row-text { min-width: 0; }
+.setting-hint { font-size: var(--fs-xs); color: var(--text-2); margin-top: 4px; }
+.reminder-item { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.reminder-item .text-input { flex: 1; background: var(--card-2); }
+.reminder-remove { width: 40px; height: 40px; border-radius: 10px; background: var(--card-2); color: var(--text-2); font-size: 16px; }
+.reminder-add { width: 100%; padding: 12px; border-radius: var(--radius-sm); background: var(--card-2); font-weight: 600; font-size: var(--fs-sm); color: var(--accent); }
+.reminder-add:disabled { opacity: 0.4; }
+.habit-tag.multi { background: rgba(16, 185, 129, 0.14); color: var(--green); }
+.multi-row { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.multi-count { font-size: var(--fs-lg, 18px); font-weight: 800; font-variant-numeric: tabular-nums; min-width: 44px; text-align: center; line-height: 1.1; }
+.multi-count small { display: block; font-size: 10px; font-weight: 600; color: var(--text-2); }
+.log-chips { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.log-chip { padding: 3px 8px; border-radius: 999px; background: var(--card-2); font-size: var(--fs-xs); font-weight: 600; color: var(--text); }
+.log-empty { font-size: var(--fs-xs); color: var(--text-2); }
+.log-btn { width: 44px; height: 44px; border-radius: 12px; background: var(--card-2); font-size: 18px; font-weight: 700; flex: none; }
+.log-btn.add { background: var(--habit-color, var(--accent)); color: #fff; }
+.log-btn:disabled { opacity: 0.35; }
+.log-btn:active { transform: scale(0.92); }
+.action-pill:disabled { opacity: 0.35; }
+.timer-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-2); }
+.timer-readout { font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.timer-btn { padding: 10px 14px; min-height: 44px; border-radius: 12px; background: var(--habit-color, var(--accent)); color: #fff; font-weight: 700; font-size: var(--fs-sm); }
+.timer-btn.running { background: var(--danger); }
+.month-grid .weekday-btn.wide { aspect-ratio: auto; height: 44px; border-radius: 22px; }
