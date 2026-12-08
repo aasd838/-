@@ -740,7 +740,9 @@ const Habits = {
     return this._getCached(habit, 'strength', () => this._computeStrength(habit));
   },
   _computeStrength(habit) {
-    const ALPHA = 0.35, MAX_DAYS = 90;
+    // نافذة حقيقية ~90 يوماً: وزن اليوم المجدول n = (1-ALPHA)^n. مع 0.075 يصير الوزن أقل من 0.001 عند اليوم ~90.
+    // (القيمة القديمة 0.35 كانت تقطع النافذة عند ~17 يوماً مجدولاً رغم الثابت MAX_DAYS = 90)
+    const ALPHA = 0.075, MAX_DAYS = 90;
     const today = DateUtils.startOfDay(new Date());
     let weightedSum = 0, totalWeight = 0, weight = 1;
     let cursor = new Date(today);
