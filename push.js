@@ -18,11 +18,19 @@ const Push = {
   },
   reminders() {
     const today = DateUtils.todayStr();
-    return State.habits.filter(h => h.reminder).map(h => ({
-      id: String(h.id), name: h.name, time: h.reminder,
-      days: h.schedule && h.schedule.type === 'weekly' ? h.schedule.days : null,
-      done: Habits.isDoneOn(h, today) ? today : null
-    }));
+    const out = [];
+    // الخادم يفهم أيام الأسبوع فقط. جداول «كل N أيام» و«أيام الشهر» تبقى تذكيراتها محلية (والتطبيق مفتوح)
+    // حتى لا يصل إشعار في يوم غير مجدول
+    State.habits.filter(h => h.reminders && h.reminders.length && h.schedule.type !== 'interval' && h.schedule.type !== 'monthdays').forEach(h => {
+      h.reminders.forEach((time, i) => {
+        out.push({
+          id: i === 0 ? String(h.id) : String(h.id) + '_r' + i, name: h.name, time,
+          days: h.schedule && h.schedule.type === 'weekly' ? h.schedule.days : null,
+          done: Habits.isDoneOn(h, today) ? today : null
+        });
+      });
+    });
+    return out;
   },
   async call(method, path, body, tries) {
     for (let i = 0; i < (tries || 1); i++) {
