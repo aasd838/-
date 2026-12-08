@@ -22,7 +22,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="styles.css?b=29">
+<link rel="stylesheet" href="styles.css?b=30">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -296,6 +296,33 @@
 </div>
 
 <!-- Settings Modal -->
+<div class="modal-overlay" id="routineOverlay" role="dialog" aria-modal="true" aria-labelledby="rtName">
+  <div class="modal" role="document">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <button type="button" class="modal-btn muted" id="rtClose">إيقاف</button>
+      <div class="modal-title" id="rtCount"></div>
+      <span></span>
+    </div>
+    <div class="modal-section rt-body">
+      <div class="rt-name" id="rtName"></div>
+      <div class="rt-tiny" id="rtTiny"></div>
+      <div class="rt-time" id="rtTime" dir="ltr" role="timer" aria-live="off">02:00</div>
+      <button type="button" class="routine-start" id="rtDone">تم ✓ والخطوة الجاية</button>
+      <button type="button" class="modal-btn muted rt-skip" id="rtSkip">تخطي هذي الخطوة</button>
+    </div>
+  </div>
+</div>
+<div class="lock-overlay" id="lockOverlay" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <div class="lock-box">
+    <div class="lock-icon" aria-hidden="true">🔒</div>
+    <div class="lock-title" id="lockTitle"></div>
+    <input type="password" class="text-input lock-input" id="lockInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="الرقم السري">
+    <div class="lock-msg" id="lockMsg" role="alert"></div>
+    <button type="button" class="routine-start" id="lockOk">تأكيد</button>
+    <button type="button" class="modal-btn muted" id="lockCancel">إلغاء</button>
+  </div>
+</div>
 <div class="modal-overlay" id="packsOverlay" role="dialog" aria-modal="true" aria-labelledby="packsTitle">
   <div class="modal" role="document">
     <div class="modal-handle"></div>
@@ -371,6 +398,13 @@
         <div><span class="settings-row-label">تنبيه السلسلة المعرّضة للضياع</span><div class="field-hint">الساعة 8:30 مساءً لو سلسلة 3 أيام أو أكثر ما اتسجلت</div></div>
       </div>
       <button type="button" class="reminder-toggle on" id="riskToggle" role="switch" aria-checked="true" aria-label="تنبيه السلسلة"></button>
+    </div>
+    <div class="settings-row" id="lockRow" style="cursor:pointer">
+      <div class="settings-row-left">
+        <div class="settings-icon" style="background:rgba(88,86,214,0.14); color:var(--indigo);">🔒</div>
+        <div><span class="settings-row-label">قفل بالرقم السري</span><div class="field-hint" id="lockRowHint"></div></div>
+      </div>
+      <span class="settings-row-arrow">›</span>
     </div>
     <div class="settings-section-title">البيانات</div>
     <div class="settings-row" id="exportRow">
@@ -453,10 +487,10 @@
   <span id="toastText"></span>
 </div>
 
-<script src="app.js?b=29"></script>
-<script src="qr.js?b=29"></script>
-<script src="version.js?b=29"></script>
-<script src="sync.js?b=29"></script>
-<script src="push.js?b=29"></script>
+<script src="app.js?b=30"></script>
+<script src="qr.js?b=30"></script>
+<script src="version.js?b=30"></script>
+<script src="sync.js?b=30"></script>
+<script src="push.js?b=30"></script>
 </body>
 </html>
