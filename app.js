@@ -891,6 +891,22 @@ const Habits = {
     return out;
   },
   activeCount() { return State.habits.filter(h => !this.isPaused(h)).length; },
+  // الروتين = سلسلة عادات مكدّسة (كل واحدة بعد اللي قبلها). الخطوات: جذر السلسلة وتوابعه المجدولة اليوم
+  routineChain(root) {
+    const today = new Date(), out = [], seen = new Set();
+    const walk = (h) => { if (seen.has(h.id)) return; seen.add(h.id); out.push(h); this.dependentsOf(h).forEach(walk); };
+    walk(root);
+    return out.filter(h => this.isScheduled(h, today) && !this.isPaused(h));
+  },
+  routines() {
+    const today = new Date(), ts = DateUtils.todayStr();
+    return State.habits
+      .filter(h => !this.anchorOf(h) && this.dependentsOf(h).length && this.isScheduled(h, today) && !this.isPaused(h))
+      .map(root => { const steps = this.routineChain(root); return { root, steps, pending: steps.filter(s => !this.isDoneOn(s, ts)).length }; })
+      .filter(r => r.steps.length >= 2 && r.pending > 0);
+  },
+  // مدة الخطوة: لو العادة بالدقائق فهدفها، وإلا نسخة الدقيقتين
+  stepMinutes(h) { return (h.hType === 'quant' && /دقيق/.test(h.unit || '')) ? Math.max(1, Number(h.target) || 2) : 2; },
   _skipIsFree(habit, dateStr) {
     const d = DateUtils.parse(dateStr);
     let n = 0;
@@ -1625,6 +1641,62 @@ const Install = {
   }
 };
 
+/* قفل بالرقم السري: محلي بالكامل. الرقم يُحفظ مشفّراً (SHA-256 مع ملح) في الجهاز فقط ولا يتزامن.
+   يحمي من الفضول العابر، وليس تشفيراً للبيانات نفسها. */
+const Lock = {
+  KEY: 'loopHabitTracker.pin',
+  mode: 'unlock', first: '', fails: 0, until: 0, hiddenAt: 0,
+  supported() { return !!(window.crypto && crypto.subtle); },
+  _rec() { try { return JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { return null; } },
+  enabled() { return !!this._rec(); },
+  async _hash(pin, salt) {
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin));
+    return Array.from(new Uint8Array(d)).map(x => x.toString(16).padStart(2, '0')).join('');
+  },
+  async _set(pin) {
+    const salt = Array.from(crypto.getRandomValues(new Uint8Array(8))).map(x => x.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem(this.KEY, JSON.stringify({ salt, h: await this._hash(pin, salt) }));
+  },
+  async _check(pin) { const r = this._rec(); return !!r && (await this._hash(pin, r.salt)) === r.h; },
+  open(mode) {
+    this.mode = mode; this.first = '';
+    const t = { unlock: 'أدخل الرقم السري', set: 'اختر رقماً سرياً (4 إلى 6 أرقام)', disable: 'أدخل الرقم الحالي لإلغاء القفل' }[mode];
+    UI.el('lockTitle').textContent = t; UI.el('lockMsg').textContent = '';
+    UI.el('lockInput').value = '';
+    UI.el('lockCancel').style.display = mode === 'unlock' ? 'none' : '';
+    UI.el('lockOverlay').classList.add('active');
+    setTimeout(() => { try { UI.el('lockInput').focus(); } catch (e) {} }, 50);
+  },
+  close() { UI.el('lockOverlay').classList.remove('active'); UI.el('lockInput').value = ''; },
+  async submit() {
+    const inp = UI.el('lockInput'), msg = UI.el('lockMsg'), pin = inp.value.trim();
+    if (!/^\d{4,6}$/.test(pin)) { msg.textContent = 'الرقم من 4 إلى 6 أرقام'; return; }
+    if (Date.now() < this.until) { msg.textContent = 'محاولات كثيرة، انتظر نص دقيقة'; return; }
+    if (this.mode === 'set') {
+      if (!this.first) { this.first = pin; inp.value = ''; UI.el('lockTitle').textContent = 'أعد كتابة الرقم للتأكيد'; msg.textContent = ''; return; }
+      if (pin !== this.first) { this.first = ''; inp.value = ''; UI.el('lockTitle').textContent = 'اختر رقماً سرياً (4 إلى 6 أرقام)'; msg.textContent = 'الرقمين ما متطابقين، ابدأ من جديد'; return; }
+      await this._set(pin); this.close(); UI.toast('تم تفعيل القفل ✓', 'success'); UI.openSettings(); return;
+    }
+    if (await this._check(pin)) {
+      this.fails = 0;
+      if (this.mode === 'disable') { localStorage.removeItem(this.KEY); UI.toast('تم إلغاء القفل', 'info'); }
+      this.close(); return;
+    }
+    inp.value = ''; this.fails++;
+    if (this.fails >= 5) { this.fails = 0; this.until = Date.now() + 30000; msg.textContent = 'محاولات كثيرة، انتظر نص دقيقة'; }
+    else msg.textContent = 'الرقم غلط';
+  },
+  // يقفل عند الفتح وعند الرجوع للتطبيق بعد دقيقة أو أكثر
+  guard() {
+    if (this.supported() && this.enabled()) this.open('unlock');
+  },
+  onVisibility() {
+    if (document.hidden) { this.hiddenAt = Date.now(); return; }
+    if (this.hiddenAt && Date.now() - this.hiddenAt >= 60000 && this.enabled() && this.mode !== 'set') this.guard();
+    this.hiddenAt = 0;
+  }
+};
+
 const UI = {
   el(id) { return document.getElementById(id); },
   // إصلاح: إزالة الاحتفال التلقائي من كل توست (كان كونفيتي يظهر عند كل حفظ،
@@ -2086,6 +2158,7 @@ const UI = {
         <div class="focus-intro-title">ركز على اليوم</div>
         <div class="focus-intro-sub">${waiting === 0 ? 'ما في شي بانتظارك اليوم' : waiting + ' عادة بانتظارك'}</div>
       </div>
+      ${Habits.routines().map(r => `<button type="button" class="routine-start" data-routine="${r.root.id}">▶ ابدأ روتين «${escapeHtml(r.root.name)}» (${r.pending} ${r.pending === 1 ? 'خطوة' : 'خطوات'})</button>`).join('')}
       ${items}
     </div>`;
   },
@@ -2384,6 +2457,55 @@ const UI = {
       this.toast(`سلسلتك في خطر اليوم: ${list.slice(0, 3).map(h => h.name).join('، ')}`, 'info');
     } catch (e) {}
   },
+  // مشغّل الروتين: خطوة خطوة مع عدّاد لكل خطوة
+  startRoutine(rootId) {
+    const root = Habits.getById(rootId); if (!root) return;
+    const ts = DateUtils.todayStr();
+    const steps = Habits.routineChain(root).filter(s => !Habits.isDoneOn(s, ts)).map(s => s.id);
+    if (!steps.length) { this.toast('الروتين مكتمل اليوم ✓', 'info'); return; }
+    this._rt = { steps, i: 0, endAt: 0, total: steps.length, timer: null, buzzed: false };
+    this.el('routineOverlay').classList.add('active');
+    this.routineStep();
+  },
+  routineStep() {
+    const rt = this._rt; if (!rt) return;
+    clearInterval(rt.timer);
+    const h = Habits.getById(rt.steps[rt.i]);
+    if (!h) { this.routineNext(); return; }
+    rt.endAt = Date.now() + Habits.stepMinutes(h) * 60000; rt.buzzed = false;
+    this.el('rtCount').textContent = `الخطوة ${rt.i + 1} من ${rt.total}`;
+    this.el('rtName').textContent = h.name;
+    this.el('rtTiny').textContent = h.tiny ? `ابدأ بالأصغر: ${h.tiny}` : '';
+    const tick = () => {
+      const left = Math.max(0, Math.round((rt.endAt - Date.now()) / 1000));
+      this.el('rtTime').textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0');
+      if (left === 0 && !rt.buzzed) { rt.buzzed = true; Feedback.haptic([60, 40, 60]); Feedback.playSound('complete'); this.toast('انتهى وقت الخطوة', 'info'); }
+    };
+    tick(); rt.timer = setInterval(tick, 1000);
+  },
+  routineNext() {
+    const rt = this._rt; if (!rt) return;
+    rt.i++;
+    if (rt.i >= rt.steps.length) { this.closeRoutine(); this.toast('خلصت الروتين 🎉', 'success'); return; }
+    this.routineStep();
+  },
+  routineDone() {
+    const rt = this._rt; if (!rt) return;
+    const h = Habits.getById(rt.steps[rt.i]);
+    if (h && !Habits.isDoneOn(h, DateUtils.todayStr())) {
+      if (h.hType === 'quant') this.quantCompleteToggle(h, DateUtils.todayStr());
+      else if (Habits.isMulti(h)) Habits.addLog(h, DateUtils.todayStr());
+      else Habits.toggle(h, DateUtils.todayStr());
+      Feedback.haptic(15); Feedback.playSound('complete');
+    }
+    this.routineNext();
+  },
+  closeRoutine() {
+    if (this._rt) clearInterval(this._rt.timer);
+    this._rt = null;
+    this.el('routineOverlay').classList.remove('active');
+    this.render();
+  },
   openPacks() {
     this.el('packsList').innerHTML = STARTER_PACKS.map(p => `<div class="settings-row" data-pack="${p.id}" role="button" tabindex="0" style="cursor:pointer">
       <div class="settings-row-left"><div class="settings-icon">${p.icon}</div><div><span class="settings-row-label">${escapeHtml(p.title)}</span><div class="field-hint">${p.habits.map(h => escapeHtml(h.name)).join(' ← ')}</div></div></div></div>`).join('');
@@ -2612,6 +2734,7 @@ const UI = {
     this.el('soundToggle').classList.toggle('on', Settings.data.sound);
     this.el('hapticToggle').classList.toggle('on', Settings.data.haptic);
     this.el('riskToggle').classList.toggle('on', Settings.data.riskAlert);
+    this.el('lockRowHint').textContent = Lock.enabled() ? 'مفعّل. اضغط لإلغائه' : 'يحمي من الفضول العابر، مو تشفير للبيانات';
     this.el('settingsOverlay').classList.add('active');
   },
   closeSettings() { this.el('settingsOverlay').classList.remove('active'); },
@@ -2710,6 +2833,14 @@ const Events = {
       UI.el('riskToggle').classList.toggle('on', Settings.data.riskAlert);
       Notifications.scheduleAll();
     });
+    this.on('click', '[data-routine]', function () { UI.startRoutine(this.dataset.routine); });
+    this.on('click', '#rtDone', () => UI.routineDone());
+    this.on('click', '#rtSkip', () => UI.routineNext());
+    this.on('click', '#rtClose', () => UI.closeRoutine());
+    this.on('click', '#lockRow', () => { if (!Lock.supported()) { UI.toast('القفل يحتاج متصفح أحدث', 'error'); return; } Lock.open(Lock.enabled() ? 'disable' : 'set'); });
+    this.on('click', '#lockOk', () => Lock.submit());
+    this.on('click', '#lockCancel', () => Lock.close());
+    this.on('keydown', '#lockInput', (e) => { if (e.key === 'Enter') Lock.submit(); });
     this.on('click', '#packsRow', () => { UI.closeSettings(); UI.openPacks(); });
     this.on('click', '#emptyPacks', () => UI.openPacks());
     this.on('click', '#packsClose', () => UI.closePacks());
@@ -3113,7 +3244,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const upd = async () => { let ok = false; try { const r = await navigator.serviceWorker.getRegistration(); ok = !!(r && r.active) && !!(await caches.keys()).length; } catch (e) {} el.textContent = ok ? 'مُفعّل' : 'غير مفعّل'; };
   upd(); setTimeout(upd, 3000);
 });
-window.HabitsApp = { State, Storage, UI, Ics, Install, Notifications, Habits, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
+window.HabitsApp = { State, Storage, UI, Lock, Ics, Install, Notifications, Habits, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
 
 /* DOMContentLoaded: التهيئة الأولى */
 window.addEventListener('DOMContentLoaded', function() {
@@ -3136,6 +3267,8 @@ window.addEventListener('DOMContentLoaded', function() {
   UI.renderInstall();
   UI.handleLaunchParams();
   UI.riskToast();
+  Lock.guard();
+  document.addEventListener('visibilitychange', () => Lock.onVisibility());
 });
 // حالات الضغط والاختيار للقراءة بالتقنيات المساعدة: تُحدَّث بعد كل نقرة
 function syncAria() {
