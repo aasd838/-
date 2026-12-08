@@ -31,7 +31,7 @@ const State = {
   currentView: 'home',
   formDraft: {
     color: COLORS[1].value, scheduleType: 'daily', weeklyDays: [0,1,2,3,4,5,6],
-    frequency: 3, hType: 'normal', target: 8, unit: 'أكواب', stack: '', reminder: ''
+    frequency: 3, hType: 'normal', target: 8, unit: 'أكواب', stack: '', reminders: []
   },
   unlockedAchievements: new Set()
 };
@@ -75,7 +75,7 @@ const DateUtils = {
   }
 };
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4; // 4: تسجيلات متعددة، تذكيرات متعددة، جداول جديدة، حد أقصى، مؤقت
 const LEGACY_KEY_V2 = 'loopHabitTracker.v2';
 const BACKUP_KEY = 'loopHabitTracker.v3.backup';
 // معرّفات الإنجازات القديمة التي تغيّرت (المسافة في المعرّف كانت خطأ)
@@ -86,6 +86,8 @@ const ACHIEVEMENT_ID_FIX = { 'journal keeper': 'journal_keeper' };
 - القفل Storage._locked: لو البيانات تالفة أو من إصدار أحدث، لا نكتب فوقها أبداً
 - تُحفظ نسخة من التالف في ".corrupt" قبل أي كتابة
 - شكل البيانات في loopHabitTracker.v3: { schemaVersion, habits[], unlockedAchievements[] }
+- حقول العادة الاختيارية (الإصدار 4): multi/perDay/logs (تسجيلات متعددة)، reminders[]،
+  schedule.interval/anchor/monthDays، qMode ('atLeast'|'atMost')، timer/timerStart (مؤقت)
 ============================================================ */
 /* مسودة المحرر: تُحفظ مع كل تعديل وتُمسح عند الحفظ أو الإلغاء، وتُستعاد بعد إعادة التحميل.
    ملاحظة الجورنال تُحفظ تلقائياً في العادة نفسها أثناء الكتابة (انظر UI.saveJournal) */
@@ -151,22 +153,62 @@ const Storage = {
     State.unlockedAchievements = new Set(model.unlockedAchievements);
   },
   normalizeHabit(h) {
+    const hType = ['normal', 'quant', 'negative'].includes(h.hType) ? h.hType : 'normal';
+    const sch = (h.schedule && typeof h.schedule === 'object') ? h.schedule : {};
+    const type = ['daily', 'weekly', 'frequency', 'interval', 'monthdays'].includes(sch.type) ? sch.type : 'daily';
+    const days = Array.isArray(sch.days) ? sch.days.filter(x => Number.isInteger(x) && x >= 0 && x <= 6) : [];
+    const monthDays = Array.isArray(sch.monthDays) ? [...new Set(sch.monthDays.filter(x => Number.isInteger(x) && x >= 1 && x <= 32))].sort((a, b) => a - b) : [];
+    const interval = (Number.isInteger(Number(sch.interval)) && Number(sch.interval) >= 2 && Number(sch.interval) <= 60) ? Number(sch.interval) : 2;
+    const createdAt = h.createdAt || Date.now();
+    // التذكيرات: قائمة أوقات HH:MM. العادات القديمة كان لها تذكير واحد في الحقل reminder
+    const rawRem = Array.isArray(h.reminders) ? h.reminders : (h.reminder ? [h.reminder] : []);
+    const reminders = [...new Set(rawRem.filter(t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))].sort();
+    const completions = (h.completions && typeof h.completions === 'object') ? h.completions : {};
+    // التسجيلات المتعددة: تُقبل فقط للعادة العادية. ويجب أن يوافق كل يوم له تسجيلات حالة الإكمال
+    const multi = hType === 'normal' && h.multi === true;
+    const perDay = (Number.isInteger(Number(h.perDay)) && Number(h.perDay) >= 1 && Number(h.perDay) <= 20) ? Number(h.perDay) : 1;
+    const logs = {};
+    if (h.logs && typeof h.logs === 'object') {
+      Object.keys(h.logs).forEach(d => {
+        const arr = h.logs[d];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !Array.isArray(arr)) return;
+        const clean = arr.filter(t => typeof t === 'number' && isFinite(t)).slice(0, 100);
+        if (clean.length) logs[d] = clean;
+      });
+    }
+    if (multi) {
+      Object.keys(logs).forEach(d => {
+        const done = logs[d].length >= perDay;
+        if (done && completions[d] !== 'completed') completions[d] = 'completed';
+        else if (!done && completions[d] === 'completed') delete completions[d];
+      });
+    }
     return {
       id: (typeof h.id === 'string' && /^[a-zA-Z0-9_\-]+$/.test(h.id)) ? h.id : generateId(),
       name: h.name || 'عادة',
       color: safeColor(h.color || COLORS[1].value),
-      createdAt: h.createdAt || Date.now(),
-      hType: ['normal', 'quant', 'negative'].includes(h.hType) ? h.hType : 'normal',
+      createdAt,
+      hType,
       target: (Number(h.target) > 0 && isFinite(Number(h.target))) ? Number(h.target) : 1,
       unit: h.unit || '',
+      // العادة الكمية: على الأقل (الافتراضي) أو على الأكثر (حد لا تتجاوزه). المؤقت يضيف دقائق لعادة "على الأقل"
+      qMode: (hType === 'quant' && h.qMode === 'atMost') ? 'atMost' : 'atLeast',
+      timer: hType === 'quant' && h.qMode !== 'atMost' && h.timer === true,
+      timerStart: (hType === 'quant' && h.timer === true && h.qMode !== 'atMost' && Number(h.timerStart) > 0) ? Number(h.timerStart) : null,
+      multi, perDay: multi ? perDay : 1,
+      logs: multi ? logs : {},
       stack: h.stack || '',
-      reminder: h.reminder || '',
+      reminders,
       schedule: {
-        type: (h.schedule && ['daily', 'weekly', 'frequency'].includes(h.schedule.type)) ? h.schedule.type : 'daily',
-        days: (h.schedule && Array.isArray(h.schedule.days) && h.schedule.days.filter(x => Number.isInteger(x) && x >= 0 && x <= 6).length) ? h.schedule.days.filter(x => Number.isInteger(x) && x >= 0 && x <= 6) : [0,1,2,3,4,5,6],
-        frequency: (h.schedule && h.schedule.frequency) || 3
+        type,
+        days: days.length ? days : [0,1,2,3,4,5,6],
+        frequency: Math.max(1, Math.min(7, Number(sch.frequency) || 3)),
+        interval,
+        // يوم بداية العد لعادة "كل N أيام"
+        anchor: (typeof sch.anchor === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sch.anchor)) ? sch.anchor : DateUtils.format(new Date(createdAt)),
+        monthDays: monthDays.length ? monthDays : [1]
       },
-      completions: (h.completions && typeof h.completions === 'object') ? h.completions : {},
+      completions,
       journals: (h.journals && typeof h.journals === 'object') ? h.journals : {},
       times: (h.times && typeof h.times === 'object') ? h.times : {},
       // التقدم الجزئي قبل الإكمال بالضغطة، لنرجعه لو أُلغي الإكمال (عادات كمية)
@@ -212,8 +254,10 @@ const Storage = {
         const journalEsc = '"' + journal.replace(/"/g, '""') + '"';
         const nameEsc = '"' + h.name.replace(/"/g, '""') + '"';
         const isNum = typeof status === 'number';
-        const st = isNum ? (status >= h.target ? 'completed' : 'partial') : status;
-        csv += `${h.id},${nameEsc},${h.color},${date},${st},${isNum ? status : 1},${journalEsc}\n`;
+        const st = isNum ? (Habits.quantDone(h, status) ? 'completed' : (h.qMode === 'atMost' ? 'exceeded' : 'partial')) : status;
+        // القيمة: العادة الكمية قيمتها، والعادة المتعددة عدد تسجيلات اليوم، وغير ذلك 1
+        const value = isNum ? status : (Habits.isMulti(h) ? Habits.logCount(h, date) : 1);
+        csv += `${h.id},${nameEsc},${h.color},${date},${st},${value},${journalEsc}\n`;
       });
     });
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -260,7 +304,7 @@ const Storage = {
         const skipped = mapped.length - fresh.length;
         if (!fresh.length) { cb(false, 0, 'dup'); return; }
         try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch (e) {}
-        State.habits = this.dedupeIds(State.habits.concat(fresh));
+        State.habits = this.dedupeIds(State.habits.concat(fresh.map(m => Storage.normalizeHabit(m))));
         Storage.saveNow(); cb(true, fresh.length, skipped);
       } catch (err) { cb(false, 0, 'bad'); }
     };
@@ -291,7 +335,7 @@ const Storage = {
       name: String(h.name),
       color: COLORS[Math.floor(Math.random() * COLORS.length)].value,
       createdAt: h.createdAt ? (new Date(h.createdAt).getTime() || Date.now()) : Date.now(),
-      hType: 'normal', target: 1, unit: '', stack: '', reminder: '',
+      hType: 'normal', target: 1, unit: '', stack: '', reminders: [],
       schedule: { type: 'daily', days: [0,1,2,3,4,5,6], frequency: 7 },
       completions: {}, journals: {}, times: {}
     }));
@@ -351,7 +395,7 @@ const Storage = {
     return this._anchorCreatedAt(Object.keys(byName).map(name => ({
       id: generateId(), name,
       color: COLORS[Math.floor(Math.random() * COLORS.length)].value,
-      createdAt: Date.now(), hType: 'normal', target: 1, unit: '', stack: '', reminder: '',
+      createdAt: Date.now(), hType: 'normal', target: 1, unit: '', stack: '', reminders: [],
       schedule: { type: 'daily', days: [0,1,2,3,4,5,6], frequency: 7 },
       completions: byName[name], journals: {}, times: {}
     })));
@@ -459,6 +503,10 @@ const Feedback = {
 - العادة السلبية: النجاح هو اليوم الذي ضغطت فيه «صمدت» فقط. اليوم بلا تسجيل ليس نجاحاً
 - الأسابيع من السبت إلى الجمعة للعادات "X مرات أسبوعياً"
 - السلسلة والقوة تُحسبان هنا فقط ثم تُخزَّنان مؤقتاً في _cache
+- التسجيلات المتعددة (multi): الحالة تبقى في completions (مكتمل أو لا) وتُحسب منها السلسلة والإحصائيات،
+  وlogs[date] قائمة التسجيلات. اليوم مكتمل لما يصل عدد التسجيلات إلى perDay (الافتراضي 1: مرة تكمل اليوم)
+  ويُحسب يوماً واحداً مهما زادت التسجيلات. لا يوجد مسار آخر يكتب الحالة لهذه العادات (انظر _syncLogs)
+- الكمية: على الأقل (qMode atLeast) تكتمل عند بلوغ الهدف ويمكن تجاوزه. على الأكثر (atMost) تنجح ما دامت القيمة ≤ الحد
 ============================================================ */
 const Habits = {
   _cache: new WeakMap(),
@@ -484,16 +532,23 @@ const Habits = {
       target: data.target || 1,
       unit: data.unit || '',
       stack: data.stack || '',
-      reminder: data.reminder || '',
+      reminders: data.reminders || [],
+      multi: false, perDay: 1, logs: {},
+      qMode: 'atLeast', timer: false, timerStart: null,
       schedule: {
         type: data.scheduleType || 'daily',
         days: data.weeklyDays || [0,1,2,3,4,5,6],
-        frequency: data.frequency || 3
+        frequency: data.frequency || 3,
+        interval: data.intervalDays || 2,
+        anchor: DateUtils.todayStr(),
+        monthDays: data.monthDays || [1]
       },
       completions: {},
       journals: {},
       times: {}
     };
+    // نمرّرها على normalizeHabit ليطبّق قواعد الحقول (التسجيلات المتعددة للعادة العادية فقط وغيرها)
+    Object.assign(habit, Storage.normalizeHabit({ ...habit, ...this._optionFields(data) }));
     State.habits.push(habit);
     this._invalidateCache();
     Storage.save();
@@ -507,12 +562,26 @@ const Habits = {
     if (data.target !== undefined) h.target = Math.max(1, data.target);
     if (data.unit !== undefined) h.unit = data.unit;
     if (data.stack !== undefined) h.stack = data.stack;
-    if (data.reminder !== undefined) h.reminder = data.reminder;
+    if (data.reminders !== undefined) h.reminders = [...data.reminders];
     if (data.scheduleType) h.schedule.type = data.scheduleType;
     if (data.weeklyDays) h.schedule.days = [...data.weeklyDays];
     if (data.frequency !== undefined) h.schedule.frequency = Math.max(1, Math.min(7, data.frequency));
+    if (data.intervalDays !== undefined) h.schedule.interval = data.intervalDays;
+    if (data.monthDays) h.schedule.monthDays = [...data.monthDays];
+    const keep = h.timerStart;
+    Object.assign(h, Storage.normalizeHabit({ ...h, ...this._optionFields(data) }));
+    if (!h.timer) h.timerStart = null; else if (keep) h.timerStart = keep;
+    // تغيير perDay أو نوع العادة يعيد مواءمة أيام التسجيلات مع حالة الإكمال
+    if (h.multi) Object.keys(h.logs).forEach(d => this._syncLogs(h, d));
     this._invalidateCache();
     Storage.save();
+  },
+  // حقول الخيارات التي تمر عبر normalizeHabit (أوّل ما يُحفظ المحرر)
+  _optionFields(data) {
+    const o = {};
+    ['multi', 'perDay', 'qMode', 'timer'].forEach(k => { if (data[k] !== undefined) o[k] = data[k]; });
+    if (data.hType) o.hType = data.hType;
+    return o;
   },
   delete(id) {
     State.habits = State.habits.filter(h => h.id !== id);
@@ -528,6 +597,8 @@ const Habits = {
     if (this.dayState(habit, dateStr) === 'before') return false; // لا تسجيل قبل إنشاء العادة
     if (status === null) delete habit.completions[dateStr];
     else habit.completions[dateStr] = status;
+    // العادة المتعددة: أي حالة غير «مكتمل» تمسح تسجيلات اليوم. «مكتمل» بلا تسجيلات يعني اليوم كله (يُحسب من perDay)
+    if (status !== 'completed' && habit.logs) delete habit.logs[dateStr];
     // إصلاح: تسجيل وقت الإكمال لتفعيل إنجازَي early_bird و night_owl
     if (status === 'completed' && dateStr === DateUtils.todayStr()) {
       habit.times = habit.times || {};
@@ -540,10 +611,11 @@ const Habits = {
   setQuantValue(habit, dateStr, value) {
     if (this.dayState(habit, dateStr) === 'before') return false;
     if (habit.prevPartial) delete habit.prevPartial[dateStr]; // أي تعديل يدوي ينسي الجزئي المحفوظ
-    if (value <= 0) delete habit.completions[dateStr];
+    const keepZero = habit.qMode === 'atMost' && value === 0; // في «على الأكثر» الصفر تسجيل صحيح (ما تجاوزت)
+    if (value < 0 || (value === 0 && !keepZero)) delete habit.completions[dateStr];
     else {
       habit.completions[dateStr] = value;
-      if (value >= habit.target && dateStr === DateUtils.todayStr()) {
+      if (this.quantDone(habit, value) && dateStr === DateUtils.todayStr()) {
         habit.times = habit.times || {};
         if (!habit.times[dateStr]) habit.times[dateStr] = Date.now();
       }
@@ -556,7 +628,12 @@ const Habits = {
   // جزئي ← يكمل للهدف مع تذكّر الجزئي. إلغاء الإكمال ← يرجع للجزئي السابق (لا يمسحه). يعيد: كانت مكتملة؟
   toggleQuantComplete(habit, dateStr) {
     const current = this.getCompletion(habit, dateStr);
-    const wasDone = typeof current === 'number' && current >= habit.target;
+    const wasDone = typeof current === 'number' && this.quantDone(habit, current);
+    if (habit.qMode === 'atMost') {
+      // على الأكثر: الإكمال بالضغطة يسجّل صفراً (التزمت بالحد). إلغاؤه يمسح التسجيل
+      this.setQuantValue(habit, dateStr, wasDone ? -1 : 0);
+      return wasDone;
+    }
     const prev = habit.prevPartial && habit.prevPartial[dateStr];
     if (wasDone) {
       const restore = (typeof prev === 'number' && prev > 0 && prev < habit.target) ? prev : 0;
@@ -567,18 +644,46 @@ const Habits = {
     }
     return wasDone;
   },
+  // مؤقت عادة كمية (دقائق): بدء/إيقاف. وقت البدء يُحفظ مع العادة فيستمر لو أُغلق التطبيق
+  timerToggle(habit) {
+    if (!habit.timer) return null;
+    const today = DateUtils.todayStr();
+    if (habit.timerStart) {
+      const min = Math.round((Date.now() - habit.timerStart) / 60000);
+      habit.timerStart = null;
+      Storage.save();
+      if (min >= 1) {
+        const cur = this.getCompletion(habit, today);
+        const wasDone = this.quantDone(habit, cur);
+        this.setQuantValue(habit, today, Math.min(99999, (typeof cur === 'number' ? cur : 0) + min));
+        if (!wasDone && this.isQuantComplete(habit, today)) setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
+      }
+      return { added: min };
+    }
+    habit.timerStart = Date.now();
+    Storage.save();
+    return { running: true };
+  },
   // خطوة العادة الكمية: 1، وللأهداف الكبيرة عُشر الهدف
   quantStep(habit) { return habit.target > 20 ? Math.max(1, Math.round(habit.target / 10)) : 1; },
   tapQuant(habit, dateStr) {
     const cur = this.getCompletion(habit, dateStr);
     const v = typeof cur === 'number' ? cur : 0;
-    if (v >= habit.target) { UI.toast('اكتمل الهدف. اضغط مطوّلاً للتعديل أو الإلغاء', 'success'); return false; }
-    const next = Math.min(habit.target, v + this.quantStep(habit));
+    const wasDone = this.quantDone(habit, cur);
+    const next = Math.min(99999, v + this.quantStep(habit));
     this.setQuantValue(habit, dateStr, next);
-    if (next >= habit.target) setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
+    if (habit.qMode === 'atMost') {
+      if (next > habit.target) UI.toast('تجاوزت الحد الأقصى', 'error');
+    } else if (!wasDone && next >= habit.target) setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
     return true;
   },
   toggle(habit, dateStr) {
+    if (this.isMulti(habit)) {
+      const before = this.logCount(habit, dateStr);
+      if (!this.addLog(habit, dateStr)) return;
+      if (before < habit.perDay && this.logCount(habit, dateStr) >= habit.perDay) setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
+      return;
+    }
     if (habit.hType === 'quant') {
       const wasDone = this.toggleQuantComplete(habit, dateStr);
       if (wasDone === false && habit.target > 0 && this.isQuantComplete(habit, dateStr)) {
@@ -599,6 +704,70 @@ const Habits = {
     if (current !== 'completed') {
       setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
     }
+  },
+  // ---- التسجيلات المتعددة في اليوم ----
+  isMulti(habit) { return habit.multi === true && habit.hType === 'normal'; },
+  // عدد تسجيلات اليوم. يوم «مكتمل» بلا قائمة تسجيلات (قديم أو من زر ✓) يُعدّ مكتملاً بكامل perDay
+  logCount(habit, dateStr) {
+    const l = habit.logs && habit.logs[dateStr];
+    if (Array.isArray(l)) return l.length;
+    return habit.completions[dateStr] === 'completed' ? (habit.perDay || 1) : 0;
+  },
+  // أوقات التسجيلات (ms). -1 = بلا وقت (يوم سابق أُضيف يدوياً)
+  logEntries(habit, dateStr) {
+    const l = habit.logs && habit.logs[dateStr];
+    return Array.isArray(l) ? l : [];
+  },
+  // المسار الوحيد لمواءمة completions مع logs لعادة متعددة
+  _syncLogs(habit, dateStr) {
+    const l = habit.logs && habit.logs[dateStr];
+    const n = Array.isArray(l) ? l.length : 0;
+    if (n === 0 && habit.logs) delete habit.logs[dateStr];
+    if (n >= (habit.perDay || 1)) {
+      habit.completions[dateStr] = 'completed';
+      if (dateStr === DateUtils.todayStr()) {
+        habit.times = habit.times || {};
+        if (!habit.times[dateStr]) habit.times[dateStr] = Date.now();
+      }
+    } else if (habit.completions[dateStr] === 'completed') {
+      delete habit.completions[dateStr];
+      if (habit.times) delete habit.times[dateStr];
+    }
+  },
+  // يضيف تسجيلاً لليوم. يعيد false لو غير مسموح
+  addLog(habit, dateStr) {
+    if (!this.isMulti(habit) || this.dayState(habit, dateStr) === 'before') return false;
+    habit.logs = habit.logs || {};
+    let arr = habit.logs[dateStr];
+    // يوم مكتمل بلا قائمة (قديم أو من ✓): نحوّله إلى تسجيلات بلا وقت قبل الإضافة حتى لا يضيع شي
+    if (!Array.isArray(arr)) arr = habit.completions[dateStr] === 'completed' ? new Array(habit.perDay || 1).fill(-1) : [];
+    if (arr.length >= 50) { UI.toast('وصلت الحد الأقصى لتسجيلات اليوم', 'error'); return false; }
+    if (habit.completions[dateStr] === 'skipped') delete habit.completions[dateStr]; // التسجيل يلغي التخطي
+    arr = arr.concat(dateStr === DateUtils.todayStr() ? Date.now() : -1);
+    habit.logs[dateStr] = arr;
+    this._syncLogs(habit, dateStr);
+    this._invalidateCache(); Storage.save();
+    return true;
+  },
+  // يحذف آخر تسجيل (أو تسجيلاً بعينه). يعيد false لو لا يوجد
+  removeLog(habit, dateStr, index) {
+    if (!this.isMulti(habit)) return false;
+    habit.logs = habit.logs || {};
+    let arr = habit.logs[dateStr];
+    if (!Array.isArray(arr)) arr = habit.completions[dateStr] === 'completed' ? new Array(habit.perDay || 1).fill(-1) : [];
+    if (!arr.length) return false;
+    arr = arr.slice();
+    arr.splice(index === undefined ? arr.length - 1 : index, 1);
+    habit.logs[dateStr] = arr;
+    this._syncLogs(habit, dateStr);
+    this._invalidateCache(); Storage.save();
+    return true;
+  },
+  // ---- العادة الكمية ----
+  // القاعدة الوحيدة لنجاح قيمة كمية: على الأقل ≥ الهدف، على الأكثر ≤ الحد
+  quantDone(habit, v) {
+    if (typeof v !== 'number') return false;
+    return habit.qMode === 'atMost' ? v <= habit.target : v >= habit.target;
   },
   // إصلاح: دالة موحّدة لـ"مكتمل؟" — التخطي يُحتسب مكتملًا في كل المكانات،
   // والكمية تُقاس رقميًا. كانت هناك 6 نسخ متضاربة من هذا الشرط.
@@ -624,8 +793,10 @@ const Habits = {
     if (dateStr < this._createdStr(habit)) return 'before'; // YYYY-MM-DD تُقارَن نصّياً
     const s = this.getCompletion(habit, dateStr);
     if (s === 'skipped') return this._skipIsFree(habit, dateStr) ? 'rest' : 'missed';
-    const done = habit.hType === 'quant' ? (typeof s === 'number' && s >= habit.target) : s === 'completed';
+    const done = habit.hType === 'quant' ? this.quantDone(habit, s) : s === 'completed';
     if (done) return 'done';
+    // على الأكثر: قيمة فوق الحد فشل فوري (لا يُنتظر نهاية اليوم)
+    if (habit.hType === 'quant' && habit.qMode === 'atMost' && typeof s === 'number') return 'missed';
     if (dateStr === DateUtils.todayStr() && s !== 'slipped') return 'pending';
     return 'missed';
   },
@@ -636,12 +807,25 @@ const Habits = {
   },
   isQuantComplete(habit, dateStr) {
     const v = this.getCompletion(habit, dateStr);
-    return typeof v === 'number' && v >= habit.target;
+    return this.quantDone(habit, v);
   },
   isScheduled(habit, date) {
     const s = habit.schedule;
     if (s.type === 'daily') return true;
     if (s.type === 'weekly') return s.days.includes(date.getDay());
+    if (s.type === 'interval') {
+      // كل N أيام من يوم البداية (الأيام تُقارن بـ UTC حتى لا يخرّبها تغيير التوقيت الصيفي)
+      const a = (s.anchor || this._createdStr(habit)).split('-').map(Number);
+      const d0 = Date.UTC(a[0], a[1] - 1, a[2]);
+      const d1 = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+      const diff = Math.round((d1 - d0) / 86400000);
+      return ((diff % s.interval) + s.interval) % s.interval === 0;
+    }
+    if (s.type === 'monthdays') {
+      const dom = date.getDate();
+      const last = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+      return s.monthDays.includes(dom) || (s.monthDays.includes(32) && dom === last);
+    }
     if (s.type === 'frequency') {
       if (date > new Date() && !DateUtils.isToday(date)) return false;
       // الأسبوع من السبت إلى الجمعة. بعد بلوغ الهدف تختفي العادة لبقية الأسبوع
@@ -694,11 +878,20 @@ const Habits = {
       return s.days.map(d => WEEKDAY_LABELS[d]).join('، ');
     }
     if (s.type === 'frequency') return `${s.frequency} مرات أسبوعياً`;
+    if (s.type === 'interval') return s.interval === 2 ? 'كل يومين' : `كل ${s.interval} أيام`;
+    if (s.type === 'monthdays') {
+      const list = s.monthDays.map(d => d === 32 ? 'آخر يوم' : d).join('، ');
+      return 'أيام الشهر: ' + list;
+    }
     return '';
   },
   typeLabel(habit) {
-    if (habit.hType === 'quant') return `كمية (${habit.target} ${escapeHtml(habit.unit)})`;
+    if (habit.hType === 'quant') {
+      if (habit.timer) return `مؤقت (${habit.target} ${escapeHtml(habit.unit)})`;
+      return habit.qMode === 'atMost' ? `كمية (حد أقصى ${habit.target} ${escapeHtml(habit.unit)})` : `كمية (${habit.target} ${escapeHtml(habit.unit)})`;
+    }
     if (habit.hType === 'negative') return 'سلبية';
+    if (this.isMulti(habit)) return habit.perDay > 1 ? `عادية (${habit.perDay} مرات باليوم)` : 'عادية (أكثر من مرة باليوم)';
     return 'عادية';
   },
   calculateStreak(habit) {
@@ -755,7 +948,8 @@ const Habits = {
         if (st !== 'rest' && !(i === 0 && st === 'pending')) {
           let score = 0;
           if (st === 'done') score = 1;
-          else if (habit.hType === 'quant' && typeof status === 'number') score = Math.min(1, status / habit.target);
+          else if (habit.hType === 'quant' && habit.qMode !== 'atMost' && typeof status === 'number') score = Math.min(1, status / habit.target);
+          else if (habit.hType === 'normal' && habit.multi && habit.perDay > 1) score = Math.min(1, Habits.logCount(habit, dateStr) / habit.perDay);
           weightedSum += weight * score;
           totalWeight += weight;
           weight *= (1 - ALPHA);
@@ -786,7 +980,7 @@ const Habits = {
     let total = 0, skips = 0;
     State.habits.forEach(h => {
       Object.values(h.completions).forEach(s => {
-        if (s === 'completed' || (typeof s === 'number' && s >= h.target)) total++;
+        if (s === 'completed' || (typeof s === 'number' && this.quantDone(h, s))) total++;
         if (s === 'skipped') skips++;
       });
     });
@@ -900,30 +1094,32 @@ const Notifications = {
     for (let i = 0; i < 7; i++) {
       const date = DateUtils.addDays(today, i);
       State.habits.forEach(h => {
-        if (!h.reminder) return;
+        if (!h.reminders || !h.reminders.length) return;
         // إصلاح: عادات "X/أسبوع" كانت تُستبعد من التذكيرات المستقبلية
         const scheduled = h.schedule.type === 'frequency' ? true : Habits.isScheduled(h, date);
         if (!scheduled) return;
-        const parts = h.reminder.split(':').map(Number);
-        // إصلاح: حماية من توقيت غير صالح (NaN) كان يطلق إشعارًا فوريًا
-        if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return;
-        const fireTime = new Date(date);
-        fireTime.setHours(parts[0], parts[1], 0, 0);
-        if (fireTime > new Date()) {
-          const delay = fireTime.getTime() - Date.now();
-          const habitId = h.id;
-          const timer = setTimeout(() => {
-            // إصلاح: التحقق أن العادة ما زالت موجودة ومجدولة وقت الإطلاق
-            const habit = Habits.getById(habitId);
-            if (!habit) return;
-            const st = Habits.dayState(habit, DateUtils.todayStr());
-            if ((st === 'done' && habit.hType !== 'negative') || st === 'rest') return;
-            if (habit.schedule.type === 'frequency' || Habits.isScheduled(habit, new Date())) {
-              this.show('عاداتي برو 🔔', `حان وقت: ${habit.name}`);
-            }
-          }, delay);
-          this._timers.push(timer);
-        }
+        h.reminders.forEach(rem => {
+          const parts = String(rem).split(':').map(Number);
+          // حماية من توقيت غير صالح (NaN) كان يطلق إشعارًا فوريًا
+          if (parts.length < 2 || isNaN(parts[0]) || isNaN(parts[1])) return;
+          const fireTime = new Date(date);
+          fireTime.setHours(parts[0], parts[1], 0, 0);
+          if (fireTime > new Date()) {
+            const delay = fireTime.getTime() - Date.now();
+            const habitId = h.id;
+            const timer = setTimeout(() => {
+              // التحقق أن العادة ما زالت موجودة ومجدولة وقت الإطلاق
+              const habit = Habits.getById(habitId);
+              if (!habit) return;
+              const st = Habits.dayState(habit, DateUtils.todayStr());
+              if ((st === 'done' && habit.hType !== 'negative') || st === 'rest') return;
+              if (habit.schedule.type === 'frequency' || Habits.isScheduled(habit, new Date())) {
+                this.show('عاداتي برو 🔔', `حان وقت: ${habit.name}`);
+              }
+            }, delay);
+            this._timers.push(timer);
+          }
+        });
       });
     }
   },
@@ -1289,6 +1485,7 @@ const UI = {
     this.renderHeader();
     this.renderFilters();
     this.renderView();
+    this.tickTimers();
     Achievements.check(false);
   },
   renderHeader() {
@@ -1406,7 +1603,8 @@ const UI = {
     if (habit.hType === 'quant') cardClass += ' is-quant';
     if (habit.hType === 'negative') cardClass += ' negative';
     let tagsHtml = '';
-    if (habit.hType === 'quant') tagsHtml += `<span class="habit-tag quant">كمية</span>`;
+    if (habit.hType === 'quant') tagsHtml += `<span class="habit-tag quant">${habit.timer ? 'مؤقت' : (habit.qMode === 'atMost' ? 'حد أقصى' : 'كمية')}</span>`;
+    if (Habits.isMulti(habit)) tagsHtml += `<span class="habit-tag multi">${habit.perDay > 1 ? habit.perDay + ' مرات' : 'أكثر من مرة'}</span>`;
     if (habit.hType === 'negative') tagsHtml += `<span class="habit-tag neg">سلبية</span>`;
     if (habit.stack) tagsHtml += `<span class="habit-tag stack">🔗 ${escapeHtml(habit.stack)}</span>`;
     let quantHtml = '';
@@ -1414,13 +1612,19 @@ const UI = {
       const todayStr = DateUtils.todayStr();
       const v = Habits.getCompletion(habit, todayStr);
       const value = typeof v === 'number' ? v : 0;
+      const atMost = habit.qMode === 'atMost';
       const pct = Math.min(100, (value / habit.target) * 100);
+      const over = atMost && value > habit.target;
+      // على الأكثر: الحد الأقصى بدل الهدف، وتجاوزه يلوّن الشريط بالأحمر. على الأقل: يمكن تجاوز الهدف ويظهر ما فوقه
+      const targetText = atMost ? `حد أقصى ${habit.target}` : habit.target;
+      const pctText = atMost ? (over ? 'تجاوزت' : (typeof v === 'number' ? 'ضمن الحد' : '')) : (value > habit.target ? '+' + (value - habit.target) : Math.round(pct) + '%');
       quantHtml = `<div class="quant-progress">
         <div class="quant-progress-header">
-          <span class="quant-progress-value">${value}<span style="color:var(--text-2); font-size:13px; font-weight:500;"> / ${habit.target} ${escapeHtml(habit.unit || '')}</span></span>
-          <span class="quant-progress-target">${Math.round(pct)}%</span>
+          <span class="quant-progress-value">${value}<span style="color:var(--text-2); font-size:13px; font-weight:500;"> / ${targetText} ${escapeHtml(habit.unit || '')}</span></span>
+          <span class="quant-progress-target">${pctText}</span>
         </div>
-        <div class="quant-progress-bar"><div class="quant-progress-fill" style="width:${pct}%"></div></div>
+        <div class="quant-progress-bar"><div class="quant-progress-fill" style="width:${pct}%${over ? ';background:var(--danger)' : ''}"></div></div>
+        ${this.timerHtml(habit)}
       </div>`;
     }
     return `<div class="${cardClass}" data-habit-id="${habit.id}" style="animation-delay:${index * 0.04}s; --habit-color:${safeColor(habit.color)}">
@@ -1438,12 +1642,60 @@ const UI = {
         <div class="streak-badge ${streakClass}"><span>🔥</span><span>${streak.current}</span></div>
       </div>
       ${quantHtml}
+      ${this.multiRowHtml(habit)}
       <div class="habit-strength">
         <div class="strength-track"><div class="strength-fill" style="width:${strength}%; background:${strengthColor};"></div></div>
         <div class="strength-percent">${strength}%</div>
       </div>
       <div class="day-grid">${daysHtml}</div>
     </div>`;
+  },
+  // وقت تسجيل بصيغة قصيرة. -1 = بلا وقت
+  logTimeLabel(ts) {
+    if (!(ts > 0)) return 'بلا وقت';
+    return new Date(ts).toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' });
+  },
+  // صف التسجيلات في بطاقة العادة المتعددة: تسجيلات اليوم + زر تسجيل + زر تراجع
+  multiRowHtml(habit) {
+    if (!Habits.isMulti(habit)) return '';
+    const today = DateUtils.todayStr();
+    const n = Habits.logCount(habit, today);
+    const entries = Habits.logEntries(habit, today);
+    const chips = entries.map(t => `<span class="log-chip">${this.logTimeLabel(t)}</span>`).join('');
+    const progress = habit.perDay > 1 ? `<span dir="ltr">${n} / ${habit.perDay}</span>` : String(n);
+    return `<div class="multi-row">
+      <div class="multi-count" aria-label="تسجيلات اليوم">${progress}<small>اليوم</small></div>
+      <div class="log-chips">${chips || '<span class="log-empty">ما في تسجيل اليوم</span>'}</div>
+      <button type="button" class="log-btn" data-action="log-undo" data-habit-id="${habit.id}" aria-label="إلغاء آخر تسجيل" ${n ? '' : 'disabled'}>↩</button>
+      <button type="button" class="log-btn add" data-action="log-add" data-habit-id="${habit.id}" aria-label="تسجيل مرة جديدة">＋</button>
+    </div>`;
+  },
+  // مؤقت العادة الكمية: زر بدء/إيقاف مع العدّاد الحي (يُحدَّث كل ثانية من tickTimers)
+  timerHtml(habit) {
+    if (!habit.timer) return '';
+    const running = !!habit.timerStart;
+    return `<div class="timer-row">
+      <span class="timer-readout" data-habit-id="${habit.id}">${running ? this.timerText(habit) : 'المؤقت متوقف'}</span>
+      <button type="button" class="timer-btn ${running ? 'running' : ''}" data-action="timer-toggle" data-habit-id="${habit.id}">${running ? '⏸ إيقاف وتسجيل' : '▶ ابدأ المؤقت'}</button>
+    </div>`;
+  },
+  timerText(habit) {
+    const sec = Math.max(0, Math.floor((Date.now() - habit.timerStart) / 1000));
+    const p = n => String(n).padStart(2, '0');
+    return `${p(Math.floor(sec / 3600))}:${p(Math.floor(sec / 60) % 60)}:${p(sec % 60)}`;
+  },
+  // عدّاد حي: يعمل فقط ما دام في عادة بمؤقت جارٍ
+  tickTimers() {
+    const running = State.habits.some(h => h.timer && h.timerStart);
+    if (!running) { clearInterval(this._timerTick); this._timerTick = null; return; }
+    if (this._timerTick) return;
+    this._timerTick = setInterval(() => {
+      document.querySelectorAll('.timer-readout').forEach(el => {
+        const h = Habits.getById(el.dataset.habitId);
+        if (h && h.timerStart) el.textContent = this.timerText(h);
+      });
+      if (!State.habits.some(h => h.timer && h.timerStart)) this.tickTimers();
+    }, 1000);
   },
   renderDayCell(habit, date) {
     const dateStr = DateUtils.format(date);
@@ -1462,8 +1714,8 @@ const UI = {
     }
     if (habit.hType === 'quant') {
       if (typeof status === 'number') {
-        if (status >= habit.target) classes += ' completed quant';
-        else classes += ' quant-partial';
+        if (Habits.quantDone(habit, status)) classes += ' completed quant';
+        else classes += habit.qMode === 'atMost' ? ' slipped quant-partial' : ' quant-partial';
         quantMark = `<span class="quant-mark">${status}</span>`;
       }
     } else {
@@ -1475,12 +1727,20 @@ const UI = {
       else if (status === 'completed') classes += ' completed';
       else if (status === 'skipped') classes += ' skipped';
     }
+    // عادة متعددة التسجيلات: عدّاد التسجيلات على الخلية، وجزئي لو لم يبلغ perDay
+    if (Habits.isMulti(habit)) {
+      const n = Habits.logCount(habit, dateStr);
+      if (n > 0 && (n > 1 || habit.perDay > 1)) {
+        quantMark = `<span class="quant-mark">${n}</span>`;
+        classes += classes.includes(' completed') ? ' quant' : ' quant-partial';
+      }
+    }
     // إصلاح: يوم له سجل (مكتمل/متخطٍ) لا يُعلَّم "غير مجدول" مهما قال منطق النافذة
     if (!scheduled && status === null && !classes.includes(' completed')) classes += ' not-scheduled';
     if (isToday) classes += ' today';
     if (isFuture) classes += ' future';
     const stLabels = { done: 'مكتمل', rest: 'يوم راحة', pending: 'بانتظار الإكمال', missed: status === 'slipped' ? 'زلّة' : 'غير مكتمل' };
-    const aria = `${habit.name}، ${DateUtils.formatArabic(date)}، ${stLabels[Habits.dayState(habit, dateStr)]}${habit.hType === 'quant' && typeof status === 'number' ? '، ' + status + ' من ' + habit.target : ''}`;
+    const aria = `${habit.name}، ${DateUtils.formatArabic(date)}، ${stLabels[Habits.dayState(habit, dateStr)]}${habit.hType === 'quant' && typeof status === 'number' ? '، ' + status + (habit.qMode === 'atMost' ? ' من حد أقصى ' : ' من ') + habit.target : ''}${Habits.isMulti(habit) && Habits.logCount(habit, dateStr) ? '، ' + Habits.logCount(habit, dateStr) + ' تسجيل' : ''}`;
     // tabindex متحرك: خلية اليوم فقط في ترتيب Tab، والأسهم تنقل بين الأيام داخل البطاقة
     return `<div class="${classes}" data-action="toggle-day" data-habit-id="${habit.id}" data-date="${dateStr}" role="button" tabindex="${isToday ? 0 : -1}" aria-pressed="${Habits.isDoneOn(habit, dateStr)}" aria-label="${escapeHtml(aria)}">
       <div class="day-cell-label">${WEEKDAY_LABELS[date.getDay()]}</div>
@@ -1509,8 +1769,16 @@ const UI = {
         const v = typeof status === 'number' ? status : 0;
         extra = `<div class="focus-quant">
           <button class="focus-quant-btn" data-action="quant-dec" data-habit-id="${h.id}">−</button>
-          <div class="focus-quant-value">${v} / ${h.target} ${escapeHtml(h.unit || '')}</div>
+          <div class="focus-quant-value">${v} / ${h.qMode === 'atMost' ? 'حد أقصى ' : ''}${h.target} ${escapeHtml(h.unit || '')}</div>
           <button class="focus-quant-btn" data-action="quant-inc" data-habit-id="${h.id}">+</button>
+        </div>${this.timerHtml(h)}`;
+      }
+      if (Habits.isMulti(h)) {
+        const n = Habits.logCount(h, todayStr);
+        extra = `<div class="focus-quant">
+          <button class="focus-quant-btn" data-action="log-undo" data-habit-id="${h.id}" aria-label="إلغاء آخر تسجيل" ${n ? '' : 'disabled'}>−</button>
+          <div class="focus-quant-value">${h.perDay > 1 ? `<span dir="ltr">${n} / ${h.perDay}</span>` : n + ' مرة'}</div>
+          <button class="focus-quant-btn" data-action="log-add" data-habit-id="${h.id}" aria-label="تسجيل مرة جديدة">+</button>
         </div>`;
       }
       return `<div class="focus-item ${isDone ? 'done' : ''}${isRest ? ' rest' : ''}" style="--habit-color:${safeColor(h.color)}" data-habit-id="${h.id}">
@@ -1633,6 +1901,14 @@ const UI = {
       <div class="achievements-grid">${cards}</div>
     </div>`;
   },
+  // القيم الافتراضية لنموذج المحرر (مصدر واحد لكل الأماكن)
+  defaultDraft() {
+    return {
+      name: '', color: COLORS[1].value, scheduleType: 'daily', weeklyDays: [0,1,2,3,4,5,6], frequency: 3,
+      intervalDays: 2, monthDays: [1], hType: 'normal', target: 8, unit: '', stack: '', reminders: [],
+      multi: false, perDay: 1, qMode: 'atLeast', timer: false
+    };
+  },
   openEditor(habitId) {
     State.editingHabitId = habitId;
     if (habitId) {
@@ -1643,12 +1919,15 @@ const UI = {
       State.formDraft = {
         name: h.name, color: h.color, scheduleType: h.schedule.type,
         weeklyDays: [...h.schedule.days], frequency: h.schedule.frequency,
-        hType: h.hType, target: h.target, unit: h.unit, stack: h.stack, reminder: h.reminder
+        intervalDays: h.schedule.interval, monthDays: [...h.schedule.monthDays],
+        hType: h.hType, target: h.target, unit: h.unit, stack: h.stack, reminders: [...h.reminders],
+        multi: h.multi, perDay: h.perDay, qMode: h.qMode, timer: h.timer
       };
     } else {
       this.el('editorTitle').textContent = 'عادة جديدة';
       this.el('deleteSection').style.display = 'none';
-      State.formDraft = { color: COLORS[1].value, scheduleType: 'daily', weeklyDays: [0,1,2,3,4,5,6], frequency: 3, hType: 'normal', target: 8, unit: 'أكواب', stack: '', reminder: '', name: '' };
+      State.formDraft = this.defaultDraft();
+      State.formDraft.unit = 'أكواب';
     }
     this.renderEditor();
     this.el('editorOverlay').classList.add('active');
@@ -1657,7 +1936,6 @@ const UI = {
   renderEditor() {
     this.el('habitNameInput').value = State.formDraft.name || '';
     this.el('stackInput').value = State.formDraft.stack || '';
-    this.el('reminderInput').value = State.formDraft.reminder || '';
     this.el('targetValue').textContent = State.formDraft.target;
     // إصلاح: مزامنة وحدة القياس المعروضة بجانب الرقم
     this.el('targetUnit').textContent = State.formDraft.unit || '';
@@ -1675,6 +1953,38 @@ const UI = {
     this.el('weekdayGrid').innerHTML = WEEKDAY_LABELS.map((label, idx) => `<button class="weekday-btn ${State.formDraft.weeklyDays.includes(idx) ? 'selected' : ''}" data-day="${idx}">${label}</button>`).join('');
     this.el('freqValue').textContent = State.formDraft.frequency;
     this.el('targetMinus').disabled = State.formDraft.target <= 1;
+    const dr = State.formDraft;
+    // تسجيلات متعددة: للعادة العادية فقط
+    this.el('multiOptions').style.display = dr.hType === 'normal' ? 'block' : 'none';
+    const mt = this.el('multiToggle'); mt.classList.toggle('on', !!dr.multi); mt.setAttribute('aria-checked', dr.multi ? 'true' : 'false');
+    this.el('perDayOptions').style.display = (dr.hType === 'normal' && dr.multi) ? 'block' : 'none';
+    this.el('perDayValue').textContent = dr.perDay;
+    this.el('perDayMinus').disabled = dr.perDay <= 1;
+    this.el('perDayPlus').disabled = dr.perDay >= 20;
+    this.el('perDayHint').textContent = dr.perDay === 1
+      ? 'مرة واحدة تكمل اليوم، والتسجيلات الزيادة تُحفظ بس. اليوم يُحسب مرة واحدة في السلسلة والإحصائيات.'
+      : `اليوم يكتمل لما تسجّل ${dr.perDay} مرات. اليوم يُحسب مرة واحدة في السلسلة والإحصائيات.`;
+    // كمية: على الأقل/على الأكثر والمؤقت
+    document.querySelectorAll('#qModeSegmented .segmented-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.qmode === dr.qMode));
+    this.el('timerRow').style.display = dr.qMode === 'atLeast' ? 'flex' : 'none';
+    const tt = this.el('timerToggle'); tt.classList.toggle('on', !!dr.timer && dr.qMode === 'atLeast'); tt.setAttribute('aria-checked', (dr.timer && dr.qMode === 'atLeast') ? 'true' : 'false');
+    this.el('targetLabel').textContent = dr.qMode === 'atMost' ? 'الحد الأقصى اليومي' : 'الهدف اليومي';
+    // جداول جديدة
+    this.el('intervalOptions').style.display = dr.scheduleType === 'interval' ? 'block' : 'none';
+    this.el('intervalValue').textContent = dr.intervalDays;
+    this.el('intervalMinus').disabled = dr.intervalDays <= 2;
+    this.el('intervalPlus').disabled = dr.intervalDays >= 60;
+    this.el('monthOptions').style.display = dr.scheduleType === 'monthdays' ? 'block' : 'none';
+    let mg = '';
+    for (let i = 1; i <= 31; i++) mg += `<button type="button" class="weekday-btn ${dr.monthDays.includes(i) ? 'selected' : ''}" data-mday="${i}">${i}</button>`;
+    mg += `<button type="button" class="weekday-btn wide ${dr.monthDays.includes(32) ? 'selected' : ''}" data-mday="32">آخر يوم</button>`;
+    this.el('monthGrid').innerHTML = mg;
+    // تذكيرات متعددة
+    this.el('reminderList').innerHTML = dr.reminders.map((t, i) => `<div class="reminder-item">
+      <input type="time" class="text-input reminder-time" data-idx="${i}" value="${escapeHtml(t || '')}" aria-label="وقت التذكير ${i + 1}">
+      <button type="button" class="reminder-remove" data-idx="${i}" aria-label="حذف التذكير ${i + 1}">✕</button>
+    </div>`).join('');
+    this.el('reminderAdd').disabled = dr.reminders.length >= 6;
   },
   closeEditor() { this.el('editorOverlay').classList.remove('active'); State.editingHabitId = null; Drafts.clearEditor(); },
   // يقرأ حقول النص الحالية داخل formDraft (لأن بعضها لا يُحدَّث إلا عند حدث change)
@@ -1682,7 +1992,9 @@ const UI = {
     State.formDraft.name = this.el('habitNameInput').value;
     State.formDraft.unit = this.el('unitInput').value;
     State.formDraft.stack = this.el('stackInput').value;
-    State.formDraft.reminder = this.el('reminderInput').value;
+    // أوقات التذكير الظاهرة (يجوز أن يكون بعضها فارغاً أثناء الكتابة)
+    const rt = [...document.querySelectorAll('#reminderList .reminder-time')];
+    if (rt.length === State.formDraft.reminders.length) State.formDraft.reminders = rt.map(i => i.value);
   },
   // بعد إعادة التحميل: لو كان محرر مفتوح بمسودة نفتحه بها
   restoreDrafts() {
@@ -1692,7 +2004,11 @@ const UI = {
     State.editingHabitId = d.editingId || null;
     this.el('editorTitle').textContent = d.editingId ? 'تعديل العادة' : 'عادة جديدة';
     this.el('deleteSection').style.display = d.editingId ? 'block' : 'none';
-    State.formDraft = { color: COLORS[1].value, scheduleType: 'daily', weeklyDays: [0,1,2,3,4,5,6], frequency: 3, hType: 'normal', target: 8, unit: '', stack: '', reminder: '', name: '', ...d.form };
+    const form = { ...d.form };
+    // مسودة من إصدار قديم: التذكير الواحد صار قائمة
+    if (!Array.isArray(form.reminders)) form.reminders = form.reminder ? [form.reminder] : [];
+    delete form.reminder;
+    State.formDraft = { ...this.defaultDraft(), ...form };
     State.formDraft.color = safeColor(State.formDraft.color);
     this.renderEditor();
     this.el('editorOverlay').classList.add('active');
@@ -1703,7 +2019,16 @@ const UI = {
     if (!name) { UI.toast('اكتب اسم العادة أولاً', 'error'); return; }
     State.formDraft.unit = this.el('unitInput').value.trim();
     State.formDraft.stack = this.el('stackInput').value.trim();
-    State.formDraft.reminder = this.el('reminderInput').value;
+    this.collectEditorFields();
+    State.formDraft.unit = this.el('unitInput').value.trim();
+    State.formDraft.stack = this.el('stackInput').value.trim();
+    // تذكيرات: الأوقات الصالحة فقط، بلا تكرار، مرتبة
+    State.formDraft.reminders = [...new Set(State.formDraft.reminders.filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))].sort();
+    if (State.formDraft.scheduleType === 'monthdays' && State.formDraft.monthDays.length === 0) {
+      UI.toast('اختر يوماً واحداً على الأقل من الشهر', 'error'); return;
+    }
+    // المؤقت يسجّل دقائق: لو الوحدة فارغة نكتبها
+    if (State.formDraft.hType === 'quant' && State.formDraft.timer && State.formDraft.qMode === 'atLeast' && !State.formDraft.unit) State.formDraft.unit = 'دقيقة';
     // إصلاح: منع عادة "أيام محددة" بدون أي يوم
     if (State.formDraft.scheduleType === 'weekly' && State.formDraft.weeklyDays.length === 0) {
       UI.toast('اختر يوماً واحداً على الأقل', 'error'); return;
@@ -1719,7 +2044,7 @@ const UI = {
     Notifications.scheduleAll();
     this.closeEditor(); this.render();
     // الإذن يُطلب هنا (بعد ضغطة المستخدم على حفظ) وبس لو في تذكير
-    if (draft.reminder && 'Notification' in window && Notification.permission === 'default') {
+    if (draft.reminders.length && 'Notification' in window && Notification.permission === 'default') {
       Notifications.requestPermission().then(ok => {
         if (ok) Notifications.scheduleAll();
         else UI.toast('ما وصلنا إذن الإشعارات، التذكير ما حيشتغل لين تسمح به من إعدادات المتصفح', 'info');
@@ -1791,7 +2116,8 @@ const UI = {
         else if (Habits.dayState(habit, dateStr) === 'before') cls += ' level-0';
         else if (status === 'skipped') cls += ' skipped';
         else if (habit.hType === 'quant' && typeof status === 'number') {
-          if (status >= habit.target) cls += ' level-4';
+          if (Habits.quantDone(habit, status)) cls += ' level-4';
+          else if (habit.qMode === 'atMost') cls += ' slipped';
           else if (status >= habit.target * 0.5) cls += ' level-3';
           else cls += ' level-2';
         }
@@ -1826,15 +2152,27 @@ const UI = {
       else if (scheduled) {
         if (habit.hType === 'quant') {
           if (typeof status === 'number') {
-            statusLabel = `${status} / ${habit.target} ${escapeHtml(habit.unit || '')}`;
-            if (status >= habit.target) { statusLabel += ' ✓'; statusClass = 'completed'; }
+            statusLabel = `${status} / ${habit.qMode === 'atMost' ? 'حد أقصى ' : ''}${habit.target} ${escapeHtml(habit.unit || '')}`;
+            if (Habits.quantDone(habit, status)) { statusLabel += ' ✓'; statusClass = 'completed'; }
+            else if (habit.qMode === 'atMost') { statusLabel += ' (تجاوزت الحد)'; statusClass = 'slipped'; }
             else statusLabel += ' (جزئي)';
           } else if (status === 'skipped') {
             if (Habits._skipIsFree(habit, dateStr)) { statusLabel = '⏭ يوم راحة'; statusClass = 'skipped'; }
             else { statusLabel = '⏭ تخطّي (فوق الحد، يكسر السلسلة)'; statusClass = 'slipped'; }
           } else if (i === 0) statusLabel = 'بانتظار الإكمال';
           else statusLabel = '✗ غير مكتمل';
-        } else if (status === 'completed') { statusLabel = '✓ مكتمل'; statusClass = 'completed'; }
+        } else if (Habits.isMulti(habit) && Habits.logCount(habit, dateStr) > 0 && status !== 'completed') {
+          const n = Habits.logCount(habit, dateStr);
+          statusLabel = `<span dir="ltr">${n} / ${habit.perDay}</span> (جزئي)`;
+        } else if (status === 'completed') {
+          statusLabel = '✓ مكتمل';
+          if (Habits.isMulti(habit)) {
+            const n = Habits.logCount(habit, dateStr);
+            const times = Habits.logEntries(habit, dateStr).map(t => this.logTimeLabel(t)).join(' • ');
+            statusLabel = `✓ مكتمل • ${n} ${n === 1 ? 'تسجيل' : 'تسجيلات'}${times ? ' (' + times + ')' : ''}`;
+          }
+          statusClass = 'completed';
+        }
         else if (status === 'skipped') {
           if (Habits._skipIsFree(habit, dateStr)) { statusLabel = '⏭ يوم راحة'; statusClass = 'skipped'; }
           else { statusLabel = '⏭ تخطّي (فوق الحد، يكسر السلسلة)'; statusClass = 'slipped'; }
@@ -1853,7 +2191,10 @@ const UI = {
           <div class="recent-day-status ${statusClass}">${statusLabel}</div>
         </div>
         <div class="recent-day-actions"${isBefore ? ' hidden' : ''}>
-          <button class="action-pill ${completeActive}" data-action="set-status" data-habit-id="${habit.id}" data-date="${dateStr}" data-status="completed">✓</button>
+          ${Habits.isMulti(habit)
+            ? `<button class="action-pill" data-action="log-undo" data-habit-id="${habit.id}" data-date="${dateStr}" aria-label="إلغاء آخر تسجيل" ${Habits.logCount(habit, dateStr) ? '' : 'disabled'}>↩</button>
+          <button class="action-pill ${completeActive}" data-action="log-add" data-habit-id="${habit.id}" data-date="${dateStr}" aria-label="تسجيل مرة جديدة">＋</button>`
+            : `<button class="action-pill ${completeActive}" data-action="set-status" data-habit-id="${habit.id}" data-date="${dateStr}" data-status="completed">✓</button>`}
           <button class="action-pill ${skipActive}" data-action="set-status" data-habit-id="${habit.id}" data-date="${dateStr}" data-status="skipped">⏭</button>
           ${habit.hType === 'negative' ? `<button class="action-pill ${status === 'slipped' ? 'active slip' : ''}" data-action="set-status" data-habit-id="${habit.id}" data-date="${dateStr}" data-status="slipped">✗</button>` : ''}
         </div>
@@ -1905,8 +2246,10 @@ const UI = {
     State.pendingDayAction = { habitId, dateStr };
     const h = Habits.getById(habitId); if (!h) return;
     const status = Habits.getCompletion(h, dateStr);
-    const doneQ = h.hType === 'quant' && typeof status === 'number' && status >= h.target;
-    this.el('actionComplete').textContent = (status === 'completed' || doneQ) ? '✓ مكتمل (إلغاء)' : '✓ إكمال';
+    const doneQ = h.hType === 'quant' && Habits.quantDone(h, status);
+    this.el('actionComplete').textContent = Habits.isMulti(h)
+      ? (Habits.logCount(h, dateStr) ? '↩ إلغاء آخر تسجيل' : '＋ تسجيل')
+      : ((status === 'completed' || doneQ) ? '✓ مكتمل (إلغاء)' : '✓ إكمال');
     this.el('actionSkip').textContent = status === 'skipped' ? '⏭ يوم راحة (إلغاء)' : '⏭ تخطي اليوم (مجاني يومين كل 7 أيام)';
     const sl = this.el('actionSlip'); if (sl) { sl.style.display = h.hType === 'negative' ? '' : 'none'; sl.textContent = status === 'slipped' ? '✗ زلّة (إلغاء)' : '✗ سجّل زلّة'; }
     this.el('dayActionSheet').classList.add('active');
@@ -2016,7 +2359,28 @@ const Events = {
     this.on('input', '#habitNameInput', (e) => { State.formDraft.name = e.target.value; });
     this.on('input', '#unitInput', (e) => { State.formDraft.unit = e.target.value; });
     this.on('input', '#stackInput', (e) => { State.formDraft.stack = e.target.value; });
-    this.on('change', '#reminderInput', (e) => { State.formDraft.reminder = e.target.value; });
+    this.on('change', '#reminderList .reminder-time', (e) => { State.formDraft.reminders[Number(e.target.dataset.idx)] = e.target.value; });
+    this.on('click', '#reminderList .reminder-remove', (e) => { State.formDraft.reminders.splice(Number(e.target.dataset.idx), 1); UI.renderEditor(); });
+    this.on('click', '#reminderAdd', () => { UI.collectEditorFields(); if (State.formDraft.reminders.length < 6) { State.formDraft.reminders.push('08:00'); UI.renderEditor(); } });
+    this.on('click', '#multiToggle', () => { State.formDraft.multi = !State.formDraft.multi; UI.renderEditor(); });
+    this.on('click', '#perDayMinus', () => { if (State.formDraft.perDay > 1) { State.formDraft.perDay--; UI.renderEditor(); } });
+    this.on('click', '#perDayPlus', () => { if (State.formDraft.perDay < 20) { State.formDraft.perDay++; UI.renderEditor(); } });
+    this.on('click', '#qModeSegmented .segmented-btn', (e) => { State.formDraft.qMode = e.target.dataset.qmode; if (State.formDraft.qMode === 'atMost') State.formDraft.timer = false; UI.renderEditor(); });
+    this.on('click', '#timerToggle', () => {
+      State.formDraft.timer = !State.formDraft.timer;
+      // المؤقت يسجّل دقائق: نضبط الوحدة والهدف المعتاد لو بقيا على الافتراضي
+      if (State.formDraft.timer) { UI.collectEditorFields(); if (!State.formDraft.unit || State.formDraft.unit === 'أكواب') State.formDraft.unit = 'دقيقة'; if (State.formDraft.target === 8) State.formDraft.target = 20; }
+      UI.renderEditor();
+    });
+    this.on('click', '#intervalMinus', () => { if (State.formDraft.intervalDays > 2) { State.formDraft.intervalDays--; UI.renderEditor(); } });
+    this.on('click', '#intervalPlus', () => { if (State.formDraft.intervalDays < 60) { State.formDraft.intervalDays++; UI.renderEditor(); } });
+    this.on('click', '#monthGrid .weekday-btn', (e) => {
+      const day = parseInt(e.target.dataset.mday, 10);
+      const arr = State.formDraft.monthDays;
+      const idx = arr.indexOf(day);
+      if (idx >= 0) arr.splice(idx, 1); else arr.push(day);
+      arr.sort((a, b) => a - b); UI.renderEditor();
+    });
     this.on('click', '#colorGrid .color-swatch', (e) => { State.formDraft.color = e.target.dataset.color; UI.renderEditor(); });
     this.on('click', '#habitTypeSegmented .segmented-btn', (e) => { State.formDraft.hType = e.target.dataset.htype; UI.renderEditor(); });
     this.on('click', '#scheduleSegmented .segmented-btn', (e) => { State.formDraft.scheduleType = e.target.dataset.type; UI.renderEditor(); });
@@ -2099,6 +2463,14 @@ const Events = {
         if (date > new Date() && !DateUtils.isToday(date)) { UI.toast('لا يمكن تفعيل يوم مستقبلي', 'error'); return; }
         if (Habits.dayState(habit, dateStr) === 'before') { UI.toast('هذا اليوم قبل إنشاء العادة', 'error'); return; }
         if (habit.hType === 'quant') { if (Habits.tapQuant(habit, dateStr)) { Feedback.haptic(10); } UI.render(); return; }
+        if (Habits.isMulti(habit)) {
+          Habits.toggle(habit, dateStr);
+          const n = Habits.logCount(habit, dateStr);
+          Feedback.haptic(15); Feedback.playSound('complete');
+          UI.toast(n === 1 ? 'تم التسجيل ✓' : `سُجّلت المرة ${n} ✓ (اضغط مطوّلاً للتراجع)`, 'success');
+          UI.render();
+          return;
+        }
         Habits.toggle(habit, dateStr);
         const wasCompleted = Habits.isCompletedToday(habit) && DateUtils.isToday(date);
         if (wasCompleted) { Feedback.haptic(15); Feedback.playSound('complete'); }
@@ -2109,7 +2481,9 @@ const Events = {
       const focusToggle = e.target.closest('[data-action="focus-toggle"]');
       if (focusToggle) {
         const habit = Habits.getById(focusToggle.dataset.habitId);
-        if (habit) {
+        if (habit && Habits.isMulti(habit) && Habits.isCompletedToday(habit)) {
+          UI.toast('اليوم مكتمل. استخدم + لتسجيل مرة أخرى أو − للتراجع', 'info');
+        } else if (habit) {
           if (habit.hType === 'quant') UI.quantCompleteToggle(habit, DateUtils.todayStr()); else Habits.toggle(habit, DateUtils.todayStr());
           const done = Habits.isCompletedToday(habit);
           if (done) { Feedback.haptic(15); Feedback.playSound('complete'); }
@@ -2125,9 +2499,10 @@ const Events = {
           const todayStr = DateUtils.todayStr();
           const cur = Habits.getCompletion(habit, todayStr);
           const v = typeof cur === 'number' ? cur : 0;
-          const wasDone = v >= habit.target;
+          const wasDone = Habits.quantDone(habit, cur);
           Habits.setQuantValue(habit, todayStr, v + 1);
-          if (!wasDone && v + 1 >= habit.target) { Feedback.haptic(15); Feedback.playSound('complete'); Feedback.celebrate(); }
+          if (habit.qMode === 'atMost') { if (v + 1 > habit.target) { Feedback.haptic(30); UI.toast('تجاوزت الحد الأقصى', 'error'); } else Feedback.haptic(8); }
+          else if (!wasDone && v + 1 >= habit.target) { Feedback.haptic(15); Feedback.playSound('complete'); Feedback.celebrate(); }
           else { Feedback.haptic(8); }
           UI.renderView(); UI.renderHeader();
         }
@@ -2140,9 +2515,46 @@ const Events = {
           const todayStr = DateUtils.todayStr();
           const cur = Habits.getCompletion(habit, todayStr);
           const v = typeof cur === 'number' ? cur : 0;
-          Habits.setQuantValue(habit, todayStr, Math.max(0, v - 1));
+          // على الأكثر: النزول من 0 يمسح التسجيل (الصفر نفسه تسجيل ناجح)
+          Habits.setQuantValue(habit, todayStr, (habit.qMode === 'atMost' && typeof cur === 'number' && v === 0) ? -1 : Math.max(0, v - 1));
           Feedback.haptic(8);
           UI.renderView(); UI.renderHeader();
+        }
+        return;
+      }
+      const logAdd = e.target.closest('[data-action="log-add"]');
+      if (logAdd) {
+        const habit = Habits.getById(logAdd.dataset.habitId);
+        if (habit) {
+          const dateStr = logAdd.dataset.date || DateUtils.todayStr();
+          const before = Habits.logCount(habit, dateStr);
+          if (Habits.addLog(habit, dateStr)) {
+            Feedback.haptic(15); Feedback.playSound('complete');
+            if (before < habit.perDay && Habits.logCount(habit, dateStr) >= habit.perDay && dateStr === DateUtils.todayStr()) Feedback.celebrate();
+          }
+          if (State.detailHabitId) UI.openDetail(habit.id); else { UI.renderView(); UI.renderHeader(); }
+        }
+        return;
+      }
+      const logUndo = e.target.closest('[data-action="log-undo"]');
+      if (logUndo) {
+        const habit = Habits.getById(logUndo.dataset.habitId);
+        if (habit) {
+          const dateStr = logUndo.dataset.date || DateUtils.todayStr();
+          if (Habits.removeLog(habit, dateStr)) { Feedback.haptic(8); Feedback.playSound('undo'); }
+          if (State.detailHabitId) UI.openDetail(habit.id); else { UI.renderView(); UI.renderHeader(); }
+        }
+        return;
+      }
+      const timerBtn = e.target.closest('[data-action="timer-toggle"]');
+      if (timerBtn) {
+        const habit = Habits.getById(timerBtn.dataset.habitId);
+        if (habit) {
+          const r = Habits.timerToggle(habit);
+          Feedback.haptic(12);
+          if (r && r.added === 0) UI.toast('أقل من دقيقة، ما انسجّل شي', 'info');
+          else if (r && r.added) UI.toast(`سُجّلت ${r.added} دقيقة ✓`, 'success');
+          UI.render();
         }
         return;
       }
@@ -2227,7 +2639,10 @@ const Events = {
     if (Habits.dayState(habit, dateStr) === 'before') { UI.toast('هذا اليوم قبل إنشاء العادة', 'error'); UI.hideActionSheet(); return; }
     const current = Habits.getCompletion(habit, dateStr);
     // إصلاح: نفس حماية العادات الكمية في قائمة إجراءات اليوم
-    if (habit.hType === 'quant' && status === 'completed') {
+    if (Habits.isMulti(habit) && status === 'completed') {
+      // العادة المتعددة: زر الإكمال في القائمة يتراجع عن آخر تسجيل، أو يسجّل لو لا يوجد
+      if (Habits.logCount(habit, dateStr)) Habits.removeLog(habit, dateStr); else Habits.addLog(habit, dateStr);
+    } else if (habit.hType === 'quant' && status === 'completed') {
       UI.quantCompleteToggle(habit, dateStr);
     } else {
       Habits.setCompletion(habit, dateStr, current === status ? null : status);
@@ -2321,7 +2736,7 @@ function syncAria() {
     const on = el.classList.contains('active') || el.classList.contains('selected');
     el.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
-  ['soundToggle', 'hapticToggle'].forEach(id => {
+  ['soundToggle', 'hapticToggle', 'multiToggle', 'timerToggle'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.setAttribute('aria-checked', el.classList.contains('on') ? 'true' : 'false');
   });
