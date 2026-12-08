@@ -22,7 +22,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="styles.css?b=26">
+<link rel="stylesheet" href="styles.css?b=27">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -207,8 +207,21 @@
       </div>
     </div>
     <div class="modal-section">
-      <label class="modal-label" for="stackInput">ربط بعادة أخرى — اختياري</label>
-      <input type="text" class="text-input" id="stackInput" placeholder="مثال: بعد صلاة الفجر">
+      <label class="modal-label" for="afterSelect">بعد أي عادة؟ — اختياري</label>
+      <select class="text-input" id="afterSelect"><option value="">بدون</option></select>
+      <div class="field-hint">إذا أنجزت العادة المختارة تذكّرك التطبيق بهذي، وتظهر بعدها في «التركيز».</div>
+    </div>
+    <div class="modal-section">
+      <label class="modal-label" for="stackInput">متى وأين؟ — اختياري</label>
+      <input type="text" class="text-input" id="stackInput" placeholder="مثال: بعد صلاة الفجر في الغرفة">
+    </div>
+    <div class="modal-section">
+      <label class="modal-label" for="tinyInput">نسخة الدقيقتين — اختياري</label>
+      <input type="text" class="text-input" id="tinyInput" maxlength="120" placeholder="مثال: أفتح الكتاب بس">
+    </div>
+    <div class="modal-section">
+      <label class="modal-label" for="identityInput">أي شخص تريد أن تكون؟ — اختياري</label>
+      <input type="text" class="text-input" id="identityInput" maxlength="120" placeholder="مثال: أنا شخص يقرأ كل يوم">
     </div>
     <div class="modal-section">
       <div class="modal-label">التذكيرات — اختياري (حتى 6 في اليوم)</div>
@@ -236,8 +249,11 @@
       <div class="detail-hero-info">
         <div class="detail-hero-name" id="detailName">—</div>
         <div class="detail-hero-schedule" id="detailSchedule">—</div>
+        <button type="button" class="detail-pause-btn" id="detailPause">⏸ إيقاف مؤقت</button>
+        <div class="detail-pause-note" id="detailPauseNote"></div>
       </div>
     </div>
+    <div class="detail-plan" id="detailPlan" style="display:none"></div>
     <div class="detail-stats">
       <div class="stat-box"><div class="stat-value" id="statCurrent" style="color:var(--orange)">0</div><div class="stat-label">السلسلة الحالية</div></div>
       <div class="stat-box"><div class="stat-value" id="statBest">0</div><div class="stat-label">أطول سلسلة</div></div>
@@ -380,6 +396,7 @@
     <button type="button" class="action-sheet-btn" id="actionComplete">✓ إكمال</button>
     <button type="button" class="action-sheet-btn" id="actionSlip" style="display:none">✗ سجّل زلّة</button>
     <button type="button" class="action-sheet-btn" id="actionSkip">⏭ تخطي اليوم</button>
+    <button type="button" class="action-sheet-btn" id="actionPause">⏸ إيقاف العادة مؤقتاً</button>
     <button type="button" class="action-sheet-btn danger" id="actionClear">مسح الحالة</button>
   </div>
   <div class="action-sheet-group">
@@ -402,10 +419,10 @@
   <span id="toastText"></span>
 </div>
 
-<script src="app.js?b=26"></script>
-<script src="qr.js?b=26"></script>
-<script src="version.js?b=26"></script>
-<script src="sync.js?b=26"></script>
-<script src="push.js?b=26"></script>
+<script src="app.js?b=27"></script>
+<script src="qr.js?b=27"></script>
+<script src="version.js?b=27"></script>
+<script src="sync.js?b=27"></script>
+<script src="push.js?b=27"></script>
 </body>
 </html>
