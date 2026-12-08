@@ -22,7 +22,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="styles.css?b=28">
+<link rel="stylesheet" href="styles.css?b=29">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -296,6 +296,18 @@
 </div>
 
 <!-- Settings Modal -->
+<div class="modal-overlay" id="packsOverlay" role="dialog" aria-modal="true" aria-labelledby="packsTitle">
+  <div class="modal" role="document">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <button type="button" class="modal-btn muted" id="packsClose">إغلاق</button>
+      <div class="modal-title" id="packsTitle">حزم عادات جاهزة</div>
+      <span></span>
+    </div>
+    <div class="modal-section"><div class="field-hint">اختر حزمة وتنضاف عاداتها مربوطة ببعض، كل عادة بعد اللي قبلها. تقدر تعدّل أو تحذف أي عادة بعدين.</div></div>
+    <div class="modal-section" id="packsList"></div>
+  </div>
+</div>
 <div class="modal-overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
   <div class="modal" role="document">
     <div class="modal-handle"></div>
@@ -331,6 +343,13 @@
         <div><span class="settings-row-label">تثبيت التطبيق</span><div class="field-hint" id="installRowHint"></div></div>
       </div>
     </div>
+    <div class="settings-row" id="packsRow" style="cursor:pointer">
+      <div class="settings-row-left">
+        <div class="settings-icon" style="background:rgba(255,149,0,0.14); color:var(--orange);">✚</div>
+        <div><span class="settings-row-label">حزم عادات جاهزة</span><div class="field-hint">صباح، دراسة، صحة</div></div>
+      </div>
+      <span class="settings-row-arrow">›</span>
+    </div>
     <div class="settings-section-title">الأصوات والاهتزاز</div>
     <div class="settings-row" id="soundToggleRow">
       <div class="settings-row-left">
@@ -345,6 +364,13 @@
         <span class="settings-row-label">الاهتزاز</span>
       </div>
       <button type="button" class="reminder-toggle on" id="hapticToggle" role="switch" aria-checked="true" aria-label="الاهتزاز"></button>
+    </div>
+    <div class="settings-row" id="riskToggleRow">
+      <div class="settings-row-left">
+        <div class="settings-icon" style="background:rgba(255,149,0,0.14); color:var(--orange);">🔥</div>
+        <div><span class="settings-row-label">تنبيه السلسلة المعرّضة للضياع</span><div class="field-hint">الساعة 8:30 مساءً لو سلسلة 3 أيام أو أكثر ما اتسجلت</div></div>
+      </div>
+      <button type="button" class="reminder-toggle on" id="riskToggle" role="switch" aria-checked="true" aria-label="تنبيه السلسلة"></button>
     </div>
     <div class="settings-section-title">البيانات</div>
     <div class="settings-row" id="exportRow">
@@ -427,10 +453,10 @@
   <span id="toastText"></span>
 </div>
 
-<script src="app.js?b=28"></script>
-<script src="qr.js?b=28"></script>
-<script src="version.js?b=28"></script>
-<script src="sync.js?b=28"></script>
-<script src="push.js?b=28"></script>
+<script src="app.js?b=29"></script>
+<script src="qr.js?b=29"></script>
+<script src="version.js?b=29"></script>
+<script src="sync.js?b=29"></script>
+<script src="push.js?b=29"></script>
 </body>
 </html>
