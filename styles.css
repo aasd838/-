@@ -572,3 +572,18 @@ select.text-input { appearance: auto; }
 .review-past { margin-top: 8px; font-size: 13px; line-height: 1.6; }
 
 .focus-tiny.nudge { color: var(--orange); font-weight: 600; }
+
+.routine-start { display: block; width: 100%; margin: 10px 0; padding: 14px 16px; border: 0; border-radius: var(--radius); background: var(--accent, var(--blue)); color: #fff; font: inherit; font-weight: 700; font-size: var(--fs-lg); cursor: pointer; }
+.routine-start:active { opacity: 0.75; }
+.rt-body { text-align: center; }
+.rt-name { font-size: 1.6rem; font-weight: 800; margin-top: 8px; }
+.rt-tiny { color: var(--text-2); margin-top: 6px; min-height: 1.4em; }
+.rt-time { font-size: 4rem; font-weight: 800; letter-spacing: 2px; margin: 18px 0; font-variant-numeric: tabular-nums; }
+.rt-skip { display: inline-block; }
+.lock-overlay { position: fixed; inset: 0; z-index: 20000; display: none; align-items: center; justify-content: center; background: var(--bg); }
+.lock-overlay.active { display: flex; }
+.lock-box { width: min(86vw, 340px); text-align: center; }
+.lock-icon { font-size: 3rem; }
+.lock-title { font-weight: 700; margin: 10px 0 14px; font-size: var(--fs-lg); }
+.lock-input { text-align: center; letter-spacing: 8px; font-size: 1.4rem; }
+.lock-msg { color: var(--danger, #ff3b30); min-height: 1.4em; margin: 8px 0; font-size: 0.9rem; }
