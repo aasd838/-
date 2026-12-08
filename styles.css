@@ -570,3 +570,5 @@ select.text-input { appearance: auto; }
 .review-q { display: block; margin-top: 10px; font-size: 13px; font-weight: 700; }
 .review-input { display: block; width: 100%; margin-top: 6px; padding: 10px; border-radius: 12px; border: 0; background: var(--card-2); color: var(--text); font: inherit; resize: vertical; box-sizing: border-box; }
 .review-past { margin-top: 8px; font-size: 13px; line-height: 1.6; }
+
+.focus-tiny.nudge { color: var(--orange); font-weight: 600; }
