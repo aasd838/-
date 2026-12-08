@@ -538,3 +538,18 @@ button:focus-visible, [role="tab"]:focus-visible, [role="button"]:focus-visible,
 .timer-btn { padding: 10px 14px; min-height: 44px; border-radius: 12px; background: var(--habit-color, var(--accent)); color: #fff; font-weight: 700; font-size: var(--fs-sm); }
 .timer-btn.running { background: var(--danger); }
 .month-grid .weekday-btn.wide { aspect-ratio: auto; height: 44px; border-radius: 22px; }
+
+/* v25: إيقاف مؤقت */
+.habit-tag.paused { background: rgba(245, 158, 11, 0.16); color: var(--orange); }
+.habit-card.is-paused { opacity: .62; }
+.detail-pause-btn { margin-top: 8px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border, rgba(0,0,0,.12)); background: var(--card-2); color: var(--text); font: inherit; font-size: var(--fs-sm, 13px); font-weight: 700; cursor: pointer; min-height: 36px; }
+.detail-pause-btn.on { background: rgba(245, 158, 11, 0.16); color: var(--orange); border-color: transparent; }
+.detail-pause-note { margin-top: 6px; font-size: var(--fs-xs, 12px); color: var(--text-2); }
+
+/* v25: تكديس وخطة */
+.habit-tag.after { background: rgba(139, 92, 246, 0.14); color: var(--purple); }
+.field-hint { margin-top: 6px; font-size: var(--fs-xs, 12px); color: var(--text-2); }
+select.text-input { appearance: auto; }
+.detail-plan { margin: 4px 16px 10px; padding: 12px 14px; border-radius: 14px; background: var(--card-2); font-size: var(--fs-sm, 14px); line-height: 1.7; }
+.detail-plan .plan-identity { font-weight: 800; margin-bottom: 4px; }
+.focus-tiny { margin-top: 4px; font-size: var(--fs-xs, 12px); color: var(--text-2); }
