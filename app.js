@@ -189,7 +189,29 @@ const Storage = {
     const reminders = [...new Set(rawRem.filter(t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))].sort();
     const completions = (h.completions && typeof h.completions === 'object') ? h.completions : {};
     // التسجيلات المتعددة: تُقبل فقط للعادة العادية. ويجب أن يوافق كل يوم له تسجيلات حالة الإكمال
-    const multi = hType === 'normal' && h.multi === true;
+    // قائمة البنود (مثلاً الصلوات الخمس): للعادة العادية فقط، وتتعارض مع التسجيلات المتعددة (البنود تغلب)
+    const items = [];
+    if (hType === 'normal' && Array.isArray(h.items)) {
+      h.items.forEach(it => {
+        const name = it && typeof it.name === 'string' ? it.name.trim().slice(0, 40) : '';
+        if (name && items.length < 12 && !items.some(x => x.name === name)) items.push({ id: (typeof it.id === 'string' && /^[a-zA-Z0-9_\-]+$/.test(it.id) && !items.some(x => x.id === it.id)) ? it.id : generateId(), name });
+      });
+    }
+    const checks = {};
+    if (items.length && h.checks && typeof h.checks === 'object') {
+      Object.keys(h.checks).forEach(d => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !Array.isArray(h.checks[d])) return;
+        const ids = items.map(x => x.id).filter(id => h.checks[d].includes(id));
+        if (ids.length) checks[d] = ids;
+      });
+      // اليوم يكتمل فقط لو كل البنود مؤشّرة
+      Object.keys(checks).forEach(d => {
+        const done = checks[d].length === items.length;
+        if (done && completions[d] !== 'completed') completions[d] = 'completed';
+        else if (!done && completions[d] === 'completed') delete completions[d];
+      });
+    }
+    const multi = hType === 'normal' && h.multi === true && !items.length;
     const perDay = (Number.isInteger(Number(h.perDay)) && Number(h.perDay) >= 1 && Number(h.perDay) <= 20) ? Number(h.perDay) : 1;
     const logs = {};
     if (h.logs && typeof h.logs === 'object') {
@@ -221,6 +243,7 @@ const Storage = {
       timerStart: (hType === 'quant' && h.timer === true && h.qMode !== 'atMost' && Number(h.timerStart) > 0) ? Number(h.timerStart) : null,
       multi, perDay: multi ? perDay : 1,
       logs: multi ? logs : {},
+      items, checks,
       stack: h.stack || '',
       // التكديس: after = معرّف عادة «مرساة» (بعد ما تنجزها تذكّرك بهذي). tiny = نسخة الدقيقتين. identity = «أنا شخص...»
       after: (typeof h.after === 'string' && h.after !== h.id) ? h.after.slice(0, 60) : '',
@@ -560,6 +583,7 @@ const STARTER_PACKS = [
 /* قوالب جاهزة في محرر العادة: تملأ النموذج وتترك التعديل للمستخدم. شكل الحقول مثل defaultDraft */
 const HABIT_TEMPLATES = [
   { id: 'fajr', icon: '🌅', title: 'صلاة الفجر', fields: { name: 'صلاة الفجر في وقتها', tiny: 'قوم وتوضأ بس' } },
+  { id: 'prayers', icon: '🕌', title: 'الصلوات الخمس', fields: { name: 'الصلوات الخمس', itemsText: 'الفجر\nالظهر\nالعصر\nالمغرب\nالعشاء' } },
   { id: 'quran', icon: '📖', title: 'ورد القرآن', fields: { name: 'ورد القرآن', hType: 'quant', target: 1, unit: 'جزء', tiny: 'افتح المصحف واقرأ صفحة' } },
   { id: 'walk', icon: '🚶', title: 'مشي', fields: { name: 'مشي', hType: 'quant', target: 20, unit: 'دقيقة', timer: true, tiny: 'البس الحذاء واطلع' } },
   { id: 'sleep', icon: '🌙', title: 'نوم بدري', fields: { name: 'النوم قبل الساعة 10', reminders: ['21:45'], tiny: 'شيل الموبايل من السرير' } },
@@ -669,7 +693,7 @@ const Habits = {
   // حقول الخيارات التي تمر عبر normalizeHabit (أوّل ما يُحفظ المحرر)
   _optionFields(data) {
     const o = {};
-    ['multi', 'perDay', 'qMode', 'timer'].forEach(k => { if (data[k] !== undefined) o[k] = data[k]; });
+    ['multi', 'perDay', 'qMode', 'timer', 'items'].forEach(k => { if (data[k] !== undefined) o[k] = data[k]; });
     if (data.hType) o.hType = data.hType;
     return o;
   },
@@ -808,6 +832,12 @@ const Habits = {
     return true;
   },
   toggle(habit, dateStr) {
+    if (this.isChecklist(habit)) {
+      // زر ✓ العام: يكمل كل البنود، أو يمسحها كلها لو اليوم مكتمل
+      const r = this.setChecked(habit, dateStr, this.checkedIds(habit, dateStr).length === habit.items.length ? [] : habit.items.map(i => i.id));
+      if (r && r.justDone) setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
+      return;
+    }
     if (this.isMulti(habit)) {
       const before = this.logCount(habit, dateStr);
       if (!this.addLog(habit, dateStr)) return;
@@ -834,6 +864,35 @@ const Habits = {
     if (current !== 'completed') {
       setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
     }
+  },
+  // ---- قائمة بنود (عادة عادية لها items) ----
+  isChecklist(habit) { return habit.hType === 'normal' && Array.isArray(habit.items) && habit.items.length > 0; },
+  // البنود المؤشّرة في يوم. يوم «مكتمل» بلا قائمة (قديم أو من زر ✓) يُعدّ كل بنوده مؤشّرة
+  checkedIds(habit, dateStr) {
+    const c = habit.checks && habit.checks[dateStr];
+    if (Array.isArray(c)) return c;
+    return habit.completions[dateStr] === 'completed' ? habit.items.map(i => i.id) : [];
+  },
+  // المسار الوحيد لتغيير البنود المؤشّرة: يكتب checks ثم يوائم الإكمال. يعيد { done, justDone } أو null
+  setChecked(habit, dateStr, ids) {
+    if (!this.isChecklist(habit) || this.dayState(habit, dateStr) === 'before') return null;
+    const wasDone = habit.completions[dateStr] === 'completed';
+    const valid = habit.items.map(i => i.id).filter(id => ids.includes(id));
+    habit.checks = habit.checks || {};
+    if (valid.length) habit.checks[dateStr] = valid; else delete habit.checks[dateStr];
+    const done = valid.length === habit.items.length;
+    if (done) {
+      habit.completions[dateStr] = 'completed';
+      if (dateStr === DateUtils.todayStr()) { habit.times = habit.times || {}; if (!habit.times[dateStr]) habit.times[dateStr] = Date.now(); }
+    } else {
+      if (wasDone || (valid.length && habit.completions[dateStr] === 'skipped')) { delete habit.completions[dateStr]; if (habit.times) delete habit.times[dateStr]; }
+    }
+    this._invalidateCache(); Storage.save();
+    return { done, justDone: done && !wasDone };
+  },
+  toggleItem(habit, dateStr, itemId) {
+    const cur = this.checkedIds(habit, dateStr);
+    return this.setChecked(habit, dateStr, cur.includes(itemId) ? cur.filter(x => x !== itemId) : [...cur, itemId]);
   },
   // ---- التسجيلات المتعددة في اليوم ----
   isMulti(habit) { return habit.multi === true && habit.hType === 'normal'; },
@@ -1094,7 +1153,7 @@ const Habits = {
     const today = DateUtils.startOfDay(new Date());
     const createdDate = DateUtils.startOfDay(new Date(habit.createdAt));
     const startDate = createdDate > today ? today : createdDate;
-    let best = 0, running = 0, cursor = new Date(startDate), safety = 0;
+    let best = 0, running = 0, prevRun = 0, cursor = new Date(startDate), safety = 0;
     while (cursor <= today && safety < 5000) {
       safety++;
       if (this.isScheduled(habit, cursor)) {
@@ -1102,7 +1161,7 @@ const Habits = {
         const st = this.dayState(habit, dateStr);
         if (st === 'done') { running++; if (running > best) best = running; }
         else if (st === 'rest' || st === 'pending') { /* محايد: راحة أو اليوم لم ينتهِ */ }
-        else { running = 0; }
+        else { if (running > 0) prevRun = running; running = 0; }
       }
       cursor = DateUtils.addDays(cursor, 1);
     }
@@ -1119,7 +1178,8 @@ const Habits = {
       }
       cursor = DateUtils.addDays(cursor, -1);
     }
-    return { current, best };
+    // previous: طول آخر سلسلة انقطعت (تستعملها الحديقة: الشجرة تذبل ولا ترجع بذرة من يوم فايت)
+    return { current, best, previous: current > 0 ? 0 : prevRun };
   },
   calculateStrength(habit) {
     return this._getCached(habit, 'strength', () => this._computeStrength(habit));
@@ -1468,6 +1528,9 @@ const Analytics = {
 };
 
 const Garden = {
+  // نمو الشجرة: السلسلة الحالية، ولو انقطعت تنزل لنصف آخر سلسلة (تذبل) بدل ما ترجع بذرة من يوم فايت واحد
+  growth(streak) { return streak.current > 0 ? streak.current : Math.floor((streak.previous || 0) / 2); },
+  isWilted(streak) { return streak.current === 0 && Math.floor((streak.previous || 0) / 2) > 0; },
   getStage(streak) {
     if (streak >= 100) return { name: 'شجرة أسطورية', leaves: 28, color: '#FFD700', stage: 5 };
     if (streak >= 30) return { name: 'شجرة مثمرة', leaves: 20, color: '#34C759', stage: 4 };
@@ -2096,6 +2159,7 @@ const UI = {
       </div>
       ${quantHtml}
       ${this.multiRowHtml(habit)}
+      ${this.checklistHtml(habit)}
       <div class="habit-strength">
         <div class="strength-track"><div class="strength-fill" style="width:${strength}%; background:${strengthColor};"></div></div>
         <div class="strength-percent">${strength}%</div>
@@ -2109,6 +2173,11 @@ const UI = {
     return new Date(ts).toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' });
   },
   // صف التسجيلات في بطاقة العادة المتعددة: تسجيلات اليوم + زر تسجيل + زر تراجع
+  checklistHtml(habit) {
+    if (!Habits.isChecklist(habit)) return '';
+    const on = Habits.checkedIds(habit, DateUtils.todayStr());
+    return `<div class="checklist-row">${habit.items.map(i => `<button type="button" class="chip check-item ${on.includes(i.id) ? 'on' : ''}" data-action="check-item" data-habit-id="${habit.id}" data-item-id="${i.id}" aria-pressed="${on.includes(i.id)}">${on.includes(i.id) ? '✓ ' : ''}${escapeHtml(i.name)}</button>`).join('')}</div>`;
+  },
   multiRowHtml(habit) {
     if (!Habits.isMulti(habit)) return '';
     const today = DateUtils.todayStr();
@@ -2328,12 +2397,13 @@ const UI = {
     }
     const trees = State.habits.map(h => {
       const streak = Habits.calculateStreak(h);
-      const stage = Garden.getStage(streak.current);
-      const svg = Garden.renderSVG(streak.current, h.color);
+      const growth = Garden.growth(streak);
+      const stage = Garden.getStage(growth);
+      const svg = Garden.renderSVG(growth, h.color);
       return `<div class="garden-tree-card" data-action="open-detail" data-habit-id="${h.id}">
         <div class="garden-tree-header">
           <div class="garden-tree-name">${escapeHtml(h.name)}</div>
-          <div class="garden-tree-stats">🔥 ${streak.current} يوم • ${stage.name}</div>
+          <div class="garden-tree-stats">🔥 ${streak.current} يوم • ${stage.name}${Garden.isWilted(streak) ? ' (ذبلت شوية، سجّل عشان ترجع تكبر)' : ''}</div>
         </div>
         <div class="garden-svg-wrap">${svg}</div>
         <div class="garden-stage">${stage.name}</div>
@@ -2364,7 +2434,7 @@ const UI = {
     return {
       name: '', color: COLORS[1].value, scheduleType: 'daily', weeklyDays: [0,1,2,3,4,5,6], frequency: 3,
       intervalDays: 2, monthDays: [1], hType: 'normal', target: 8, unit: '', stack: '', after: '', tiny: '', identity: '', reminders: [],
-      multi: false, perDay: 1, qMode: 'atLeast', timer: false, startDate: ''
+      multi: false, perDay: 1, qMode: 'atLeast', timer: false, startDate: '', itemsText: ''
     };
   },
   openEditor(habitId) {
@@ -2380,7 +2450,8 @@ const UI = {
         intervalDays: h.schedule.interval, monthDays: [...h.schedule.monthDays],
         hType: h.hType, target: h.target, unit: h.unit, stack: h.stack, after: h.after || '', tiny: h.tiny || '', identity: h.identity || '', reminders: [...h.reminders],
         multi: h.multi, perDay: h.perDay, qMode: h.qMode, timer: h.timer,
-        startDate: DateUtils.format(new Date(h.createdAt))
+        startDate: DateUtils.format(new Date(h.createdAt)),
+        itemsText: (h.items || []).map(i => i.name).join('\n')
       };
     } else {
       this.el('editorTitle').textContent = 'عادة جديدة';
@@ -2419,6 +2490,8 @@ const UI = {
     this.el('templatesSection').style.display = State.editingHabitId ? 'none' : 'block';
     this.el('templatesList').innerHTML = HABIT_TEMPLATES.map(t => `<button type="button" class="chip" data-template="${t.id}">${t.icon} ${t.title}</button>`).join('');
     this.el('unitPresets').innerHTML = UNIT_PRESETS.map(u => `<button type="button" class="chip" data-unit-preset="${u}">${u}</button>`).join('');
+    this.el('checklistInput').value = State.formDraft.itemsText || '';
+    this.el('checklistOptions').style.display = State.formDraft.hType === 'normal' ? 'block' : 'none';
     this.el('startDateInput').max = DateUtils.todayStr();
     this.el('startDateInput').value = State.formDraft.startDate || '';
     const dd = State.formDraft;
@@ -2480,6 +2553,7 @@ const UI = {
     State.formDraft.identity = this.el('identityInput').value;
     State.formDraft.after = this.el('afterSelect').value;
     State.formDraft.startDate = this.el('startDateInput').value || '';
+    State.formDraft.itemsText = this.el('checklistInput').value;
     // أوقات التذكير الظاهرة (يجوز أن يكون بعضها فارغاً أثناء الكتابة)
     const rt = [...document.querySelectorAll('#reminderList .reminder-time')];
     if (rt.length === State.formDraft.reminders.length) State.formDraft.reminders = rt.map(i => i.value);
@@ -2523,7 +2597,10 @@ const UI = {
     if (State.formDraft.scheduleType === 'weekly' && State.formDraft.weeklyDays.length === 0) {
       UI.toast('اختر يوماً واحداً على الأقل', 'error'); return;
     }
-    const draft = { ...State.formDraft, name };
+    const old = State.editingHabitId ? Habits.getById(State.editingHabitId) : null;
+    const lines = [...new Set(String(State.formDraft.itemsText || '').split('\n').map(x => x.trim()).filter(Boolean))].slice(0, 12);
+    const items = State.formDraft.hType === 'normal' ? lines.map(n => { const o = old && (old.items || []).find(i => i.name === n); return { id: o ? o.id : generateId(), name: n }; }) : [];
+    const draft = { ...State.formDraft, name, items };
     if (State.editingHabitId) {
       const oldType = (Habits.getById(State.editingHabitId) || {}).hType;
       Habits.update(State.editingHabitId, draft);
@@ -3140,6 +3217,16 @@ const Events = {
           const done = Habits.isCompletedToday(habit);
           if (done) { Feedback.haptic(15); Feedback.playSound('complete'); }
           else { Feedback.haptic(8); Feedback.playSound('undo'); }
+          UI.renderView(); UI.renderHeader();
+        }
+        return;
+      }
+      const chk = e.target.closest('[data-action="check-item"]');
+      if (chk) {
+        const habit = Habits.getById(chk.dataset.habitId);
+        const r = habit && Habits.toggleItem(habit, DateUtils.todayStr(), chk.dataset.itemId);
+        if (r) {
+          if (r.justDone) { Feedback.haptic(15); Feedback.playSound('complete'); Feedback.celebrate(); } else Feedback.haptic(8);
           UI.renderView(); UI.renderHeader();
         }
         return;
