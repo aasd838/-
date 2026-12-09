@@ -592,3 +592,13 @@ select.text-input { appearance: auto; }
 .boot-fail button { padding: 10px; border: 0; border-radius: 10px; background: #0a84ff; color: #fff; font: inherit; font-weight: 700; }
 
 .weekday-btn { aspect-ratio: auto; border-radius: 12px; padding: 12px 0; font-size: 11px; }
+
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.chip { padding: 8px 14px; border-radius: 999px; background: var(--card-2); font-size: var(--fs-sm, 14px); font-weight: 600; color: var(--text); }
+.chip:active { transform: scale(0.96); }
+.modal-advanced > summary { padding: 14px 20px; font-weight: 700; cursor: pointer; color: var(--text-2); list-style: none; }
+.modal-advanced > summary::-webkit-details-marker { display: none; }
+.modal-advanced > summary::before { content: '＋ '; }
+.modal-advanced[open] > summary::before { content: '− '; }
+.quant-quick { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.quant-quick .quant-input { width: 84px; padding: 8px 10px; border-radius: 12px; background: var(--card-2); text-align: center; font-size: 15px; }
