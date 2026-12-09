@@ -60,7 +60,7 @@ const Sync = {
       try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch (e) {}
       const d = j.data;
       State.habits = d.habits.map(h => Storage.normalizeHabit(h));
-      if (Array.isArray(d.unlockedAchievements)) State.unlockedAchievements = new Set(d.unlockedAchievements);
+      if (Array.isArray(d.unlockedAchievements)) State.unlockedAchievements = new Set([...State.unlockedAchievements, ...d.unlockedAchievements]);
       Storage.applyExtras(d);
       Storage.saveNow();
       this.set(Object.assign(this.get(), { synced: true, last: j.updatedAt }));
@@ -75,6 +75,13 @@ const Sync = {
   keyFrom(text) {
     const m = String(text || '').match(/#sync=([A-Za-z0-9_\-]{24,200})/) || String(text || '').trim().match(/^([A-Za-z0-9_\-]{24,200})$/);
     return m ? m[1] : null;
+  },
+  // تفعيل النسخ السحابي بخطوة وحدة: مفتاح جديد ونسخة أولى فوراً
+  async enable() {
+    if (!this.get().key) this.set({ key: this.newKey() });
+    this.render();
+    await this.backup(false);
+    UI.toast('احفظ المفتاح (زر «حفظ كملف») عشان تقدر ترجّع بياناتك في تلفون جديد', 'info');
   },
   async adopt(key, auto) {
     const cur = this.get();
@@ -91,6 +98,8 @@ const Sync = {
     // المفتاح مخفي افتراضياً (إخفاء عرض فقط، التخزين المحلي نفسه ما اتغير)
     k.textContent = !s.key ? 'لا يوجد مفتاح' : (this._shown ? s.key : '••••••••••••' + s.key.slice(-4));
     const sh = document.getElementById('syncShowLabel'); if (sh) sh.textContent = this._shown ? 'إخفاء المفتاح' : 'إظهار المفتاح';
+    const warn = document.getElementById('backupWarn'); if (warn) warn.style.display = s.key ? 'none' : '';
+    const en = document.getElementById('syncEnableRow'); if (en) en.style.display = s.key ? 'none' : '';
     const l = document.getElementById('syncLast');
     l.textContent = s.last ? new Date(s.last).toLocaleString('ar') : '—';
   },
@@ -104,6 +113,7 @@ const Sync = {
       this.render();
       UI.toast('تم إنشاء المفتاح. احفظه، تحتاجه في أجهزتك الأخرى', 'success');
     });
+    $('syncEnableRow').addEventListener('click', () => this.enable());
     $('syncEnterRow').addEventListener('click', () => {
       const v = (prompt('الصق مفتاح المزامنة (من جهازك الآخر)') || '').trim();
       if (!v) return;
