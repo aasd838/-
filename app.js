@@ -146,7 +146,8 @@ const Storage = {
     return { habits, unlockedAchievements: ach, moods: data.moods, reviews: data.reviews, schemaVersion: SCHEMA_VERSION, fromVersion };
   },
   // بيانات عامة غير مرتبطة بعادة معينة (المزاج والمراجعات): مصدر واحد للحفظ والتصدير والمزامنة
-  extras() { return { moods: State.moods, reviews: State.reviews }; },
+  // بيانات إضافية تُحفظ وتُصدَّر وتتزامن. الإعدادات (الثيم والأصوات) تتبع صاحبها لتلفون جديد. الرقم السري محلي ولا يدخل هنا
+  extras() { return { moods: State.moods, reviews: State.reviews, settings: { theme: Settings.data.theme, sound: Settings.data.sound, haptic: Settings.data.haptic, riskAlert: Settings.data.riskAlert } }; },
   applyExtras(d) {
     const moods = {}, reviews = {};
     if (d && d.moods && typeof d.moods === 'object') Object.keys(d.moods).forEach(k => { const v = Number(d.moods[k]); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isInteger(v) && v >= 1 && v <= 5) moods[k] = v; });
@@ -156,6 +157,12 @@ const Storage = {
       reviews[k] = { a: String(r.a || '').slice(0, 600), b: String(r.b || '').slice(0, 600), c: String(r.c || '').slice(0, 600) };
     });
     State.moods = moods; State.reviews = reviews;
+    const st = d && d.settings;
+    if (st && typeof st === 'object') {
+      if (['auto', 'light', 'dark', 'amoled'].includes(st.theme)) Settings.data.theme = st.theme;
+      ['sound', 'haptic', 'riskAlert'].forEach(k => { if (typeof st[k] === 'boolean') Settings.data[k] = st[k]; });
+      Settings.save(); Settings.apply();
+    }
   },
   dedupeIds(list) {
     const seen = new Set();
@@ -257,6 +264,7 @@ const Storage = {
   },
   exportJSON() {
     this.saveNow();
+    Settings.data.lastExport = Date.now(); Settings.save();
     const data = JSON.stringify({ habits: State.habits, unlockedAchievements: Array.from(State.unlockedAchievements), ...this.extras(), exportedAt: new Date().toISOString(), version: SCHEMA_VERSION }, null, 2);
     const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -298,7 +306,7 @@ const Storage = {
         // نسخة احتياطية تلقائية من البيانات الحالية قبل الاستبدال
         try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch(e) {}
         State.habits = parsed.habits.map(h => Storage.normalizeHabit(h));
-        if (Array.isArray(parsed.unlockedAchievements)) State.unlockedAchievements = new Set(parsed.unlockedAchievements);
+        if (Array.isArray(parsed.unlockedAchievements)) State.unlockedAchievements = new Set([...State.unlockedAchievements, ...parsed.unlockedAchievements.map(id => ACHIEVEMENT_ID_FIX[id] || id)]);
         Storage.applyExtras(parsed);
         Storage.saveNow(); cb(true);
       } catch (err) { cb(false); }
@@ -598,6 +606,7 @@ const Habits = {
     const h = this.getById(id); if (!h) return;
     if (data.name !== undefined) h.name = (data.name || '').trim() || h.name;
     if (data.color) h.color = data.color;
+    if (data.hType && data.hType !== h.hType) this._convertHistory(h, data.hType);
     if (data.hType) h.hType = data.hType;
     if (data.target !== undefined) h.target = Math.max(1, data.target);
     if (data.unit !== undefined) h.unit = data.unit;
@@ -618,6 +627,23 @@ const Habits = {
     if (h.multi) Object.keys(h.logs).forEach(d => this._syncLogs(h, d));
     this._invalidateCache();
     Storage.save();
+  },
+  // تحويل تاريخ العادة لنوع جديد بدون ما تضيع الأيام القديمة.
+  // عادي/سلبي ← كمي: يوم «مكتمل» يصير قيمة الهدف. كمي ← عادي/سلبي: اليوم المحقق للهدف يصير «مكتمل» وغير المحقق يُشال.
+  // عادي ↔ سلبي: «زلّة» تُشال عند الخروج من السلبي. التخطي يبقى كما هو.
+  _convertHistory(h, toType) {
+    const from = h.hType, c = h.completions;
+    Object.keys(c).forEach(d => {
+      const v = c[d];
+      if (v === 'skipped') return;
+      if (toType === 'quant') {
+        if (v === 'completed') c[d] = Math.max(1, Number(h.target) || 1);
+        else if (typeof v !== 'number') delete c[d];
+      } else if (from === 'quant') {
+        if (typeof v === 'number' && this.quantDone(h, v)) c[d] = 'completed'; else delete c[d];
+      } else if (toType === 'normal' && v === 'slipped') delete c[d];
+    });
+    h.prevPartial = {};
   },
   // حقول الخيارات التي تمر عبر normalizeHabit (أوّل ما يُحفظ المحرر)
   _optionFields(data) {
@@ -1469,7 +1495,8 @@ const Achievements = {
     });
     if (newlyUnlocked.length > 0) {
       Storage.saveNow();
-      newlyUnlocked.forEach((a, index) => {
+      if (newlyUnlocked.length > 3) UI.showAchievement(`🏆 فتحت ${newlyUnlocked.length} إنجازات`, newlyUnlocked.map(a => a.title).join('، '));
+      else newlyUnlocked.forEach((a, index) => {
         setTimeout(() => UI.showAchievement(`🏆 ${a.title}`, a.desc || 'أحسنت!'), index * 800);
       });
     }
@@ -1664,6 +1691,7 @@ const Lock = {
     UI.el('lockTitle').textContent = t; UI.el('lockMsg').textContent = '';
     UI.el('lockInput').value = '';
     UI.el('lockCancel').style.display = mode === 'unlock' ? 'none' : '';
+    UI.el('lockForgot').style.display = mode === 'unlock' ? '' : 'none';
     UI.el('lockOverlay').classList.add('active');
     setTimeout(() => { try { UI.el('lockInput').focus(); } catch (e) {} }, 50);
   },
@@ -1685,6 +1713,25 @@ const Lock = {
     inp.value = ''; this.fails++;
     if (this.fails >= 5) { this.fails = 0; this.until = Date.now() + 30000; msg.textContent = 'محاولات كثيرة، انتظر نص دقيقة'; }
     else msg.textContent = 'الرقم غلط';
+  },
+  // نسيت الرقم: يمسح بيانات هذا الجهاز ويرجّع آخر نسخة سحابية. بدون نسخة سحابية المسح نهائي
+  async forgot() {
+    const hasKey = typeof Sync !== 'undefined' && !!Sync.get().key;
+    if (hasKey) {
+      let cloud;
+      try { cloud = await Sync.call('GET'); } catch (e) { UI.toast('لازم يكون عندك إنترنت عشان نرجّع النسخة السحابية', 'error'); return; }
+      if (!cloud || !cloud.exists || !cloud.data || !Array.isArray(cloud.data.habits)) { UI.toast('ما لقينا نسخة سحابية بمفتاحك. ما مسحنا شي', 'error'); return; }
+      if (!confirm('بنمسح بيانات هذا الجهاز ونرجّع آخر نسخة من السحابة. أي تغيير ما اتنسخ للسحابة بيضيع. متابعة؟')) return;
+    } else {
+      if (!confirm('ما عندك نسخة سحابية. نسيان الرقم معناه مسح كل عاداتك من هذا الجهاز نهائياً. متابعة؟')) return;
+      if (!confirm('تأكيد أخير: كل البيانات بتتمسح ولا ترجع.')) return;
+    }
+    try { localStorage.removeItem(this.KEY); localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(BACKUP_KEY); } catch (e) {}
+    State.habits = []; State.unlockedAchievements = new Set(); State.moods = {}; State.reviews = {};
+    this.close();
+    if (hasKey) await Sync.restore(true);
+    else { Storage.saveNow(); UI.render(); UI.toast('تم المسح وفك القفل', 'info'); }
+    UI.render();
   },
   // يقفل عند الفتح وعند الرجوع للتطبيق بعد دقيقة أو أكثر
   guard() {
@@ -2416,8 +2463,9 @@ const UI = {
     }
     const draft = { ...State.formDraft, name };
     if (State.editingHabitId) {
+      const oldType = (Habits.getById(State.editingHabitId) || {}).hType;
       Habits.update(State.editingHabitId, draft);
-      UI.toast('تم تحديث العادة ✓', 'success');
+      UI.toast(oldType && draft.hType && oldType !== draft.hType ? 'تم تحديث العادة ✓ وحوّلنا سجلها القديم للنوع الجديد' : 'تم تحديث العادة ✓', 'success');
     } else {
       Habits.create(draft);
       const act = Habits.activeCount();
@@ -2505,6 +2553,17 @@ const UI = {
     this._rt = null;
     this.el('routineOverlay').classList.remove('active');
     this.render();
+  },
+  // تذكير خفيف: ما في نسخة خارج الجهاز (لا سحابة ولا تصدير آخر أسبوعين). مرة كل 3 أيام
+  backupNudge() {
+    try {
+      if (!State.habits.length || (typeof Sync !== 'undefined' && Sync.get().key)) return;
+      if (Date.now() - (Settings.data.lastExport || 0) < 14 * 864e5) return;
+      const KEY = 'loopHabitTracker.backupNudge';
+      if (Date.now() - Number(localStorage.getItem(KEY) || 0) < 3 * 864e5) return;
+      localStorage.setItem(KEY, String(Date.now()));
+      this.toast('بياناتك على هذا الجهاز بس. فعّل النسخ السحابي من الإعدادات عشان ما تضيع', 'info');
+    } catch (e) {}
   },
   openPacks() {
     this.el('packsList').innerHTML = STARTER_PACKS.map(p => `<div class="settings-row" data-pack="${p.id}" role="button" tabindex="0" style="cursor:pointer">
@@ -2840,6 +2899,7 @@ const Events = {
     this.on('click', '#lockRow', () => { if (!Lock.supported()) { UI.toast('القفل يحتاج متصفح أحدث', 'error'); return; } Lock.open(Lock.enabled() ? 'disable' : 'set'); });
     this.on('click', '#lockOk', () => Lock.submit());
     this.on('click', '#lockCancel', () => Lock.close());
+    this.on('click', '#lockForgot', () => Lock.forgot());
     this.on('keydown', '#lockInput', (e) => { if (e.key === 'Enter') Lock.submit(); });
     this.on('click', '#packsRow', () => { UI.closeSettings(); UI.openPacks(); });
     this.on('click', '#emptyPacks', () => UI.openPacks());
@@ -3267,7 +3327,9 @@ window.addEventListener('DOMContentLoaded', function() {
   UI.renderInstall();
   UI.handleLaunchParams();
   UI.riskToast();
+  UI.backupNudge();
   Lock.guard();
+  window.__booted = true;
   document.addEventListener('visibilitychange', () => Lock.onVisibility());
 });
 // حالات الضغط والاختيار للقراءة بالتقنيات المساعدة: تُحدَّث بعد كل نقرة
