@@ -590,3 +590,5 @@ select.text-input { appearance: auto; }
 
 .boot-fail { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 30000; padding: 14px; border-radius: 14px; background: #1c1c1e; color: #fff; display: flex; flex-direction: column; gap: 8px; text-align: center; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
 .boot-fail button { padding: 10px; border: 0; border-radius: 10px; background: #0a84ff; color: #fff; font: inherit; font-weight: 700; }
+
+.weekday-btn { aspect-ratio: auto; border-radius: 12px; padding: 12px 0; font-size: 11px; }
