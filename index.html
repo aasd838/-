@@ -22,7 +22,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="styles.css?b=36">
+<link rel="stylesheet" href="styles.css?b=38">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -389,12 +389,13 @@
         <div><span class="settings-row-label">تثبيت التطبيق</span><div class="field-hint" id="installRowHint"></div></div>
       </div>
     </div>
-    <div class="settings-row" id="packsRow" style="cursor:pointer">
-      <div class="settings-row-left">
-        <div class="settings-icon" style="background:rgba(255,149,0,0.14); color:var(--orange);">✚</div>
-        <div><span class="settings-row-label">حزم عادات جاهزة</span><div class="field-hint">صباح، دراسة، صحة</div></div>
-      </div>
-      <span class="settings-row-arrow">›</span>
+    <div class="settings-section-title">النسخ الاحتياطي</div>
+    <div class="settings-row" id="backupWarn" style="display:none"><div class="field-hint" style="color:var(--orange);font-weight:600;">⚠️ ما عندك نسخة خارج هذا الجهاز. لو ضاع التلفون أو اتمسحت بيانات المتصفح بتضيع عاداتك.</div></div>
+    <div class="settings-row" id="syncEnableRow" role="button" tabindex="0" style="display:none;cursor:pointer"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.14); color:var(--green);">☁</div><div><span class="settings-row-label">تفعيل النسخ السحابي</span><div class="field-hint">مفتاح جديد ونسخة أولى بضغطة وحدة</div></div></div></div>
+    <div class="backup-actions">
+      <button type="button" class="backup-btn" id="qBackup"><span>☁️</span>احفظ نسخة الآن</button>
+      <button type="button" class="backup-btn" id="qRestore"><span>↺</span>استرجع نسخة</button>
+      <button type="button" class="backup-btn" id="qLink"><span>📱</span>اربط جوال جديد</button>
     </div>
     <div class="settings-section-title">الأصوات والاهتزاز</div>
     <div class="settings-row" id="soundToggleRow">
@@ -422,6 +423,15 @@
       <div class="settings-row-left">
         <div class="settings-icon" style="background:rgba(88,86,214,0.14); color:var(--indigo);">🔒</div>
         <div><span class="settings-row-label">قفل بالرقم السري</span><div class="field-hint" id="lockRowHint"></div></div>
+      </div>
+      <span class="settings-row-arrow">›</span>
+    </div>
+    <details class="modal-advanced settings-advanced" id="settingsAdvanced">
+    <summary>متقدم</summary>
+    <div class="settings-row" id="packsRow" style="cursor:pointer">
+      <div class="settings-row-left">
+        <div class="settings-icon" style="background:rgba(255,149,0,0.14); color:var(--orange);">✚</div>
+        <div><span class="settings-row-label">حزم عادات جاهزة</span><div class="field-hint">صباح، دراسة، صحة</div></div>
       </div>
       <span class="settings-row-arrow">›</span>
     </div>
@@ -454,8 +464,6 @@
     <div class="settings-row" id="pushTestRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(0,122,255,0.12); color:var(--blue);">▶</div><span class="settings-row-label">إرسال تنبيه تجريبي</span></div><span class="settings-row-arrow">›</span></div>
     <div class="settings-row" id="pushDisableRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(0,122,255,0.12); color:var(--orange);">✕</div><span class="settings-row-label">إيقاف التذكيرات الخلفية</span></div><span class="settings-row-arrow">›</span></div>
     <div class="settings-section-title">المزامنة والنسخ السحابي</div>
-    <div class="settings-row" id="backupWarn" style="display:none"><div class="field-hint" style="color:var(--orange);font-weight:600;">⚠️ ما عندك نسخة خارج هذا الجهاز. لو ضاع التلفون أو اتمسحت بيانات المتصفح بتضيع عاداتك.</div></div>
-    <div class="settings-row" id="syncEnableRow" role="button" tabindex="0" style="display:none;cursor:pointer"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.14); color:var(--green);">☁</div><div><span class="settings-row-label">تفعيل النسخ السحابي</span><div class="field-hint">مفتاح جديد ونسخة أولى بضغطة وحدة</div></div></div></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(0,122,255,0.12); color:var(--blue);">🔑</div><span class="settings-row-label">مفتاح المزامنة</span></div></div>
     <div class="settings-row"><span class="settings-row-value" id="syncKeyShown" dir="ltr" style="word-break:break-all;font-size:12px;">—</span></div>
     <div class="settings-row" id="syncGenRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.12); color:var(--green);">＋</div><span class="settings-row-label">إنشاء مفتاح جديد</span></div><span class="settings-row-arrow">›</span></div>
@@ -476,6 +484,9 @@
     <div class="settings-section-title">حول</div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(175,82,222,0.12); color:var(--purple);">i</div><span class="settings-row-label">عاداتي برو</span></div><span class="settings-row-value" id="aboutBuild">—</span></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.12); color:var(--green);">✓</div><span class="settings-row-label">يعمل بدون إنترنت</span></div><span class="settings-row-value" id="offlineState">…</span></div>
+    <div class="settings-section-title">إخفاء أجزاء</div>
+    <div id="hideList"></div>
+    </details>
   </div>
 </div>
 
@@ -508,11 +519,11 @@
   <span id="toastText"></span>
 </div>
 
-<script src="app.js?b=36"></script>
-<script src="qr.js?b=36"></script>
-<script src="version.js?b=36"></script>
-<script src="sync.js?b=36"></script>
-<script src="push.js?b=36"></script>
-<script src="boot.js?b=36"></script>
+<script src="app.js?b=38"></script>
+<script src="qr.js?b=38"></script>
+<script src="version.js?b=38"></script>
+<script src="sync.js?b=38"></script>
+<script src="push.js?b=38"></script>
+<script src="boot.js?b=38"></script>
 </body>
 </html>
