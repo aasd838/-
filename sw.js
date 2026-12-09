@@ -1,5 +1,5 @@
 /* عاداتي برو — عامل الخدمة للعمل دون إنترنت */
-importScripts('version.js?b=35');
+importScripts('version.js?b=36');
 const CACHE = 'habits-pro-' + self.APP_BUILD;
 const ASSETS = [
   './',
