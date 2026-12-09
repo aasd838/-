@@ -40,8 +40,15 @@ const State = {
   reviews: {}   // المراجعة الأسبوعية: { 'تاريخ الجمعة': { a, b, c } }
 };
 
+/* أجزاء يقدر المستخدم يخفيها: مصدر واحد للإعداد والعرض والمزامنة. الإخفاء عرض فقط، البيانات ما بتتأثر */
+const HIDE_OPTIONS = [
+  { key: 'hideGarden', label: 'إخفاء الحديقة', sel: '.nav-item[data-view="garden"]' },
+  { key: 'hideAchievements', label: 'إخفاء الإنجازات', sel: '.nav-item[data-view="achievements"]' },
+  { key: 'hideShare', label: 'إخفاء زر المشاركة', sel: '#shareStreakBtn' },
+  { key: 'hideQr', label: 'إخفاء رمز QR', sel: '#syncQrRow, #syncQrBox' }
+];
 const Settings = {
-  data: { theme: 'auto', sound: true, haptic: true, riskAlert: true },
+  data: { theme: 'auto', sound: true, haptic: true, riskAlert: true, hideGarden: false, hideAchievements: false, hideShare: false, hideQr: false },
   load() {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
@@ -52,6 +59,7 @@ const Settings = {
   apply() {
     if (this.data.theme === 'auto') document.documentElement.removeAttribute('data-theme');
     else document.documentElement.setAttribute('data-theme', this.data.theme);
+    HIDE_OPTIONS.forEach(o => document.querySelectorAll(o.sel).forEach(el => { el.style.display = this.data[o.key] ? 'none' : ''; }));
   }
 };
 
@@ -149,7 +157,7 @@ const Storage = {
   },
   // بيانات عامة غير مرتبطة بعادة معينة (المزاج والمراجعات): مصدر واحد للحفظ والتصدير والمزامنة
   // بيانات إضافية تُحفظ وتُصدَّر وتتزامن. الإعدادات (الثيم والأصوات) تتبع صاحبها لتلفون جديد. الرقم السري محلي ولا يدخل هنا
-  extras() { return { moods: State.moods, reviews: State.reviews, settings: { theme: Settings.data.theme, sound: Settings.data.sound, haptic: Settings.data.haptic, riskAlert: Settings.data.riskAlert } }; },
+  extras() { return { moods: State.moods, reviews: State.reviews, settings: { theme: Settings.data.theme, sound: Settings.data.sound, haptic: Settings.data.haptic, riskAlert: Settings.data.riskAlert, ...Object.fromEntries(HIDE_OPTIONS.map(o => [o.key, Settings.data[o.key]])) } }; },
   applyExtras(d) {
     const moods = {}, reviews = {};
     if (d && d.moods && typeof d.moods === 'object') Object.keys(d.moods).forEach(k => { const v = Number(d.moods[k]); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isInteger(v) && v >= 1 && v <= 5) moods[k] = v; });
@@ -162,7 +170,7 @@ const Storage = {
     const st = d && d.settings;
     if (st && typeof st === 'object') {
       if (['auto', 'light', 'dark', 'amoled'].includes(st.theme)) Settings.data.theme = st.theme;
-      ['sound', 'haptic', 'riskAlert'].forEach(k => { if (typeof st[k] === 'boolean') Settings.data[k] = st[k]; });
+      ['sound', 'haptic', 'riskAlert', ...HIDE_OPTIONS.map(o => o.key)].forEach(k => { if (typeof st[k] === 'boolean') Settings.data[k] = st[k]; });
       Settings.save(); Settings.apply();
     }
   },
@@ -590,7 +598,7 @@ const HABIT_TEMPLATES = [
   { id: 'weekly', icon: '🏆', title: 'تحدي أسبوعي', fields: { name: 'تحدي الأسبوع', scheduleType: 'frequency', frequency: 3 } }
 ];
 /* وحدات جاهزة للعادة الكمية، ومعها أزرار الإضافة السريعة على البطاقة */
-const UNIT_PRESETS = ['دقيقة', 'صفحة', 'جزء', 'كوب', 'كم', 'مرة'];
+const UNIT_PRESETS = ['ثانية', 'دقيقة', 'صفحة', 'جزء', 'كوب', 'كم', 'مرة'];
 const QUICK_ADDS = { 'دقيقة': [5, 10], 'صفحة': [5, 10], 'كم': [1, 5] };
 
 const Habits = {
@@ -788,12 +796,15 @@ const Habits = {
     }
     return wasDone;
   },
-  // مؤقت عادة كمية (دقائق): بدء/إيقاف. وقت البدء يُحفظ مع العادة فيستمر لو أُغلق التطبيق
+  // وحدة المؤقت: ثواني لو وحدة العادة بالثواني، وإلا دقائق (كان يسجّل بالدقائق دائماً فتضيع عادة هدفها ثواني)
+  timerInSeconds(habit) { return /ثاني|ثوان|ثوا/.test(habit.unit || ''); },
+  // مؤقت عادة كمية (ثواني أو دقائق): بدء/إيقاف. وقت البدء يُحفظ مع العادة فيستمر لو أُغلق التطبيق
   timerToggle(habit) {
     if (!habit.timer) return null;
     const today = DateUtils.todayStr();
     if (habit.timerStart) {
-      const min = Math.round((Date.now() - habit.timerStart) / 60000);
+      const sec = this.timerInSeconds(habit);
+      const min = Math.round((Date.now() - habit.timerStart) / (sec ? 1000 : 60000));
       habit.timerStart = null;
       Storage.save();
       if (min >= 1) {
@@ -802,7 +813,7 @@ const Habits = {
         this.setQuantValue(habit, today, Math.min(99999, (typeof cur === 'number' ? cur : 0) + min));
         if (!wasDone && this.isQuantComplete(habit, today)) setTimeout(() => { Feedback.celebrate(); Feedback.haptic(50); }, 100);
       }
-      return { added: min };
+      return { added: min, label: sec ? 'ثانية' : 'دقيقة' };
     }
     habit.timerStart = Date.now();
     Storage.save();
@@ -816,6 +827,14 @@ const Habits = {
     const next = Math.max(0, Math.min(99999, setTo !== undefined ? setTo : base + delta));
     this.setQuantValue(habit, dateStr, (next === 0 && habit.qMode !== 'atMost') ? -1 : next);
     return { value: next, justDone: !wasDone && this.quantDone(habit, next) };
+  },
+  // قيم القائمة المنسدلة: من 1 إلى ضعف الهدف (بخطوة تكبر مع الهدف الكبير، بحد أقصى ~20 خيار) مع الهدف نفسه دائماً
+  quantOptions(habit) {
+    const max = Math.max(2, Math.ceil(habit.target * 2));
+    const step = Math.max(1, Math.ceil(max / 20));
+    const set = new Set([habit.target]);
+    for (let n = step; n <= max; n += step) set.add(n);
+    return [...set].sort((a, b) => a - b);
   },
   quickAdds(habit) { return QUICK_ADDS[(habit.unit || '').trim()] || [5, 10]; },
   // خطوة العادة الكمية: 1، وللأهداف الكبيرة عُشر الهدف
@@ -2137,8 +2156,10 @@ const UI = {
         <div class="quant-progress-bar"><div class="quant-progress-fill" style="width:${pct}%${over ? ';background:var(--danger)' : ''}"></div></div>
         <div class="quant-quick">
           ${Habits.quickAdds(habit).map(n => `<button type="button" class="chip" data-action="quant-add" data-delta="${n}" data-habit-id="${habit.id}">+${n}</button>`).join('')}
-          <input type="number" inputmode="decimal" min="0" class="quant-input" data-habit-id="${habit.id}" placeholder="الرقم" aria-label="سجّل رقماً بنفسك">
-          <button type="button" class="chip" data-action="quant-set" data-habit-id="${habit.id}">سجّل</button>
+          <select class="quant-select" data-habit-id="${habit.id}" aria-label="سجّل كمية">
+            <option value="">سجّل كمية…</option>
+            ${Habits.quantOptions(habit).map(n => `<option value="${n}">${n} ${escapeHtml(habit.unit || '')}</option>`).join('')}
+          </select>
         </div>
         ${this.timerHtml(habit)}
       </div>`;
@@ -2932,6 +2953,7 @@ const UI = {
     this.el('soundToggle').classList.toggle('on', Settings.data.sound);
     this.el('hapticToggle').classList.toggle('on', Settings.data.haptic);
     this.el('riskToggle').classList.toggle('on', Settings.data.riskAlert);
+    this.el('hideList').innerHTML = HIDE_OPTIONS.map(o => `<div class="settings-row"><span class="settings-row-label">${o.label}</span><button type="button" class="reminder-toggle ${Settings.data[o.key] ? 'on' : ''}" data-hide="${o.key}" role="switch" aria-checked="${!!Settings.data[o.key]}" aria-label="${o.label}"></button></div>`).join('');
     this.el('hapticHint').style.display = ('vibrate' in navigator) ? 'none' : '';
     this.el('lockRowHint').textContent = Lock.enabled() ? 'مفعّل. اضغط لإلغائه' : 'يحمي من الفضول العابر، مو تشفير للبيانات';
     this.el('settingsOverlay').classList.add('active');
@@ -3025,6 +3047,29 @@ const Events = {
       Settings.save();
       UI.el('hapticToggle').classList.toggle('on', Settings.data.haptic);
       if (Settings.data.haptic) Feedback.haptic(30);
+    });
+    this.on('click', '[data-hide]', function () {
+      const k = this.dataset.hide;
+      Settings.data[k] = !Settings.data[k];
+      Settings.save(); Settings.apply();
+      this.classList.toggle('on', Settings.data[k]); this.setAttribute('aria-checked', String(!!Settings.data[k]));
+    });
+    // أزرار النسخ الثلاثة: تمرّ على صفوف المزامنة نفسها (مصدر واحد للمنطق). بلا مفتاح: النسخ يفعّل السحابة، والاسترجاع يطلب المفتاح
+    // اختيار كمية من القائمة المنسدلة: يضبط قيمة اليوم على القيمة المختارة
+    this.on('change', '.quant-select', function () {
+      const habit = Habits.getById(this.dataset.habitId), n = Number(this.value);
+      if (!habit || !isFinite(n) || n <= 0) return;
+      const r = Habits.addQuant(habit, DateUtils.todayStr(), 0, n);
+      if (r.justDone) { Feedback.haptic(15); Feedback.playSound('complete'); Feedback.celebrate(); }
+      else if (habit.qMode === 'atMost' && r.value > habit.target) { Feedback.haptic(30); UI.toast('تجاوزت الحد الأقصى', 'error'); }
+      else Feedback.haptic(8);
+      UI.renderView(); UI.renderHeader();
+    });
+    this.on('click', '#qBackup', () => document.getElementById(Sync.get().key ? 'syncBackupRow' : 'syncEnableRow').click());
+    this.on('click', '#qRestore', () => document.getElementById(Sync.get().key ? 'syncRestoreRow' : 'syncEnterRow').click());
+    this.on('click', '#qLink', () => {
+      if (!Sync.get().key) { UI.toast('فعّل النسخ السحابي أولاً (زر احفظ نسخة الآن)', 'info'); return; }
+      document.getElementById('syncShareRow').click();
     });
     this.on('click', '#riskToggle', () => {
       Settings.data.riskAlert = !Settings.data.riskAlert;
@@ -3231,19 +3276,13 @@ const Events = {
         }
         return;
       }
-      const quantAdd = e.target.closest('[data-action="quant-add"], [data-action="quant-set"]');
+      const quantAdd = e.target.closest('[data-action="quant-add"]');
       if (quantAdd) {
         const habit = Habits.getById(quantAdd.dataset.habitId);
         if (habit) {
           const todayStr = DateUtils.todayStr();
           let r;
-          if (quantAdd.dataset.action === 'quant-add') r = Habits.addQuant(habit, todayStr, Number(quantAdd.dataset.delta));
-          else {
-            const inp = quantAdd.parentElement.querySelector('.quant-input');
-            const n = parseFloat(String(inp.value).replace(',', '.'));
-            if (!isFinite(n) || n < 0) { UI.toast('اكتب رقماً صحيحاً', 'error'); return; }
-            r = Habits.addQuant(habit, todayStr, 0, n);
-          }
+          r = Habits.addQuant(habit, todayStr, Number(quantAdd.dataset.delta));
           if (r.justDone) { Feedback.haptic(15); Feedback.playSound('complete'); Feedback.celebrate(); }
           else if (habit.qMode === 'atMost' && r.value > habit.target) { Feedback.haptic(30); UI.toast('تجاوزت الحد الأقصى', 'error'); }
           else Feedback.haptic(8);
@@ -3315,8 +3354,8 @@ const Events = {
         if (habit) {
           const r = Habits.timerToggle(habit);
           Feedback.haptic(12);
-          if (r && r.added === 0) UI.toast('أقل من دقيقة، ما انسجّل شي', 'info');
-          else if (r && r.added) UI.toast(`سُجّلت ${r.added} دقيقة ✓`, 'success');
+          if (r && r.added === 0) UI.toast(`أقل من ${r.label}، ما انسجّل شي`, 'info');
+          else if (r && r.added) UI.toast(`سُجّلت ${r.added} ${r.label} ✓`, 'success');
           UI.render();
         }
         return;
