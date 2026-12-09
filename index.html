@@ -22,7 +22,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="styles.css?b=32">
+<link rel="stylesheet" href="styles.css?b=33">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -121,6 +121,10 @@
       <label class="modal-label" for="habitNameInput">اسم العادة</label>
       <input type="text" class="text-input" id="habitNameInput" placeholder="مثال: قراءة 20 دقيقة" maxlength="60">
     </div>
+    <div class="modal-section" id="templatesSection">
+      <div class="modal-label">قوالب جاهزة</div>
+      <div class="chip-row" id="templatesList"></div>
+    </div>
     <div class="modal-section">
       <div class="modal-label">نوع العادة</div>
       <div class="segmented" id="habitTypeSegmented" role="group" aria-label="نوع العادة">
@@ -161,6 +165,7 @@
       </div>
       <label class="modal-label" for="unitInput" style="margin-top:12px;">وحدة القياس</label>
       <input type="text" class="text-input" id="unitInput" placeholder="مثال: أكواب، صفحات، دقائق">
+      <div class="chip-row" id="unitPresets"></div>
       <div class="settings-row-inline" id="timerRow" style="margin-top:12px;">
         <div class="settings-row-text">
           <div class="modal-label" style="margin:0;">مؤقت</div>
@@ -207,6 +212,13 @@
         <button type="button" class="stepper-btn" id="freqPlus">+</button>
       </div>
     </div>
+    <details class="modal-advanced" id="advancedOptions">
+    <summary>خيارات متقدمة</summary>
+    <div class="modal-section">
+      <label class="modal-label" for="startDateInput">تاريخ البداية — اختياري</label>
+      <input type="date" class="text-input" id="startDateInput">
+      <div class="field-hint">لو بدأت العادة قبل كدا، اختار التاريخ عشان تقدر تسجّل الأيام اللي فاتت.</div>
+    </div>
     <div class="modal-section">
       <label class="modal-label" for="afterSelect">بعد أي عادة؟ — اختياري</label>
       <select class="text-input" id="afterSelect"><option value="">بدون</option></select>
@@ -224,6 +236,7 @@
       <label class="modal-label" for="identityInput">أي شخص تريد أن تكون؟ — اختياري</label>
       <input type="text" class="text-input" id="identityInput" maxlength="120" placeholder="مثال: أنا شخص يقرأ كل يوم">
     </div>
+    </details>
     <div class="modal-section">
       <div class="modal-label">التذكيرات — اختياري (حتى 6 في اليوم)</div>
       <div id="reminderList"></div>
@@ -490,11 +503,11 @@
   <span id="toastText"></span>
 </div>
 
-<script src="app.js?b=32"></script>
-<script src="qr.js?b=32"></script>
-<script src="version.js?b=32"></script>
-<script src="sync.js?b=32"></script>
-<script src="push.js?b=32"></script>
-<script src="boot.js?b=32"></script>
+<script src="app.js?b=33"></script>
+<script src="qr.js?b=33"></script>
+<script src="version.js?b=33"></script>
+<script src="sync.js?b=33"></script>
+<script src="push.js?b=33"></script>
+<script src="boot.js?b=33"></script>
 </body>
 </html>
