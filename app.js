@@ -557,6 +557,18 @@ const STARTER_PACKS = [
     { name: 'نوم بدري', color: COLORS[4].value, tiny: 'شيل الموبايل من السرير', reminders: ['22:30'] } ] }
 ];
 
+/* قوالب جاهزة في محرر العادة: تملأ النموذج وتترك التعديل للمستخدم. شكل الحقول مثل defaultDraft */
+const HABIT_TEMPLATES = [
+  { id: 'fajr', icon: '🌅', title: 'صلاة الفجر', fields: { name: 'صلاة الفجر في وقتها', tiny: 'قوم وتوضأ بس' } },
+  { id: 'quran', icon: '📖', title: 'ورد القرآن', fields: { name: 'ورد القرآن', hType: 'quant', target: 1, unit: 'جزء', tiny: 'افتح المصحف واقرأ صفحة' } },
+  { id: 'walk', icon: '🚶', title: 'مشي', fields: { name: 'مشي', hType: 'quant', target: 20, unit: 'دقيقة', timer: true, tiny: 'البس الحذاء واطلع' } },
+  { id: 'sleep', icon: '🌙', title: 'نوم بدري', fields: { name: 'النوم قبل الساعة 10', reminders: ['21:45'], tiny: 'شيل الموبايل من السرير' } },
+  { id: 'weekly', icon: '🏆', title: 'تحدي أسبوعي', fields: { name: 'تحدي الأسبوع', scheduleType: 'frequency', frequency: 3 } }
+];
+/* وحدات جاهزة للعادة الكمية، ومعها أزرار الإضافة السريعة على البطاقة */
+const UNIT_PRESETS = ['دقيقة', 'صفحة', 'جزء', 'كوب', 'كم', 'مرة'];
+const QUICK_ADDS = { 'دقيقة': [5, 10], 'صفحة': [5, 10], 'كم': [1, 5] };
+
 const Habits = {
   _cache: new WeakMap(),
   _cacheInvalid: true,
@@ -576,7 +588,7 @@ const Habits = {
       id: generateId(),
       name: (data.name || '').trim() || 'عادة جديدة',
       color: data.color || COLORS[1].value,
-      createdAt: Date.now(),
+      createdAt: this._startMs(data) || Date.now(),
       hType: data.hType || 'normal',
       target: data.target || 1,
       unit: data.unit || '',
@@ -590,7 +602,7 @@ const Habits = {
         days: data.weeklyDays || [0,1,2,3,4,5,6],
         frequency: data.frequency || 3,
         interval: data.intervalDays || 2,
-        anchor: DateUtils.todayStr(),
+        anchor: this._startMs(data) ? data.startDate : DateUtils.todayStr(),
         monthDays: data.monthDays || [1]
       },
       completions: {},
@@ -603,6 +615,12 @@ const Habits = {
     this._invalidateCache();
     Storage.save();
     return habit;
+  },
+  // تاريخ البداية المطلوب بالملي ثانية، أو null لو غير صالح/مستقبلي. التاريخ لا يتجاوز أول يوم مسجّل فيه
+  _startMs(data, completions) {
+    if (!data.startDate || !/^\d{4}-\d{2}-\d{2}$/.test(data.startDate) || data.startDate > DateUtils.todayStr()) return null;
+    const first = Object.keys(completions || {}).sort()[0];
+    return DateUtils.parse(first && first < data.startDate ? first : data.startDate).getTime();
   },
   update(id, data) {
     const h = this.getById(id); if (!h) return;
@@ -617,6 +635,7 @@ const Habits = {
     if (data.tiny !== undefined) h.tiny = data.tiny;
     if (data.identity !== undefined) h.identity = data.identity;
     if (data.reminders !== undefined) h.reminders = [...data.reminders];
+    const sm = this._startMs(data, h.completions); if (sm) h.createdAt = sm;
     if (data.scheduleType) h.schedule.type = data.scheduleType;
     if (data.weeklyDays) h.schedule.days = [...data.weeklyDays];
     if (data.frequency !== undefined) h.schedule.frequency = Math.max(1, Math.min(7, data.frequency));
@@ -765,6 +784,16 @@ const Habits = {
     Storage.save();
     return { running: true };
   },
+  // زيادة قيمة اليوم بمقدار delta (أو ضبطها بـ setTo). يعيد { value, justDone }
+  addQuant(habit, dateStr, delta, setTo) {
+    const cur = this.getCompletion(habit, dateStr);
+    const wasDone = this.quantDone(habit, cur);
+    const base = typeof cur === 'number' ? cur : 0;
+    const next = Math.max(0, Math.min(99999, setTo !== undefined ? setTo : base + delta));
+    this.setQuantValue(habit, dateStr, (next === 0 && habit.qMode !== 'atMost') ? -1 : next);
+    return { value: next, justDone: !wasDone && this.quantDone(habit, next) };
+  },
+  quickAdds(habit) { return QUICK_ADDS[(habit.unit || '').trim()] || [5, 10]; },
   // خطوة العادة الكمية: 1، وللأهداف الكبيرة عُشر الهدف
   quantStep(habit) { return habit.target > 20 ? Math.max(1, Math.round(habit.target / 10)) : 1; },
   tapQuant(habit, dateStr) {
@@ -2043,6 +2072,11 @@ const UI = {
           <span class="quant-progress-target">${pctText}</span>
         </div>
         <div class="quant-progress-bar"><div class="quant-progress-fill" style="width:${pct}%${over ? ';background:var(--danger)' : ''}"></div></div>
+        <div class="quant-quick">
+          ${Habits.quickAdds(habit).map(n => `<button type="button" class="chip" data-action="quant-add" data-delta="${n}" data-habit-id="${habit.id}">+${n}</button>`).join('')}
+          <input type="number" inputmode="decimal" min="0" class="quant-input" data-habit-id="${habit.id}" placeholder="الرقم" aria-label="سجّل رقماً بنفسك">
+          <button type="button" class="chip" data-action="quant-set" data-habit-id="${habit.id}">سجّل</button>
+        </div>
         ${this.timerHtml(habit)}
       </div>`;
     }
@@ -2330,7 +2364,7 @@ const UI = {
     return {
       name: '', color: COLORS[1].value, scheduleType: 'daily', weeklyDays: [0,1,2,3,4,5,6], frequency: 3,
       intervalDays: 2, monthDays: [1], hType: 'normal', target: 8, unit: '', stack: '', after: '', tiny: '', identity: '', reminders: [],
-      multi: false, perDay: 1, qMode: 'atLeast', timer: false
+      multi: false, perDay: 1, qMode: 'atLeast', timer: false, startDate: ''
     };
   },
   openEditor(habitId) {
@@ -2345,7 +2379,8 @@ const UI = {
         weeklyDays: [...h.schedule.days], frequency: h.schedule.frequency,
         intervalDays: h.schedule.interval, monthDays: [...h.schedule.monthDays],
         hType: h.hType, target: h.target, unit: h.unit, stack: h.stack, after: h.after || '', tiny: h.tiny || '', identity: h.identity || '', reminders: [...h.reminders],
-        multi: h.multi, perDay: h.perDay, qMode: h.qMode, timer: h.timer
+        multi: h.multi, perDay: h.perDay, qMode: h.qMode, timer: h.timer,
+        startDate: DateUtils.format(new Date(h.createdAt))
       };
     } else {
       this.el('editorTitle').textContent = 'عادة جديدة';
@@ -2356,6 +2391,12 @@ const UI = {
     this.renderEditor();
     this.el('editorOverlay').classList.add('active');
     setTimeout(() => this.el('habitNameInput').focus(), 350);
+  },
+  applyTemplate(id) {
+    const t = HABIT_TEMPLATES.find(x => x.id === id); if (!t) return;
+    this.collectEditorFields();
+    State.formDraft = { ...this.defaultDraft(), ...t.fields, reminders: [...(t.fields.reminders || [])] };
+    this.renderEditor();
   },
   // قائمة عادات المرساة: كل عادة غير هذي، ولا عادة مرساتها هي هذي (نمنع الدائرة)
   renderAfterSelect() {
@@ -2375,6 +2416,13 @@ const UI = {
     this.el('targetValue').textContent = State.formDraft.target;
     // إصلاح: مزامنة وحدة القياس المعروضة بجانب الرقم
     this.el('targetUnit').textContent = State.formDraft.unit || '';
+    this.el('templatesSection').style.display = State.editingHabitId ? 'none' : 'block';
+    this.el('templatesList').innerHTML = HABIT_TEMPLATES.map(t => `<button type="button" class="chip" data-template="${t.id}">${t.icon} ${t.title}</button>`).join('');
+    this.el('unitPresets').innerHTML = UNIT_PRESETS.map(u => `<button type="button" class="chip" data-unit-preset="${u}">${u}</button>`).join('');
+    this.el('startDateInput').max = DateUtils.todayStr();
+    this.el('startDateInput').value = State.formDraft.startDate || '';
+    const dd = State.formDraft;
+    this.el('advancedOptions').open = !!(dd.startDate && State.editingHabitId) || !!(dd.after || dd.stack || dd.tiny || dd.identity);
     this.el('unitInput').value = State.formDraft.unit || '';
     this.el('colorGrid').innerHTML = COLORS.map(c => `<div class="color-swatch ${c.value === State.formDraft.color ? 'selected' : ''}" style="background:${c.value}" data-color="${c.value}"></div>`).join('');
     document.querySelectorAll('#habitTypeSegmented .segmented-btn').forEach(btn => {
@@ -2431,6 +2479,7 @@ const UI = {
     State.formDraft.tiny = this.el('tinyInput').value;
     State.formDraft.identity = this.el('identityInput').value;
     State.formDraft.after = this.el('afterSelect').value;
+    State.formDraft.startDate = this.el('startDateInput').value || '';
     // أوقات التذكير الظاهرة (يجوز أن يكون بعضها فارغاً أثناء الكتابة)
     const rt = [...document.querySelectorAll('#reminderList .reminder-time')];
     if (rt.length === State.formDraft.reminders.length) State.formDraft.reminders = rt.map(i => i.value);
@@ -3095,6 +3144,30 @@ const Events = {
         }
         return;
       }
+      const quantAdd = e.target.closest('[data-action="quant-add"], [data-action="quant-set"]');
+      if (quantAdd) {
+        const habit = Habits.getById(quantAdd.dataset.habitId);
+        if (habit) {
+          const todayStr = DateUtils.todayStr();
+          let r;
+          if (quantAdd.dataset.action === 'quant-add') r = Habits.addQuant(habit, todayStr, Number(quantAdd.dataset.delta));
+          else {
+            const inp = quantAdd.parentElement.querySelector('.quant-input');
+            const n = parseFloat(String(inp.value).replace(',', '.'));
+            if (!isFinite(n) || n < 0) { UI.toast('اكتب رقماً صحيحاً', 'error'); return; }
+            r = Habits.addQuant(habit, todayStr, 0, n);
+          }
+          if (r.justDone) { Feedback.haptic(15); Feedback.playSound('complete'); Feedback.celebrate(); }
+          else if (habit.qMode === 'atMost' && r.value > habit.target) { Feedback.haptic(30); UI.toast('تجاوزت الحد الأقصى', 'error'); }
+          else Feedback.haptic(8);
+          UI.renderView(); UI.renderHeader();
+        }
+        return;
+      }
+      const tplBtn = e.target.closest('[data-template]');
+      if (tplBtn) { UI.applyTemplate(tplBtn.dataset.template); return; }
+      const unitBtn = e.target.closest('[data-unit-preset]');
+      if (unitBtn) { UI.collectEditorFields(); State.formDraft.unit = unitBtn.dataset.unitPreset; UI.renderEditor(); return; }
       const quantInc = e.target.closest('[data-action="quant-inc"]');
       if (quantInc) {
         const habit = Habits.getById(quantInc.dataset.habitId);
