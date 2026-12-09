@@ -17,6 +17,8 @@ const COLORS = [
   { name: 'سماوي', value: 'var(--teal)' }, { name: 'نيلي', value: 'var(--indigo)' }
 ];
 const WEEKDAY_LABELS = ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'];
+// ترتيب العرض: الأسبوع عندك يبدأ السبت (القيم هي getDay: الأحد 0 إلى السبت 6)
+const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
 const WEEKDAY_FULL = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const MONTHS_SHORT = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
@@ -1036,7 +1038,7 @@ const Habits = {
     if (s.type === 'weekly') {
       if (s.days.length === 7) return 'كل يوم';
       if (s.days.length === 0) return 'غير مجدولة';
-      return s.days.map(d => WEEKDAY_LABELS[d]).join('، ');
+      return WEEK_ORDER.filter(d => s.days.includes(d)).map(d => WEEKDAY_LABELS[d]).join('، ');
     }
     if (s.type === 'frequency') return `${s.frequency} مرات أسبوعياً`;
     if (s.type === 'interval') return s.interval === 2 ? 'كل يومين' : `كل ${s.interval} أيام`;
@@ -1166,7 +1168,8 @@ const Habits = {
     State.habits.forEach(h => { const s = this.calculateStrength(h); if (s > max) max = s; });
     return max;
   },
-  countPerfectDays() {
+  // يرجع { count, bestRun }: عدد الأيام المثالية وأطول تتابع منها
+  perfectDayStats() {
     const dayMap = {};
     State.habits.forEach(h => {
       const created = DateUtils.startOfDay(new Date(h.createdAt));
@@ -1183,9 +1186,16 @@ const Habits = {
         cursor = DateUtils.addDays(cursor, 1);
       }
     });
-    let perfect = 0;
-    Object.values(dayMap).forEach(d => { if (d.scheduled > 0 && d.done === d.scheduled) perfect++; });
-    return perfect;
+    // يوم مثالي: كل عاداته المجدولة اتنجزت، وعدد عاداته 3 أو أكثر (عادة واحدة ما تعتبر يوماً مثالياً)
+    const perfectDates = Object.keys(dayMap).filter(k => dayMap[k].scheduled >= 3 && dayMap[k].done === dayMap[k].scheduled).sort();
+    let run = 0, best = 0, prev = null;
+    perfectDates.forEach(k => {
+      const d = DateUtils.parse(k);
+      run = (prev && DateUtils.format(DateUtils.addDays(prev, 1)) === k) ? run + 1 : 1;
+      if (run > best) best = run;
+      prev = d;
+    });
+    return { count: perfectDates.length, bestRun: best };
   },
   // إصلاح: كانت تُعيد 0 دائمًا — الآن تُحسب فعليًا من خريطة الأوقات
   earlyLateCompletes() {
@@ -1308,9 +1318,10 @@ const Notifications = {
 /* ============================================================
 05 - التحليلات، الحديقة، الإنجازات، مشاركة الصورة
 ============================================================ */
+// retired: إنجاز متقاعد (يكافئ سلوكاً ضعيفاً أو مكرر). ما يُفتح من جديد ويظل ظاهراً لمن فتحه
 const ACHIEVEMENTS = [
   { id: 'first_habit', icon: '🌱', title: 'البداية', desc: 'أضف عادتك الأولى', check: (s) => s.habits.length >= 1 },
-  { id: 'five_habits', icon: '📚', title: 'مكتبة', desc: '5 عادات نشطة', check: (s) => s.habits.length >= 5 },
+  { id: 'five_habits', icon: '📚', title: 'مكتبة', desc: '5 عادات بدأت تسجل فيها', check: (s) => s.habits.filter(h => Object.keys(h.completions).length > 0).length >= 5 },
   { id: 'streak_7', icon: '🔥', title: 'أسبوع كامل', desc: 'سلسلة 7 أيام', check: (s, ctx) => ctx.maxStreak >= 7 },
   { id: 'streak_30', icon: '🏆', title: 'بطل', desc: 'سلسلة 30 يوم', check: (s, ctx) => ctx.maxStreak >= 30 },
   { id: 'streak_100', icon: '💎', title: 'أسطورة', desc: 'سلسلة 100 يوم', check: (s, ctx) => ctx.maxStreak >= 100 },
@@ -1318,15 +1329,15 @@ const ACHIEVEMENTS = [
   { id: 'total_100', icon: '💯', title: 'مئة', desc: '100 إكمال', check: (s, ctx) => ctx.totalCompletions >= 100 },
   { id: 'total_500', icon: '🎖️', title: 'محترف', desc: '500 إكمال', check: (s, ctx) => ctx.totalCompletions >= 500 },
   { id: 'total_1000', icon: '👑', title: 'الملك', desc: '1000 إكمال', check: (s, ctx) => ctx.totalCompletions >= 1000 },
-  { id: 'perfect_day', icon: '✨', title: 'يوم مثالي', desc: 'أكمل كل عادات اليوم', check: (s, ctx) => ctx.perfectDays >= 1 },
-  { id: 'perfect_week', icon: '🌟', title: 'أسبوع ذهبي', desc: '7 أيام مثالية', check: (s, ctx) => ctx.perfectDays >= 7 },
+  { id: 'perfect_day', icon: '✨', title: 'يوم مثالي', desc: 'أكمل كل عادات اليوم (3 عادات أو أكثر)', check: (s, ctx) => ctx.perfectDays >= 1 },
+  { id: 'perfect_week', icon: '🌟', title: 'أسبوع ذهبي', desc: '7 أيام مثالية متتالية', check: (s, ctx) => ctx.perfectRun >= 7 },
   { id: 'strong_habit', icon: '💪', title: 'قوي', desc: 'عادة بقوة 90%+', check: (s, ctx) => ctx.maxStrength >= 90 },
-  { id: 'skip_master', icon: '⏭️', title: 'متوازن', desc: 'استخدم تخطي اليوم 5 مرات', check: (s, ctx) => ctx.totalSkips >= 5 },
+  { id: 'skip_master', retired: true, icon: '⏭️', title: 'متوازن', desc: 'استخدم تخطي اليوم 5 مرات', check: (s, ctx) => ctx.totalSkips >= 5 },
   { id: 'journal_keeper', icon: '📝', title: 'كاتب', desc: '10 ملاحظات', check: (s, ctx) => ctx.totalJournals >= 10 },
   { id: 'early_bird', icon: '🌅', title: 'مبكر النشاط', desc: 'أكمل قبل 9 صباحاً', check: (s, ctx) => ctx.earlyCompletes >= 1 },
-  { id: 'night_owl', icon: '🦉', title: 'سهار', desc: 'أكمل بعد 10 مساءً', check: (s, ctx) => ctx.lateCompletes >= 1 },
-  { id: 'variety', icon: '🎨', title: 'منوّع', desc: '3 ألوان مختلفة', check: (s) => new Set(s.habits.map(h => h.color)).size >= 3 },
-  { id: 'consistent', icon: '📅', title: 'منتظم', desc: '10 أيام متتالية بأي عادة', check: (s, ctx) => ctx.maxStreak >= 10 }
+  { id: 'night_owl', retired: true, icon: '🦉', title: 'سهار', desc: 'أكمل بعد 10 مساءً', check: (s, ctx) => ctx.lateCompletes >= 1 },
+  { id: 'variety', retired: true, icon: '🎨', title: 'منوّع', desc: '3 ألوان مختلفة', check: (s) => new Set(s.habits.map(h => h.color)).size >= 3 },
+  { id: 'consistent', retired: true, icon: '📅', title: 'منتظم', desc: '10 أيام متتالية بأي عادة', check: (s, ctx) => ctx.maxStreak >= 10 }
 ];
 
 const Analytics = {
@@ -1468,6 +1479,7 @@ const Achievements = {
     const total = Habits.totalCompletions();
     const bestStreak = Habits.bestStreakAcross();
     const el = Habits.earlyLateCompletes();
+    const perfect = Habits.perfectDayStats();
     return {
       // إصلاح: استخدام أطول سلسلة (best) بدل الحالية فقط
       maxStreak: bestStreak.best,
@@ -1475,7 +1487,8 @@ const Achievements = {
       totalSkips: total.skips,
       totalJournals: Habits.totalJournals(),
       maxStrength: Habits.maxStrength(),
-      perfectDays: Habits.countPerfectDays(),
+      perfectDays: perfect.count,
+      perfectRun: perfect.bestRun,
       earlyCompletes: el.early,
       lateCompletes: el.late
     };
@@ -1488,7 +1501,7 @@ const Achievements = {
     const ctx = this._buildCtx();
     const newlyUnlocked = [];
     ACHIEVEMENTS.forEach(a => {
-      if (!State.unlockedAchievements.has(a.id) && a.check(State, ctx)) {
+      if (!a.retired && !State.unlockedAchievements.has(a.id) && a.check(State, ctx)) {
         State.unlockedAchievements.add(a.id);
         newlyUnlocked.push(a);
       }
@@ -1503,9 +1516,9 @@ const Achievements = {
   },
   getAll() {
     const ctx = this._buildCtx();
-    return ACHIEVEMENTS.map(a => ({
+    return ACHIEVEMENTS.filter(a => !a.retired || State.unlockedAchievements.has(a.id)).map(a => ({
       ...a,
-      unlocked: State.unlockedAchievements.has(a.id) || a.check(State, ctx)
+      unlocked: State.unlockedAchievements.has(a.id) || (!a.retired && a.check(State, ctx))
     }));
   }
 };
@@ -2373,7 +2386,7 @@ const UI = {
     });
     this.el('weeklyOptions').style.display = State.formDraft.scheduleType === 'weekly' ? 'block' : 'none';
     this.el('frequencyOptions').style.display = State.formDraft.scheduleType === 'frequency' ? 'block' : 'none';
-    this.el('weekdayGrid').innerHTML = WEEKDAY_LABELS.map((label, idx) => `<button class="weekday-btn ${State.formDraft.weeklyDays.includes(idx) ? 'selected' : ''}" data-day="${idx}">${label}</button>`).join('');
+    this.el('weekdayGrid').innerHTML = WEEK_ORDER.map(idx => `<button class="weekday-btn ${State.formDraft.weeklyDays.includes(idx) ? 'selected' : ''}" data-day="${idx}">${WEEKDAY_FULL[idx].replace(/^ال/, '')}</button>`).join('');
     this.el('freqValue').textContent = State.formDraft.frequency;
     this.el('targetMinus').disabled = State.formDraft.target <= 1;
     const dr = State.formDraft;
@@ -2793,6 +2806,7 @@ const UI = {
     this.el('soundToggle').classList.toggle('on', Settings.data.sound);
     this.el('hapticToggle').classList.toggle('on', Settings.data.haptic);
     this.el('riskToggle').classList.toggle('on', Settings.data.riskAlert);
+    this.el('hapticHint').style.display = ('vibrate' in navigator) ? 'none' : '';
     this.el('lockRowHint').textContent = Lock.enabled() ? 'مفعّل. اضغط لإلغائه' : 'يحمي من الفضول العابر، مو تشفير للبيانات';
     this.el('settingsOverlay').classList.add('active');
   },
