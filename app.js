@@ -347,20 +347,21 @@ const Storage = {
     reader.onerror = () => cb(false);
     reader.readAsText(file);
   },
-  importLoopDB(file, cb) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
+  // يقبل ملفاً أو عدة ملفات (Habits.csv مع Checkmarks.csv يعطيان النوع والتكرار والأرقام والتاريخ)
+  importLoopDB(files, cb) {
+    files = Array.from(files);
+    const read = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res({ name: f.name, text: String(r.result) }); r.onerror = rej; r.readAsText(f); });
+    Promise.all(files.map(read)).then(list => {
       try {
-        const text = e.target.result;
-        const trimmed = text.trim();
-        if (/\.db$/i.test(file.name)) throw new Error('ملف .db غير مدعوم — صدّر من تطبيق Loop بصيغة JSON أو CSV');
+        if (list.some(f => /\.db$/i.test(f.name))) throw new Error('ملف .db غير مدعوم — صدّر من تطبيق Loop بصيغة JSON أو CSV');
         let mapped;
-        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-          const json = JSON.parse(trimmed);
+        const first = list[0].text.trim();
+        if (list.length === 1 && (first.startsWith('{') || first.startsWith('['))) {
+          const json = JSON.parse(first);
           // ملف تصدير «عاداتي برو» نفسه: لا يُستورد من هنا (كان يكرّر كل العادات)
           if (this._isOwnExport(json)) { cb(false, 0, 'own'); return; }
           mapped = this._parseLoopJSON(json);
-        } else mapped = this._parseLoopCSV(text);
+        } else mapped = this._parseLoopCSVs(list.map(f => f.text));
         if (!mapped.length) throw new Error('لا توجد عادات صالحة');
         // لا نضيف عادة اسمها موجود عندك (أو مكرر داخل الملف)
         const seen = new Set(State.habits.map(h => this._nameKey(h.name)));
@@ -371,9 +372,7 @@ const Storage = {
         State.habits = this.dedupeIds(State.habits.concat(fresh.map(m => Storage.normalizeHabit(m))));
         Storage.saveNow(); cb(true, fresh.length, skipped);
       } catch (err) { cb(false, 0, 'bad'); }
-    };
-    reader.onerror = () => cb(false, 0);
-    reader.readAsText(file);
+    }).catch(() => cb(false, 0));
   },
   _nameKey(name) { return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); },
   // شكل تصدير التطبيق: كائن فيه habits[] كل عادة لها schedule وcompletions، مع exportedAt أو version
@@ -417,37 +416,85 @@ const Storage = {
     // بدء العادة من أقدم يوم مسجّل حتى لا تضيع السلاسل القديمة
     return this._anchorCreatedAt(mapped);
   },
-  _parseLoopCSV(text) {
-    const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim() !== '');
-    if (!lines.length) return [];
+  _splitCsv(l) {
+    const out = []; let cur = '', q = false;
+    for (let i = 0; i < l.length; i++) {
+      const ch = l[i];
+      if (q) { if (ch === '"') { if (l[i+1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else { if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; }
+    }
+    out.push(cur); return out;
+  },
+  // قيمة خلية Loop. نص (YES_MANUAL, YES_AUTO, NO, UNKNOWN, SKIP) أو أرقام قديمة (2 يدوي، 1 تلقائي من التكرار، 0 لا، -1 مجهول، 3 تخطي).
+  // المحسوب «تم» هو اليدوي فقط (التلقائي أيام ما سجّلها أحد)، والتخطي يبقى تخطياً. للعادة الرقمية: الرقم نفسه لو أكبر من صفر
+  _loopCell(raw, numeric) {
+    const t = String(raw == null ? '' : raw).trim().toUpperCase();
+    if (numeric) { const n = parseFloat(t.replace(',', '.')); return (isFinite(n) && n > 0) ? n : (t === 'SKIP' || t === '3' ? 'skipped' : null); }
+    if (t === 'YES_MANUAL' || t === '2') return 'completed';
+    if (t === 'SKIP' || t === 'SKIPPED' || t === '3') return 'skipped';
+    return null;
+  },
+  // Habits.csv: النوع والتكرار والوحدة والهدف واللون. يعيد { الاسم: بيانات } أو null لو الملف مو جدول عادات
+  _parseLoopHabitsTable(lines) {
+    const head = this._splitCsv(lines[0]).map(h => h.trim());
+    const col = n => head.findIndex(h => h.toLowerCase() === n.toLowerCase());
+    const iName = col('Name'); if (iName < 0 || (col('FrequencyNumerator') < 0 && col('NumRepetitions') < 0)) return null;
+    const iType = col('Type'), iNum = Math.max(col('FrequencyNumerator'), col('NumRepetitions')), iDen = Math.max(col('FrequencyDenominator'), col('Interval'));
+    const iColor = col('Color'), iUnit = col('Unit'), iTT = col('Target Type'), iTV = col('Target Value'), iArch = col('Archived?');
+    const out = [];
+    out.archived = [];
+    const archived = out.archived;
+    for (let li = 1; li < lines.length; li++) {
+      const c = this._splitCsv(lines[li]);
+      const name = (c[iName] || '').trim(); if (!name) continue;
+      if (iArch >= 0 && /^true$/i.test((c[iArch] || '').trim())) { archived.push(name); continue; } // العادات المؤرشفة ما تُستورد
+      const type = iType >= 0 ? (c[iType] || '').trim().toUpperCase() : 'YES_NO';
+      const num = parseInt(c[iNum], 10) || 1, den = parseInt(c[iDen], 10) || 1;
+      out.push({ name, numeric: type === 'NUMERICAL', unit: iUnit >= 0 ? (c[iUnit] || '').trim() : '',
+        target: iTV >= 0 ? parseFloat(c[iTV]) : NaN, atMost: iTT >= 0 && /MOST/i.test(c[iTT] || ''),
+        color: iColor >= 0 ? (c[iColor] || '').trim() : '', num, den });
+    }
+    return out;
+  },
+  // تكرار Loop (مرات num كل den يوم) إلى جدول التطبيق: يومي، كل N أيام، أو عدد مرات بالأسبوع
+  _loopSchedule(num, den) {
+    if (num === 1 && den === 1) return { type: 'daily' };
+    if (num === 1 && den >= 2 && den <= 60 && den !== 7) return { type: 'interval', interval: den };
+    return { type: 'frequency', frequency: Math.max(1, Math.min(7, Math.round(num * 7 / den))) };
+  },
+  // الشكل الجانبي: Date ثم عمود لكل عادة (Checkmarks.csv). يعيد byName أو null لو الملف بشكل ثاني
+  _parseLoopWide(lines, meta) {
+    const head = this._splitCsv(lines[0]).map(h => h.trim());
+    if (head[0].toLowerCase() !== 'date' || head.length < 2) return null;
+    const dateRe = /^\d{4}-\d{1,2}-\d{1,2}$/;
+    const byName = {};
+    const cols = head.map((h, i) => ({ i, name: h })).filter(c => c.i > 0 && c.name && c.name.toLowerCase() !== 'notes' && c.name.toLowerCase() !== 'value');
+    if (head.length === 3 && /^value$/i.test(head[1])) return null; // ملف عادة واحدة (Date,Value,Notes): الاسم غير معروف
+    cols.forEach(c => { byName[c.name] = {}; });
+    for (let li = 1; li < lines.length; li++) {
+      const r = this._splitCsv(lines[li]); const d = (r[0] || '').trim(); if (!dateRe.test(d)) continue;
+      const p = d.split('-'); const key = p[0] + '-' + p[1].padStart(2, '0') + '-' + p[2].padStart(2, '0');
+      cols.forEach(c => { const v = this._loopCell(r[c.i], !!(meta[c.name] && meta[c.name].numeric)); if (v !== null) byName[c.name][key] = v; });
+    }
+    return byName;
+  },
+  // الأشكال القديمة: التواريخ أعمدة وكل صف عادة، أو صف لكل (تاريخ، عادة)
+  _parseLoopLegacy(lines) {
     const dateRe = /^\d{4}-\d{1,2}-\d{1,2}$/;
     const pad = s => { const p = s.split('-'); return p[0] + '-' + p[1].padStart(2,'0') + '-' + p[2].padStart(2,'0'); };
-    const splitCsv = l => {
-      const out = []; let cur = '', q = false;
-      for (let i = 0; i < l.length; i++) {
-        const ch = l[i];
-        if (q) { if (ch === '"') { if (l[i+1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
-        else { if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; }
-      }
-      out.push(cur); return out;
-    };
     const byName = {};
-    const head = splitCsv(lines[0]);
+    const head = this._splitCsv(lines[0]);
     const dateCols = head.map((h, i) => dateRe.test(h.trim()) ? i : -1).filter(i => i >= 0);
     if (dateCols.length) {
       for (let li = 1; li < lines.length; li++) {
-        const cols = splitCsv(lines[li]);
+        const cols = this._splitCsv(lines[li]);
         const name = (cols[0] || '').trim(); if (!name) continue;
         byName[name] = byName[name] || {};
-        dateCols.forEach(i => {
-          const v = (cols[i] || '').trim();
-          if (v === '' || v === '0') return;
-          byName[name][pad(head[i].trim())] = 'completed';
-        });
+        dateCols.forEach(i => { const v = this._loopCell(cols[i], false); if (v !== null) byName[name][pad(head[i].trim())] = v; });
       }
     } else {
       lines.forEach(line => {
-        const cols = splitCsv(line);
+        const cols = this._splitCsv(line);
         if (cols.length < 2) return;
         const d = (cols[0] || '').trim();
         if (!dateRe.test(d)) return;
@@ -456,13 +503,39 @@ const Storage = {
         byName[name][pad(d)] = 'completed';
       });
     }
-    return this._anchorCreatedAt(Object.keys(byName).map(name => ({
-      id: generateId(), name,
-      color: COLORS[Math.floor(Math.random() * COLORS.length)].value,
-      createdAt: Date.now(), hType: 'normal', target: 1, unit: '', stack: '', reminders: [],
-      schedule: { type: 'daily', days: [0,1,2,3,4,5,6], frequency: 7 },
-      completions: byName[name], journals: {}, times: {}
-    })));
+    return byName;
+  },
+  // ملفات CSV من Loop (واحد أو أكثر): جدول العادات يعطي النوع والتكرار، وجدول الأيام يعطي السجل
+  _parseLoopCSVs(texts) {
+    const metaList = [], parsed = [];
+    texts.forEach(t => {
+      const lines = t.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim() !== '');
+      if (lines.length) parsed.push(lines);
+    });
+    const archivedNames = new Set();
+    parsed.forEach(lines => { const m = this._parseLoopHabitsTable(lines); if (m) { metaList.push(...m); m.archived.forEach(n => archivedNames.add(n)); } });
+    const meta = {}; metaList.forEach(m => { meta[m.name] = m; });
+    const byName = {};
+    parsed.forEach(lines => {
+      if (this._parseLoopHabitsTable(lines)) return;
+      const w = this._parseLoopWide(lines, meta) || this._parseLoopLegacy(lines);
+      Object.keys(w).forEach(n => { byName[n] = Object.assign(byName[n] || {}, w[n]); });
+    });
+    const names = [...new Set([...metaList.map(m => m.name), ...Object.keys(byName)])].filter(n => !archivedNames.has(n));
+    return this._anchorCreatedAt(names.map(name => {
+      const m = meta[name];
+      const sch = m ? this._loopSchedule(m.num, m.den) : { type: 'daily' };
+      const color = (m && /^#[0-9a-fA-F]{6}$/.test(m.color)) ? m.color : COLORS[Math.floor(Math.random() * COLORS.length)].value;
+      const base = {
+        id: generateId(), name, color, createdAt: Date.now(),
+        hType: m && m.numeric ? 'quant' : 'normal',
+        target: (m && m.numeric && m.target > 0) ? m.target : 1, unit: m ? m.unit : '', stack: '', reminders: [],
+        qMode: m && m.numeric && m.atMost ? 'atMost' : 'atLeast',
+        schedule: { type: sch.type, days: [0,1,2,3,4,5,6], frequency: sch.frequency || 7, interval: sch.interval || 2 },
+        completions: byName[name] || {}, journals: {}, times: {}
+      };
+      return base;
+    }));
   }
 };
 
@@ -3022,7 +3095,7 @@ const Events = {
       });
     });
     this.on('change', '#importLoopFile', (e) => {
-      const file = e.target.files[0]; if (!file) return;
+      const file = e.target.files; if (!file || !file.length) return;
       if (!confirm('سنضيف عادات الملف إلى عاداتك الحالية (لن نحذف شيئاً). سنحفظ نسخة احتياطية قبل الإضافة. متابعة؟')) { e.target.value = ''; return; }
       Storage.importLoopDB(file, (ok, count, extra) => {
         if (ok) { Notifications.scheduleAll(); UI.toast(`تم استيراد ${count} عادة ✓` + (extra ? ` (تخطينا ${extra} موجودة بنفس الاسم)` : ''), 'success'); UI.render(); UI.closeSettings(); }
