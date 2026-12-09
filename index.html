@@ -22,7 +22,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="styles.css?b=30">
+<link rel="stylesheet" href="styles.css?b=31">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -321,6 +321,7 @@
     <div class="lock-msg" id="lockMsg" role="alert"></div>
     <button type="button" class="routine-start" id="lockOk">تأكيد</button>
     <button type="button" class="modal-btn muted" id="lockCancel">إلغاء</button>
+    <button type="button" class="modal-btn muted" id="lockForgot">نسيت الرقم؟</button>
   </div>
 </div>
 <div class="modal-overlay" id="packsOverlay" role="dialog" aria-modal="true" aria-labelledby="packsTitle">
@@ -395,7 +396,7 @@
     <div class="settings-row" id="riskToggleRow">
       <div class="settings-row-left">
         <div class="settings-icon" style="background:rgba(255,149,0,0.14); color:var(--orange);">🔥</div>
-        <div><span class="settings-row-label">تنبيه السلسلة المعرّضة للضياع</span><div class="field-hint">الساعة 8:30 مساءً لو سلسلة 3 أيام أو أكثر ما اتسجلت</div></div>
+        <div><span class="settings-row-label">تنبيه السلسلة المعرّضة للضياع</span><div class="field-hint">لو سلسلة 3 أيام أو أكثر ما اتسجلت: تنبيه داخل التطبيق لما تفتحه بعد 5 مساءً، وإشعار 8:30 مساءً لو التطبيق شغال أو مثبّت وإشعاراته مفعّلة</div></div>
       </div>
       <button type="button" class="reminder-toggle on" id="riskToggle" role="switch" aria-checked="true" aria-label="تنبيه السلسلة"></button>
     </div>
@@ -435,6 +436,8 @@
     <div class="settings-row" id="pushTestRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(0,122,255,0.12); color:var(--blue);">▶</div><span class="settings-row-label">إرسال تنبيه تجريبي</span></div><span class="settings-row-arrow">›</span></div>
     <div class="settings-row" id="pushDisableRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(0,122,255,0.12); color:var(--orange);">✕</div><span class="settings-row-label">إيقاف التذكيرات الخلفية</span></div><span class="settings-row-arrow">›</span></div>
     <div class="settings-section-title">المزامنة والنسخ السحابي</div>
+    <div class="settings-row" id="backupWarn" style="display:none"><div class="field-hint" style="color:var(--orange);font-weight:600;">⚠️ ما عندك نسخة خارج هذا الجهاز. لو ضاع التلفون أو اتمسحت بيانات المتصفح بتضيع عاداتك.</div></div>
+    <div class="settings-row" id="syncEnableRow" role="button" tabindex="0" style="display:none;cursor:pointer"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.14); color:var(--green);">☁</div><div><span class="settings-row-label">تفعيل النسخ السحابي</span><div class="field-hint">مفتاح جديد ونسخة أولى بضغطة وحدة</div></div></div></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(0,122,255,0.12); color:var(--blue);">🔑</div><span class="settings-row-label">مفتاح المزامنة</span></div></div>
     <div class="settings-row"><span class="settings-row-value" id="syncKeyShown" dir="ltr" style="word-break:break-all;font-size:12px;">—</span></div>
     <div class="settings-row" id="syncGenRow"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.12); color:var(--green);">＋</div><span class="settings-row-label">إنشاء مفتاح جديد</span></div><span class="settings-row-arrow">›</span></div>
@@ -487,10 +490,11 @@
   <span id="toastText"></span>
 </div>
 
-<script src="app.js?b=30"></script>
-<script src="qr.js?b=30"></script>
-<script src="version.js?b=30"></script>
-<script src="sync.js?b=30"></script>
-<script src="push.js?b=30"></script>
+<script src="app.js?b=31"></script>
+<script src="qr.js?b=31"></script>
+<script src="version.js?b=31"></script>
+<script src="sync.js?b=31"></script>
+<script src="push.js?b=31"></script>
+<script src="boot.js?b=31"></script>
 </body>
 </html>
