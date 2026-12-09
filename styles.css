@@ -602,3 +602,5 @@ select.text-input { appearance: auto; }
 .modal-advanced[open] > summary::before { content: '− '; }
 .quant-quick { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .quant-quick .quant-input { width: 84px; padding: 8px 10px; border-radius: 12px; background: var(--card-2); text-align: center; font-size: 15px; }
+.checklist-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.chip.check-item.on { background: var(--habit-color, var(--green)); color: #fff; }
