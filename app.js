@@ -244,6 +244,7 @@ const Storage = {
       multi, perDay: multi ? perDay : 1,
       logs: multi ? logs : {},
       items, checks,
+      tag: LIFE_TAGS.some(t => t.id === h.tag) ? h.tag : '',
       stack: h.stack || '',
       // التكديس: after = معرّف عادة «مرساة» (بعد ما تنجزها تذكّرك بهذي). tiny = نسخة الدقيقتين. identity = «أنا شخص...»
       after: (typeof h.after === 'string' && h.after !== h.id) ? h.after.slice(0, 60) : '',
@@ -582,11 +583,11 @@ const STARTER_PACKS = [
 
 /* قوالب جاهزة في محرر العادة: تملأ النموذج وتترك التعديل للمستخدم. شكل الحقول مثل defaultDraft */
 const HABIT_TEMPLATES = [
-  { id: 'fajr', icon: '🌅', title: 'صلاة الفجر', fields: { name: 'صلاة الفجر في وقتها', tiny: 'قوم وتوضأ بس' } },
+  { id: 'fajr', icon: '🌅', title: 'صلاة الفجر', fields: { tag: 'fajr', name: 'صلاة الفجر في وقتها', tiny: 'قوم وتوضأ بس' } },
   { id: 'prayers', icon: '🕌', title: 'الصلوات الخمس', fields: { name: 'الصلوات الخمس', itemsText: 'الفجر\nالظهر\nالعصر\nالمغرب\nالعشاء' } },
-  { id: 'quran', icon: '📖', title: 'ورد القرآن', fields: { name: 'ورد القرآن', hType: 'quant', target: 1, unit: 'جزء', tiny: 'افتح المصحف واقرأ صفحة' } },
-  { id: 'walk', icon: '🚶', title: 'مشي', fields: { name: 'مشي', hType: 'quant', target: 20, unit: 'دقيقة', timer: true, tiny: 'البس الحذاء واطلع' } },
-  { id: 'sleep', icon: '🌙', title: 'نوم بدري', fields: { name: 'النوم قبل الساعة 10', reminders: ['21:45'], tiny: 'شيل الموبايل من السرير' } },
+  { id: 'quran', icon: '📖', title: 'ورد القرآن', fields: { tag: 'quran', name: 'ورد القرآن', hType: 'quant', target: 1, unit: 'جزء', tiny: 'افتح المصحف واقرأ صفحة' } },
+  { id: 'walk', icon: '🚶', title: 'مشي', fields: { tag: 'walk', name: 'مشي', hType: 'quant', target: 20, unit: 'دقيقة', timer: true, tiny: 'البس الحذاء واطلع' } },
+  { id: 'sleep', icon: '🌙', title: 'نوم بدري', fields: { tag: 'sleep', name: 'النوم قبل الساعة 10', reminders: ['21:45'], tiny: 'شيل الموبايل من السرير' } },
   { id: 'weekly', icon: '🏆', title: 'تحدي أسبوعي', fields: { name: 'تحدي الأسبوع', scheduleType: 'frequency', frequency: 3 } }
 ];
 /* وحدات جاهزة للعادة الكمية، ومعها أزرار الإضافة السريعة على البطاقة */
@@ -693,7 +694,7 @@ const Habits = {
   // حقول الخيارات التي تمر عبر normalizeHabit (أوّل ما يُحفظ المحرر)
   _optionFields(data) {
     const o = {};
-    ['multi', 'perDay', 'qMode', 'timer', 'items'].forEach(k => { if (data[k] !== undefined) o[k] = data[k]; });
+    ['multi', 'perDay', 'qMode', 'timer', 'items', 'tag'].forEach(k => { if (data[k] !== undefined) o[k] = data[k]; });
     if (data.hType) o.hType = data.hType;
     return o;
   },
@@ -1408,25 +1409,41 @@ const Notifications = {
 05 - التحليلات، الحديقة، الإنجازات، مشاركة الصورة
 ============================================================ */
 // retired: إنجاز متقاعد (يكافئ سلوكاً ضعيفاً أو مكرر). ما يُفتح من جديد ويظل ظاهراً لمن فتحه
+/* إنجاز بمقياس: يُفتح لما ctx[metric] يبلغ goal، ومنه يُحسب شريط التقدم. أرقام الإنجازات القديمة ما اتغيّرت، والجديد أُضيف بينها */
+const metricAch = (id, icon, title, desc, metric, goal) => ({ id, icon, title, desc, metric, goal, check: (s, ctx) => ctx[metric] >= goal });
+/* إنجازات الحياة: تُربط بعادة لها وسم (الوسم اختياري في المحرر) */
+const LIFE_TAGS = [
+  { id: 'fajr', icon: '🌅', label: 'الفجر' },
+  { id: 'quran', icon: '📖', label: 'القرآن' },
+  { id: 'walk', icon: '🚶', label: 'المشي' },
+  { id: 'sleep', icon: '🌙', label: 'النوم المبكر' }
+];
+const LIFE_LEVELS = [7, 30];
 const ACHIEVEMENTS = [
   { id: 'first_habit', icon: '🌱', title: 'البداية', desc: 'أضف عادتك الأولى', check: (s) => s.habits.length >= 1 },
-  { id: 'five_habits', icon: '📚', title: 'مكتبة', desc: '5 عادات بدأت تسجل فيها', check: (s) => s.habits.filter(h => Object.keys(h.completions).length > 0).length >= 5 },
-  { id: 'streak_7', icon: '🔥', title: 'أسبوع كامل', desc: 'سلسلة 7 أيام', check: (s, ctx) => ctx.maxStreak >= 7 },
-  { id: 'streak_30', icon: '🏆', title: 'بطل', desc: 'سلسلة 30 يوم', check: (s, ctx) => ctx.maxStreak >= 30 },
-  { id: 'streak_100', icon: '💎', title: 'أسطورة', desc: 'سلسلة 100 يوم', check: (s, ctx) => ctx.maxStreak >= 100 },
-  { id: 'streak_365', icon: '⭐', title: 'سنة كاملة', desc: 'سلسلة 365 يوم', check: (s, ctx) => ctx.maxStreak >= 365 },
-  { id: 'total_100', icon: '💯', title: 'مئة', desc: '100 إكمال', check: (s, ctx) => ctx.totalCompletions >= 100 },
-  { id: 'total_500', icon: '🎖️', title: 'محترف', desc: '500 إكمال', check: (s, ctx) => ctx.totalCompletions >= 500 },
-  { id: 'total_1000', icon: '👑', title: 'الملك', desc: '1000 إكمال', check: (s, ctx) => ctx.totalCompletions >= 1000 },
-  { id: 'perfect_day', icon: '✨', title: 'يوم مثالي', desc: 'أكمل كل عادات اليوم (3 عادات أو أكثر)', check: (s, ctx) => ctx.perfectDays >= 1 },
-  { id: 'perfect_week', icon: '🌟', title: 'أسبوع ذهبي', desc: '7 أيام مثالية متتالية', check: (s, ctx) => ctx.perfectRun >= 7 },
-  { id: 'strong_habit', icon: '💪', title: 'قوي', desc: 'عادة بقوة 90%+', check: (s, ctx) => ctx.maxStrength >= 90 },
+  metricAch('five_habits', '📚', 'مكتبة', '5 عادات بدأت تسجل فيها', 'habitsStarted', 5),
+  metricAch('streak_7', '🔥', 'أسبوع كامل', 'سلسلة 7 أيام', 'maxStreak', 7),
+  metricAch('streak_14', '🔥', 'أسبوعان', 'سلسلة 14 يوم', 'maxStreak', 14),
+  metricAch('streak_21', '🔥', 'ثلاثة أسابيع', 'سلسلة 21 يوم', 'maxStreak', 21),
+  metricAch('streak_30', '🏆', 'بطل', 'سلسلة 30 يوم', 'maxStreak', 30),
+  metricAch('streak_60', '🏆', 'شهران', 'سلسلة 60 يوم', 'maxStreak', 60),
+  metricAch('streak_100', '💎', 'أسطورة', 'سلسلة 100 يوم', 'maxStreak', 100),
+  metricAch('streak_365', '⭐', 'سنة كاملة', 'سلسلة 365 يوم', 'maxStreak', 365),
+  metricAch('total_100', '💯', 'مئة', '100 إكمال', 'totalCompletions', 100),
+  metricAch('total_250', '🎯', 'مئتان وخمسون', '250 إكمال', 'totalCompletions', 250),
+  metricAch('total_500', '🎖️', 'محترف', '500 إكمال', 'totalCompletions', 500),
+  metricAch('total_1000', '👑', 'الملك', '1000 إكمال', 'totalCompletions', 1000),
+  metricAch('total_2000', '🏅', 'ألفان', '2000 إكمال', 'totalCompletions', 2000),
+  metricAch('perfect_day', '✨', 'يوم مثالي', 'أكمل كل عادات اليوم (3 عادات أو أكثر)', 'perfectDays', 1),
+  metricAch('perfect_week', '🌟', 'أسبوع ذهبي', '7 أيام مثالية متتالية', 'perfectRun', 7),
+  metricAch('strong_habit', '💪', 'قوي', 'عادة بقوة 90%+', 'maxStrength', 90),
   { id: 'skip_master', retired: true, icon: '⏭️', title: 'متوازن', desc: 'استخدم تخطي اليوم 5 مرات', check: (s, ctx) => ctx.totalSkips >= 5 },
-  { id: 'journal_keeper', icon: '📝', title: 'كاتب', desc: '10 ملاحظات', check: (s, ctx) => ctx.totalJournals >= 10 },
+  metricAch('journal_keeper', '📝', 'كاتب', '10 ملاحظات', 'totalJournals', 10),
   { id: 'early_bird', icon: '🌅', title: 'مبكر النشاط', desc: 'أكمل قبل 9 صباحاً', check: (s, ctx) => ctx.earlyCompletes >= 1 },
   { id: 'night_owl', retired: true, icon: '🦉', title: 'سهار', desc: 'أكمل بعد 10 مساءً', check: (s, ctx) => ctx.lateCompletes >= 1 },
   { id: 'variety', retired: true, icon: '🎨', title: 'منوّع', desc: '3 ألوان مختلفة', check: (s) => new Set(s.habits.map(h => h.color)).size >= 3 },
-  { id: 'consistent', retired: true, icon: '📅', title: 'منتظم', desc: '10 أيام متتالية بأي عادة', check: (s, ctx) => ctx.maxStreak >= 10 }
+  { id: 'consistent', retired: true, icon: '📅', title: 'منتظم', desc: '10 أيام متتالية بأي عادة', check: (s, ctx) => ctx.maxStreak >= 10 },
+  ...LIFE_TAGS.flatMap(t => LIFE_LEVELS.map(n => metricAch(`life_${t.id}_${n}`, t.icon, `${t.label} ${n} يوم`, `سلسلة ${n} يوم في عادة «${t.label}»`, `tag_${t.id}`, n)))
 ];
 
 const Analytics = {
@@ -1582,7 +1599,9 @@ const Achievements = {
       perfectDays: perfect.count,
       perfectRun: perfect.bestRun,
       earlyCompletes: el.early,
-      lateCompletes: el.late
+      lateCompletes: el.late,
+      habitsStarted: State.habits.filter(h => Object.keys(h.completions).length > 0).length,
+      ...Object.fromEntries(LIFE_TAGS.map(t => ['tag_' + t.id, Math.max(0, ...State.habits.filter(h => h.tag === t.id).map(h => Habits.calculateStreak(h).best))]))
     };
   },
   check(force) {
@@ -1610,7 +1629,8 @@ const Achievements = {
     const ctx = this._buildCtx();
     return ACHIEVEMENTS.filter(a => !a.retired || State.unlockedAchievements.has(a.id)).map(a => ({
       ...a,
-      unlocked: State.unlockedAchievements.has(a.id) || (!a.retired && a.check(State, ctx))
+      unlocked: State.unlockedAchievements.has(a.id) || (!a.retired && a.check(State, ctx)),
+      cur: a.metric ? Math.min(ctx[a.metric] || 0, a.goal) : null
     }));
   }
 };
@@ -2419,13 +2439,18 @@ const UI = {
         <div class="achievement-icon">${a.icon}</div>
         <div class="achievement-title">${a.title}</div>
         <div class="achievement-desc">${a.desc}</div>
+        ${(!a.unlocked && a.metric) ? `<div class="ach-progress"><div class="ach-progress-fill" style="width:${Math.round(a.cur / a.goal * 100)}%"></div></div><div class="achievement-desc">${a.cur} / ${a.goal}</div>` : ''}
       </div>
     `).join('');
+    // الهدف الجاي: أقرب إنجاز مقفول بنسبة تقدّمه
+    const next = all.filter(a => !a.unlocked && a.metric && a.cur > 0).sort((x, y) => (y.cur / y.goal) - (x.cur / x.goal))[0];
+    const nextHtml = next ? `<div class="insight-card" style="padding:16px;"><div class="insight-card-title">الهدف الجاي</div><div style="font-weight:700">${next.icon} ${next.title}</div><div class="achievement-desc">${next.desc}: ${next.cur} / ${next.goal}</div><div class="ach-progress"><div class="ach-progress-fill" style="width:${Math.round(next.cur / next.goal * 100)}%"></div></div></div>` : '';
     this.el('otherView').innerHTML = `<div class="achievements-container">
       <div class="insight-card" style="text-align:center; padding:24px;">
         <div class="insight-hero-number" style="font-size:48px;">${unlocked}/${all.length}</div>
         <div class="insight-hero-label" style="margin-top:8px;">إنجازات مفتوحة</div>
       </div>
+      ${nextHtml}
       <div class="achievements-grid">${cards}</div>
     </div>`;
   },
@@ -2434,7 +2459,7 @@ const UI = {
     return {
       name: '', color: COLORS[1].value, scheduleType: 'daily', weeklyDays: [0,1,2,3,4,5,6], frequency: 3,
       intervalDays: 2, monthDays: [1], hType: 'normal', target: 8, unit: '', stack: '', after: '', tiny: '', identity: '', reminders: [],
-      multi: false, perDay: 1, qMode: 'atLeast', timer: false, startDate: '', itemsText: ''
+      multi: false, perDay: 1, qMode: 'atLeast', timer: false, startDate: '', itemsText: '', tag: ''
     };
   },
   openEditor(habitId) {
@@ -2451,7 +2476,7 @@ const UI = {
         hType: h.hType, target: h.target, unit: h.unit, stack: h.stack, after: h.after || '', tiny: h.tiny || '', identity: h.identity || '', reminders: [...h.reminders],
         multi: h.multi, perDay: h.perDay, qMode: h.qMode, timer: h.timer,
         startDate: DateUtils.format(new Date(h.createdAt)),
-        itemsText: (h.items || []).map(i => i.name).join('\n')
+        itemsText: (h.items || []).map(i => i.name).join('\n'), tag: h.tag || ''
       };
     } else {
       this.el('editorTitle').textContent = 'عادة جديدة';
@@ -2492,10 +2517,11 @@ const UI = {
     this.el('unitPresets').innerHTML = UNIT_PRESETS.map(u => `<button type="button" class="chip" data-unit-preset="${u}">${u}</button>`).join('');
     this.el('checklistInput').value = State.formDraft.itemsText || '';
     this.el('checklistOptions').style.display = State.formDraft.hType === 'normal' ? 'block' : 'none';
+    this.el('tagList').innerHTML = LIFE_TAGS.map(t => `<button type="button" class="chip ${State.formDraft.tag === t.id ? 'check-item on' : ''}" data-tag="${t.id}">${t.icon} ${t.label}</button>`).join('');
     this.el('startDateInput').max = DateUtils.todayStr();
     this.el('startDateInput').value = State.formDraft.startDate || '';
     const dd = State.formDraft;
-    this.el('advancedOptions').open = !!(dd.startDate && State.editingHabitId) || !!(dd.after || dd.stack || dd.tiny || dd.identity);
+    this.el('advancedOptions').open = !!(dd.startDate && State.editingHabitId) || !!(dd.tag || dd.after || dd.stack || dd.tiny || dd.identity);
     this.el('unitInput').value = State.formDraft.unit || '';
     this.el('colorGrid').innerHTML = COLORS.map(c => `<div class="color-swatch ${c.value === State.formDraft.color ? 'selected' : ''}" style="background:${c.value}" data-color="${c.value}"></div>`).join('');
     document.querySelectorAll('#habitTypeSegmented .segmented-btn').forEach(btn => {
@@ -3253,6 +3279,8 @@ const Events = {
       }
       const tplBtn = e.target.closest('[data-template]');
       if (tplBtn) { UI.applyTemplate(tplBtn.dataset.template); return; }
+      const tagBtn = e.target.closest('[data-tag]');
+      if (tagBtn) { UI.collectEditorFields(); State.formDraft.tag = State.formDraft.tag === tagBtn.dataset.tag ? '' : tagBtn.dataset.tag; UI.renderEditor(); return; }
       const unitBtn = e.target.closest('[data-unit-preset]');
       if (unitBtn) { UI.collectEditorFields(); State.formDraft.unit = unitBtn.dataset.unitPreset; UI.renderEditor(); return; }
       const quantInc = e.target.closest('[data-action="quant-inc"]');
