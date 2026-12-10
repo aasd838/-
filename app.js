@@ -272,6 +272,7 @@ const Storage = {
       completions,
       journals: (h.journals && typeof h.journals === 'object') ? h.journals : {},
       times: (h.times && typeof h.times === 'object') ? h.times : {},
+      recordAt: (h.recordAt && typeof h.recordAt === 'object') ? h.recordAt : {},
       // التقدم الجزئي قبل الإكمال بالضغطة، لنرجعه لو أُلغي الإكمال (عادات كمية)
       prevPartial: (h.prevPartial && typeof h.prevPartial === 'object') ? h.prevPartial : {}
     };
@@ -339,7 +340,14 @@ const Storage = {
         // نسخة احتياطية تلقائية من البيانات الحالية قبل الاستبدال
         try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch(e) {}
         State.habits = parsed.habits.map(h => Storage.normalizeHabit(h));
-        if (Array.isArray(parsed.unlockedAchievements)) State.unlockedAchievements = new Set([...State.unlockedAchievements, ...parsed.unlockedAchievements.map(id => ACHIEVEMENT_ID_FIX[id] || id)]);
+        if (Array.isArray(parsed.unlockedAchievements)) {
+          // حكم المجلس: إنجازات الملف تُعاد مراجعتها على البيانات المستوردة — ما لا يتحقق منها يُهمل (لا فتح بملف واحد)
+          const ctx = Achievements._buildCtx();
+          parsed.unlockedAchievements.map(id => ACHIEVEMENT_ID_FIX[id] || id).forEach(id => {
+            const a = ACHIEVEMENTS.find(x => x.id === id);
+            if (a && (a.retired || a.check(State, ctx))) State.unlockedAchievements.add(id);
+          });
+        }
         Storage.applyExtras(parsed);
         Storage.saveNow(); cb(true);
       } catch (err) { cb(false); }
@@ -712,7 +720,8 @@ const Habits = {
       },
       completions: {},
       journals: {},
-      times: {}
+      times: {},
+      recordAt: {}
     };
     // نمرّرها على normalizeHabit ليطبّق قواعد الحقول (التسجيلات المتعددة للعادة العادية فقط وغيرها)
     Object.assign(habit, Storage.normalizeHabit({ ...habit, ...this._optionFields(data) }));
@@ -829,6 +838,7 @@ const Habits = {
       habit.times = habit.times || {};
       if (!habit.times[dateStr]) habit.times[dateStr] = Date.now();
     }
+    this._recordSource(habit, dateStr);
     this._invalidateCache();
     Storage.save();
     return true;
@@ -845,6 +855,7 @@ const Habits = {
         if (!habit.times[dateStr]) habit.times[dateStr] = Date.now();
       }
     }
+    this._recordSource(habit, dateStr);
     this._invalidateCache();
     Storage.save();
     return true;
@@ -979,6 +990,7 @@ const Habits = {
     } else {
       if (wasDone || (valid.length && habit.completions[dateStr] === 'skipped')) { delete habit.completions[dateStr]; if (habit.times) delete habit.times[dateStr]; }
     }
+    this._recordSource(habit, dateStr);
     this._invalidateCache(); Storage.save();
     return { done, justDone: done && !wasDone };
   },
@@ -1027,6 +1039,7 @@ const Habits = {
     arr = arr.concat(dateStr === DateUtils.todayStr() ? Date.now() : -1);
     habit.logs[dateStr] = arr;
     this._syncLogs(habit, dateStr);
+    this._recordSource(habit, dateStr);
     this._invalidateCache(); Storage.save();
     return true;
   },
@@ -1041,6 +1054,7 @@ const Habits = {
     arr.splice(index === undefined ? arr.length - 1 : index, 1);
     habit.logs[dateStr] = arr;
     this._syncLogs(habit, dateStr);
+    this._recordSource(habit, dateStr);
     this._invalidateCache(); Storage.save();
     return true;
   },
@@ -1144,6 +1158,24 @@ const Habits = {
     return 'missed';
   },
   isDoneOn(habit, dateStr) { return this.dayState(habit, dateStr) === 'done'; },
+  // ختم مصدر التسجيل (حكم المجلس — التمييز لا المنع): يُستدعى بعد كل كتابة إكمال من الواجهة.
+  // يوم مكتمل بلا ختم يُختم الآن؛ يوم لم يعد مكتملاً يفقد ختمه ووقته (إصلاح «مبكر النشاط» عند الإلغاء).
+  _recordSource(habit, dateStr) {
+    habit.recordAt = habit.recordAt || {};
+    if (this.dayState(habit, dateStr) === 'done') {
+      if (typeof habit.recordAt[dateStr] !== 'number') habit.recordAt[dateStr] = Date.now();
+    } else {
+      delete habit.recordAt[dateStr];
+      if (habit.times) delete habit.times[dateStr];
+    }
+  },
+  // يوم «مزروع»: خُتم بعد أكثر من 48 ساعة من نهاية يومه. يُستبعد من مقاييس الإنجازات فقط،
+  // ويبقى في السلسلة والقوة والإحصائيات المعروضة (التصحيح الصادق يبقى ممكناً). بلا ختم = صادق.
+  isLateRecord(habit, dateStr) {
+    const r = habit.recordAt && habit.recordAt[dateStr];
+    if (typeof r !== 'number') return false;
+    return r > DateUtils.parse(dateStr).getTime() + 72 * 3600 * 1000;
+  },
   // يوم يدخل في الحساب: مجدول وموجود والعادة ليست في يوم راحة
   countsOn(habit, date) {
     return this.isScheduled(habit, date) && this.existedOn(habit, date) && this.dayState(habit, DateUtils.format(date)) !== 'rest';
@@ -1186,7 +1218,7 @@ const Habits = {
     }
     return real;
   },
-  _computeWeeklyStreak(habit) {
+  _computeWeeklyStreak(habit, honest) {
     const f = habit.schedule.frequency;
     const today = DateUtils.startOfDay(new Date());
     const first = this._weekStart(new Date(habit.createdAt));
@@ -1197,8 +1229,9 @@ const Habits = {
       for (let i = 0; i < 7; i++) {
         const d = DateUtils.addDays(w, i);
         if (d > today) break;
-        const st = this.dayState(habit, DateUtils.format(d));
-        if (st === 'done') n++; else if (st === 'rest') rest++;
+        const ds = DateUtils.format(d);
+        const st = this.dayState(habit, ds);
+        if (st === 'done' && !(honest && this.isLateRecord(habit, ds))) n++; else if (st === 'rest') rest++;
       }
       const createdDay = DateUtils.startOfDay(new Date(habit.createdAt));
       let avail = 0;
@@ -1237,11 +1270,12 @@ const Habits = {
     if (this.isMulti(habit)) return habit.perDay > 1 ? `عادية (${habit.perDay} مرات باليوم)` : 'عادية (أكثر من مرة باليوم)';
     return 'عادية';
   },
-  calculateStreak(habit) {
-    return this._getCached(habit, 'streak', () => this._computeStreak(habit));
+  calculateStreak(habit, honest) {
+    // honest = مقياس الإنجازات (اليوم المزروع ناقص). لا يمر بالكاش حتى لا يلوّث عرض الواجهة
+    return honest ? this._computeStreak(habit, true) : this._getCached(habit, 'streak', () => this._computeStreak(habit));
   },
-  _computeStreak(habit) {
-    if (habit.schedule.type === 'frequency') return this._computeWeeklyStreak(habit);
+  _computeStreak(habit, honest) {
+    if (habit.schedule.type === 'frequency') return this._computeWeeklyStreak(habit, honest);
     const today = DateUtils.startOfDay(new Date());
     const createdDate = DateUtils.startOfDay(new Date(habit.createdAt));
     const startDate = createdDate > today ? today : createdDate;
@@ -1250,7 +1284,8 @@ const Habits = {
       safety++;
       if (this.isScheduled(habit, cursor)) {
         const dateStr = DateUtils.format(cursor);
-        const st = this.dayState(habit, dateStr);
+        let st = this.dayState(habit, dateStr);
+        if (honest && st === 'done' && this.isLateRecord(habit, dateStr)) st = 'missed';
         if (st === 'done') { running++; if (running > best) best = running; }
         else if (st === 'rest' || st === 'pending') { /* محايد: راحة أو اليوم لم ينتهِ */ }
         else { if (running > 0) prevRun = running; running = 0; }
@@ -1263,7 +1298,8 @@ const Habits = {
       if (cursor < startDate) break;
       if (this.isScheduled(habit, cursor)) {
         const dateStr = DateUtils.format(cursor);
-        const st = this.dayState(habit, dateStr);
+        let st = this.dayState(habit, dateStr);
+        if (honest && st === 'done' && this.isLateRecord(habit, dateStr)) st = 'missed';
         if (st === 'done') current++;
         else if (st === 'rest' || st === 'pending') { /* محايد */ }
         else break;
@@ -1273,10 +1309,10 @@ const Habits = {
     // previous: طول آخر سلسلة انقطعت (تستعملها الحديقة: الشجرة تذبل ولا ترجع بذرة من يوم فايت)
     return { current, best, previous: current > 0 ? 0 : prevRun };
   },
-  calculateStrength(habit) {
-    return this._getCached(habit, 'strength', () => this._computeStrength(habit));
+  calculateStrength(habit, honest) {
+    return honest ? this._computeStrength(habit, true) : this._getCached(habit, 'strength', () => this._computeStrength(habit));
   },
-  _computeStrength(habit) {
+  _computeStrength(habit, honest) {
     // نافذة حقيقية ~90 يوماً: وزن اليوم المجدول n = (1-ALPHA)^n. مع 0.075 يصير الوزن أقل من 0.001 عند اليوم ~90.
     // (القيمة القديمة 0.35 كانت تقطع النافذة عند ~17 يوماً مجدولاً رغم الثابت MAX_DAYS = 90)
     const ALPHA = 0.075, MAX_DAYS = 90;
@@ -1290,10 +1326,12 @@ const Habits = {
         const st = this.dayState(habit, dateStr);
         // يوم الراحة واليوم الحالي غير المنجز: محايدان، لا وزن لهما
         if (st !== 'rest' && !(i === 0 && st === 'pending')) {
+          // المصداقية (حكم المجلس): اليوم المزروع (خُتم متأخراً) لا يكسب قوة في مقياس الإنجاز
+          const late = honest && this.isLateRecord(habit, dateStr);
           let score = 0;
-          if (st === 'done') score = 1;
-          else if (habit.hType === 'quant' && habit.qMode !== 'atMost' && typeof status === 'number') score = Math.min(1, status / habit.target);
-          else if (habit.hType === 'normal' && habit.multi && habit.perDay > 1) score = Math.min(1, Habits.logCount(habit, dateStr) / habit.perDay);
+          if (st === 'done' && !late) score = 1;
+          else if (!late && habit.hType === 'quant' && habit.qMode !== 'atMost' && typeof status === 'number') score = Math.min(1, status / habit.target);
+          else if (!late && habit.hType === 'normal' && habit.multi && habit.perDay > 1) score = Math.min(1, Habits.logCount(habit, dateStr) / habit.perDay);
           weightedSum += weight * score;
           totalWeight += weight;
           weight *= (1 - ALPHA);
@@ -1320,10 +1358,13 @@ const Habits = {
     });
     return { scheduled, done, rest, pending: scheduled - done, percent: scheduled ? Math.round((done / scheduled) * 100) : 0 };
   },
-  totalCompletions() {
+  totalCompletions(honest) {
     let total = 0, skips = 0;
     State.habits.forEach(h => {
-      Object.values(h.completions).forEach(s => {
+      Object.keys(h.completions).forEach(d => {
+        const s = h.completions[d];
+        // المصداقية (حكم المجلس): إنجازات الإكمال التراكمي تحسب الأيام المجدولة فقط وتستبعد المزروع
+        if (honest && s !== 'skipped' && (!this.isScheduled(h, DateUtils.parse(d)) || this.isLateRecord(h, d))) return;
         if (s === 'completed' || (typeof s === 'number' && this.quantDone(h, s))) total++;
         if (s === 'skipped') skips++;
       });
@@ -1331,26 +1372,36 @@ const Habits = {
     return { total, skips };
   },
   totalJournals() {
-    let total = 0;
-    State.habits.forEach(h => { if (h.journals) total += Object.keys(h.journals).length; });
-    return total;
+    // حكم المجلس: أيام مميزة فيها ملاحظة غير فارغة، لا عدداً خاماً (يومان بدفترين كانا يُحسبان ٢)
+    const days = new Set();
+    State.habits.forEach(h => {
+      if (h.journals) Object.keys(h.journals).forEach(d => { if (typeof h.journals[d] === 'string' && h.journals[d].trim()) days.add(d); });
+    });
+    return days.size;
   },
-  bestStreakAcross() {
+  bestStreakAcross(honest) {
     let best = 0, max = 0;
     State.habits.forEach(h => {
-      const s = this.calculateStreak(h);
+      const s = this.calculateStreak(h, honest);
       if (s.best > best) best = s.best;
       if (s.current > max) max = s.current;
     });
     return { best, current: max };
   },
   maxStrength() {
+    // حكم المجلس (إصلاح «قوي» — الإصلاح في المقام): الإنجاز يتطلب عادة عمرها 14 يوماً منقضية على الأقل
+    // (على المنقضي لا المجدول حتى لا تُستبعد العادة الأسبوعية — شرط QA)، وقوة محسوبة بلا أيام مزروعة
     let max = 0;
-    State.habits.forEach(h => { const s = this.calculateStrength(h); if (s > max) max = s; });
+    const now = Date.now();
+    State.habits.forEach(h => {
+      if (now - new Date(h.createdAt).getTime() < 14 * 24 * 3600 * 1000) return;
+      const s = this.calculateStrength(h, true);
+      if (s > max) max = s;
+    });
     return max;
   },
   // يرجع { count, bestRun }: عدد الأيام المثالية وأطول تتابع منها
-  perfectDayStats() {
+  perfectDayStats(honest) {
     const dayMap = {};
     State.habits.forEach(h => {
       const created = DateUtils.startOfDay(new Date(h.createdAt));
@@ -1362,7 +1413,7 @@ const Habits = {
           const dateStr = DateUtils.format(cursor);
           if (!dayMap[dateStr]) dayMap[dateStr] = { scheduled: 0, done: 0 };
           dayMap[dateStr].scheduled++;
-          if (this.isDoneOn(h, dateStr)) dayMap[dateStr].done++;
+          if (this.isDoneOn(h, dateStr) && !(honest && this.isLateRecord(h, dateStr))) dayMap[dateStr].done++;
         }
         cursor = DateUtils.addDays(cursor, 1);
       }
@@ -1380,11 +1431,14 @@ const Habits = {
   },
   // إصلاح: كانت تُعيد 0 دائمًا — الآن تُحسب فعليًا من خريطة الأوقات
   earlyLateCompletes() {
+    // حكم المجلس (إصلاح «مبكر النشاط» في مسار القراءة): الاشتقاق من تقاطع الوقت والإكمال الفعلي —
+    // سجل الوقت اليتيم (بعد إلغاء الإكمال) واليوم المزروع لا يُحسبان
     let early = 0, late = 0;
     State.habits.forEach(h => {
       if (!h.times) return;
-      Object.values(h.times).forEach(ts => {
-        const hour = new Date(ts).getHours();
+      Object.keys(h.times).forEach(d => {
+        if (this.dayState(h, d) !== 'done' || this.isLateRecord(h, d)) return;
+        const hour = new Date(h.times[d]).getHours();
         if (hour < 9) early++;
         else if (hour >= 22) late++;
       });
@@ -1500,22 +1554,31 @@ const Notifications = {
 05 - التحليلات، الحديقة، الإنجازات، مشاركة الصورة
 ============================================================ */
 // retired: إنجاز متقاعد (يكافئ سلوكاً ضعيفاً أو مكرر). ما يُفتح من جديد ويظل ظاهراً لمن فتحه
+// إنجازات مقياسية (حكم المجلس): metric = حقل في سياق الإنجازات و goal = الهدف، و check يُشتق منهما — مصدر واحد
+const metricAch = (id, icon, title, desc, metric, goal) => ({ id, icon, title, desc, metric, goal, check: (s, ctx) => ctx[metric] >= goal });
+
 const ACHIEVEMENTS = [
-  { id: 'first_habit', icon: '🌱', title: 'البداية', desc: 'أضف عادتك الأولى', check: (s) => s.habits.length >= 1 },
-  { id: 'five_habits', icon: '📚', title: 'مكتبة', desc: '5 عادات بدأت تسجل فيها', check: (s) => s.habits.filter(h => Object.keys(h.completions).length > 0).length >= 5 },
-  { id: 'streak_7', icon: '🔥', title: 'أسبوع كامل', desc: 'سلسلة 7 أيام', check: (s, ctx) => ctx.maxStreak >= 7 },
-  { id: 'streak_30', icon: '🏆', title: 'بطل', desc: 'سلسلة 30 يوم', check: (s, ctx) => ctx.maxStreak >= 30 },
-  { id: 'streak_100', icon: '💎', title: 'أسطورة', desc: 'سلسلة 100 يوم', check: (s, ctx) => ctx.maxStreak >= 100 },
-  { id: 'streak_365', icon: '⭐', title: 'سنة كاملة', desc: 'سلسلة 365 يوم', check: (s, ctx) => ctx.maxStreak >= 365 },
-  { id: 'total_100', icon: '💯', title: 'مئة', desc: '100 إكمال', check: (s, ctx) => ctx.totalCompletions >= 100 },
-  { id: 'total_500', icon: '🎖️', title: 'محترف', desc: '500 إكمال', check: (s, ctx) => ctx.totalCompletions >= 500 },
-  { id: 'total_1000', icon: '👑', title: 'الملك', desc: '1000 إكمال', check: (s, ctx) => ctx.totalCompletions >= 1000 },
-  { id: 'perfect_day', icon: '✨', title: 'يوم مثالي', desc: 'أكمل كل عادات اليوم (3 عادات أو أكثر)', check: (s, ctx) => ctx.perfectDays >= 1 },
-  { id: 'perfect_week', icon: '🌟', title: 'أسبوع ذهبي', desc: '7 أيام مثالية متتالية', check: (s, ctx) => ctx.perfectRun >= 7 },
-  { id: 'strong_habit', icon: '💪', title: 'قوي', desc: 'عادة بقوة 90%+', check: (s, ctx) => ctx.maxStrength >= 90 },
+  metricAch('first_habit', '🌱', 'البداية', 'أضف عادتك الأولى', 'habitsCount', 1),
+  metricAch('five_habits', '📚', 'مكتبة', '5 عادات بدأت تسجل فيها', 'habitsStarted', 5),
+  metricAch('streak_7', '🔥', 'أسبوع كامل', 'سلسلة 7 أيام', 'maxStreak', 7),
+  metricAch('streak_14', '🔥', 'أسبوعان', 'سلسلة 14 يوم', 'maxStreak', 14),
+  metricAch('streak_21', '🔥', 'ثلاثة أسابيع', 'سلسلة 21 يوم', 'maxStreak', 21),
+  metricAch('streak_30', '🏆', 'بطل', 'سلسلة 30 يوم', 'maxStreak', 30),
+  metricAch('streak_60', '🏆', 'شهران', 'سلسلة 60 يوم', 'maxStreak', 60),
+  metricAch('streak_100', '💎', 'أسطورة', 'سلسلة 100 يوم', 'maxStreak', 100),
+  metricAch('streak_365', '⭐', 'سنة كاملة', 'سلسلة 365 يوم', 'maxStreak', 365),
+  metricAch('total_100', '💯', 'مئة', '100 إكمال', 'totalCompletions', 100),
+  metricAch('total_250', '🎯', 'مئتان وخمسون', '250 إكمال', 'totalCompletions', 250),
+  metricAch('total_500', '🎖️', 'محترف', '500 إكمال', 'totalCompletions', 500),
+  metricAch('total_1000', '👑', 'الملك', '1000 إكمال', 'totalCompletions', 1000),
+  metricAch('total_2000', '🏅', 'ألفان', '2000 إكمال', 'totalCompletions', 2000),
+  metricAch('perfect_day', '✨', 'يوم مثالي', 'أكمل كل عادات اليوم (3 عادات أو أكثر)', 'perfectDays', 1),
+  // حكم المجلس: الأسبوع الذهبي بالإجمالي (نموذج Duolingo) لا بالتتابع — يوم الراحة المحايد لا يكسره
+  metricAch('perfect_week', '🌟', 'أسبوع ذهبي', '7 أيام مثالية مجموعها', 'perfectDays', 7),
+  metricAch('strong_habit', '💪', 'قوي', 'عادة عمرها 14+ يوم بقوة 90%+', 'maxStrength', 90),
   { id: 'skip_master', retired: true, icon: '⏭️', title: 'متوازن', desc: 'استخدم تخطي اليوم 5 مرات', check: (s, ctx) => ctx.totalSkips >= 5 },
-  { id: 'journal_keeper', icon: '📝', title: 'كاتب', desc: '10 ملاحظات', check: (s, ctx) => ctx.totalJournals >= 10 },
-  { id: 'early_bird', icon: '🌅', title: 'مبكر النشاط', desc: 'أكمل قبل 9 صباحاً', check: (s, ctx) => ctx.earlyCompletes >= 1 },
+  metricAch('journal_keeper', '📝', 'كاتب', 'ملاحظات في 10 أيام مختلفة', 'totalJournals', 10),
+  metricAch('early_bird', '🌅', 'مبكر النشاط', 'أكمل قبل 9 صباحاً', 'earlyCompletes', 1),
   { id: 'night_owl', retired: true, icon: '🦉', title: 'سهار', desc: 'أكمل بعد 10 مساءً', check: (s, ctx) => ctx.lateCompletes >= 1 },
   { id: 'variety', retired: true, icon: '🎨', title: 'منوّع', desc: '3 ألوان مختلفة', check: (s) => new Set(s.habits.map(h => h.color)).size >= 3 },
   { id: 'consistent', retired: true, icon: '📅', title: 'منتظم', desc: '10 أيام متتالية بأي عادة', check: (s, ctx) => ctx.maxStreak >= 10 }
@@ -1660,11 +1723,15 @@ const Garden = {
 const Achievements = {
   _lastCheck: 0,
   _buildCtx() {
-    const total = Habits.totalCompletions();
-    const bestStreak = Habits.bestStreakAcross();
+    // المصداقية (حكم المجلس): كل مقاييس الإنجازات تستبعد التسجيل المزروع (خُتم بعد 48+ ساعة من نهاية يومه)
+    const total = Habits.totalCompletions(true);
+    const bestStreak = Habits.bestStreakAcross(true);
     const el = Habits.earlyLateCompletes();
-    const perfect = Habits.perfectDayStats();
+    const perfect = Habits.perfectDayStats(true);
     return {
+      habitsCount: State.habits.length,
+      // «بدأت تسجل فيها»: إكمال حقيقي في يوم مجدول (حكم المجلس: نشاط حقيقي لا زرع)
+      habitsStarted: State.habits.filter(h => Object.keys(h.completions).some(d => Habits.isDoneOn(h, d) && Habits.isScheduled(h, DateUtils.parse(d)) && !Habits.isLateRecord(h, d))).length,
       // إصلاح: استخدام أطول سلسلة (best) بدل الحالية فقط
       maxStreak: bestStreak.best,
       totalCompletions: total.total,
@@ -1672,7 +1739,6 @@ const Achievements = {
       totalJournals: Habits.totalJournals(),
       maxStrength: Habits.maxStrength(),
       perfectDays: perfect.count,
-      perfectRun: perfect.bestRun,
       earlyCompletes: el.early,
       lateCompletes: el.late
     };
@@ -1702,7 +1768,8 @@ const Achievements = {
     const ctx = this._buildCtx();
     return ACHIEVEMENTS.filter(a => !a.retired || State.unlockedAchievements.has(a.id)).map(a => ({
       ...a,
-      unlocked: State.unlockedAchievements.has(a.id) || (!a.retired && a.check(State, ctx))
+      unlocked: State.unlockedAchievements.has(a.id) || (!a.retired && a.check(State, ctx)),
+      cur: a.metric ? Math.min(ctx[a.metric] || 0, a.goal) : null
     }));
   }
 };
@@ -2513,13 +2580,18 @@ const UI = {
         <div class="achievement-icon">${a.icon}</div>
         <div class="achievement-title">${a.title}</div>
         <div class="achievement-desc">${a.desc}</div>
+        ${(!a.unlocked && a.metric) ? `<div class="ach-progress"><div class="ach-progress-fill" style="width:${Math.round(a.cur / a.goal * 100)}%"></div></div><div class="achievement-desc">${a.cur} / ${a.goal}</div>` : ''}
       </div>
     `).join('');
+    // الهدف الجاي (حكم المجلس): أقرب إنجاز مقفول بنسبة تقدّمه — الجهد يتضاعف قرب هدف مرئي
+    const next = all.filter(a => !a.unlocked && a.metric && a.cur > 0).sort((x, y) => (y.cur / y.goal) - (x.cur / x.goal))[0];
+    const nextHtml = next ? `<div class="insight-card" style="padding:16px;"><div class="insight-card-title">الهدف الجاي</div><div style="font-weight:700">${next.icon} ${next.title}</div><div class="achievement-desc">${next.desc}: ${next.cur} / ${next.goal}</div><div class="ach-progress"><div class="ach-progress-fill" style="width:${Math.round(next.cur / next.goal * 100)}%"></div></div></div>` : '';
     this.el('otherView').innerHTML = `<div class="achievements-container">
       <div class="insight-card" style="text-align:center; padding:24px;">
         <div class="insight-hero-number" style="font-size:48px;">${unlocked}/${all.length}</div>
         <div class="insight-hero-label" style="margin-top:8px;">إنجازات مفتوحة</div>
       </div>
+      ${nextHtml}
       <div class="achievements-grid">${cards}</div>
     </div>`;
   },
@@ -3590,7 +3662,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const upd = async () => { let ok = false; try { const r = await navigator.serviceWorker.getRegistration(); ok = !!(r && r.active) && !!(await caches.keys()).length; } catch (e) {} el.textContent = ok ? 'مُفعّل' : 'غير مفعّل'; };
   upd(); setTimeout(upd, 3000);
 });
-window.HabitsApp = { State, Storage, UI, Lock, Ics, Install, Notifications, Habits, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
+window.HabitsApp = { State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
 
 /* DOMContentLoaded: التهيئة الأولى */
 window.addEventListener('DOMContentLoaded', function() {
