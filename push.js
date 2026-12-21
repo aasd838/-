@@ -21,8 +21,8 @@ const Push = {
     const out = [];
     // الخادم يفهم أيام الأسبوع فقط. جداول «كل N أيام» و«أيام الشهر» تبقى تذكيراتها محلية (والتطبيق مفتوح)
     // حتى لا يصل إشعار في يوم غير مجدول
-    State.habits.filter(h => h.reminders && h.reminders.length && !Habits.isPaused(h) && h.schedule.type !== 'interval' && h.schedule.type !== 'monthdays').forEach(h => {
-      h.reminders.forEach((time, i) => {
+    State.habits.filter(h => Habits.reminderTimes(h).length && !Habits.isPaused(h) && h.schedule.type !== 'interval' && h.schedule.type !== 'monthdays').forEach(h => {
+      Habits.reminderTimes(h).forEach((time, i) => {
         out.push({
           id: i === 0 ? String(h.id) : String(h.id) + '_r' + i, name: h.name, time,
           days: h.schedule && h.schedule.type === 'weekly' ? h.schedule.days : null,

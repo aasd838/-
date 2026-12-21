@@ -37,6 +37,10 @@ const Sync = {
     try {
       // حماية: لو جهاز آخر كتب نسخة أحدث على السحابة، ما نكتب فوقها بدون سؤال
       const cur = await this.call('GET');
+      if (Number(cur?.data?.version || cur?.data?.schemaVersion) > SCHEMA_VERSION) {
+        if (!silent) UI.toast('النسخة السحابية من إصدار أحدث. حدّث التطبيق أولاً.','error');
+        return;
+      }
       if (cur && cur.exists && s.last && cur.updatedAt > s.last) {
         if (silent) { if (!this._warned) { this._warned = true; UI.toast('في نسخة أحدث على السحابة من جهاز آخر. اضغط «استعادة من السحابة» أولاً', 'error'); } return; }
         if (!confirm('في نسخة أحدث على السحابة من جهاز آخر. الكتابة فوقها ستضيّعها. كتابة فوقها؟')) return;
@@ -56,6 +60,7 @@ const Sync = {
     try {
       const j = await this.call('GET');
       if (!j.exists) { UI.toast('ما في نسخة بهذا المفتاح', 'error'); return; }
+      if (Number(j.data?.version || j.data?.schemaVersion) > SCHEMA_VERSION) { UI.toast('النسخة السحابية من إصدار أحدث. حدّث التطبيق أولاً.','error'); return; }
       if (!skipConfirm && !confirm('الاستعادة ستستبدل بياناتك الحالية. سنحفظ نسخة احتياطية منها أولاً. متابعة؟')) return;
       try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch (e) {}
       const d = j.data;

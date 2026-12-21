@@ -22,7 +22,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="styles.css?b=42">
+<link rel="stylesheet" href="styles.css?b=43">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -121,67 +121,19 @@
       <label class="modal-label" for="habitNameInput">اسم العادة</label>
       <input type="text" class="text-input" id="habitNameInput" placeholder="مثال: قراءة 20 دقيقة" maxlength="60">
     </div>
-    <div class="modal-section" id="templatesSection">
-      <div class="modal-label">قوالب جاهزة</div>
-      <div class="chip-row" id="templatesList"></div>
-    </div>
+    <details id="templatesSection" class="modal-advanced">
+      <summary>قوالب جاهزة</summary>
+      <div class="modal-section chip-row" id="templatesList"></div>
+    </details>
     <div class="modal-section">
       <div class="modal-label">نوع العادة</div>
       <div class="segmented" id="habitTypeSegmented" role="group" aria-label="نوع العادة">
         <button class="segmented-btn active" data-htype="normal">عادية</button>
         <button class="segmented-btn" data-htype="quant">كمية</button>
         <button class="segmented-btn" data-htype="negative">سلبية</button>
+        <button class="segmented-btn" data-htype="window">نافذة زمنية</button>
+        <button class="segmented-btn" data-htype="routine">روتين</button>
       </div>
-    </div>
-    <div class="modal-section" id="checklistOptions">
-      <label class="modal-label" for="checklistInput">بنود القائمة — اختياري</label>
-      <textarea class="text-input" id="checklistInput" rows="3" placeholder="بند في كل سطر، مثال:&#10;الفجر&#10;الظهر"></textarea>
-      <div class="field-hint">اليوم يكتمل لما تؤشّر كل البنود. لو كتبت بنود، «تسجيل أكثر من مرة» ما بيشتغل.</div>
-    </div>
-    <div class="modal-section" id="multiOptions">
-      <div class="settings-row-inline">
-        <div class="settings-row-text">
-          <div class="modal-label" style="margin:0;">تسجيل أكثر من مرة في اليوم</div>
-          <div class="setting-hint">مثلاً مشي الصباح ومشي بعد المغرب</div>
-        </div>
-        <button type="button" class="reminder-toggle" id="multiToggle" role="switch" aria-checked="false" aria-label="تسجيل أكثر من مرة في اليوم"></button>
-      </div>
-      <div id="perDayOptions" style="display:none; margin-top:12px;">
-        <div class="modal-label">كم مرة تكمّل اليوم؟</div>
-        <div class="stepper">
-          <button type="button" class="stepper-btn" id="perDayMinus">−</button>
-          <div><span class="stepper-value" id="perDayValue">1</span> <span class="stepper-unit">مرة</span></div>
-          <button type="button" class="stepper-btn" id="perDayPlus">+</button>
-        </div>
-        <div class="setting-hint" id="perDayHint"></div>
-      </div>
-    </div>
-    <div class="modal-section" id="quantOptions" style="display:none">
-      <div class="modal-label">نوع الهدف</div>
-      <div class="segmented" id="qModeSegmented" role="group" aria-label="نوع الهدف" style="margin-bottom:12px;">
-        <button class="segmented-btn active" data-qmode="atLeast">على الأقل</button>
-        <button class="segmented-btn" data-qmode="atMost">على الأكثر</button>
-      </div>
-      <div class="modal-label" id="targetLabel">الهدف اليومي</div>
-      <div class="stepper">
-        <button type="button" class="stepper-btn" id="targetMinus">−</button>
-        <div><span class="stepper-value" id="targetValue">8</span> <span class="stepper-unit" id="targetUnit">أكواب</span></div>
-        <button type="button" class="stepper-btn" id="targetPlus">+</button>
-      </div>
-      <label class="modal-label" for="unitInput" style="margin-top:12px;">وحدة القياس</label>
-      <input type="text" class="text-input" id="unitInput" placeholder="مثال: أكواب، صفحات، دقائق">
-      <div class="chip-row" id="unitPresets"></div>
-      <div class="settings-row-inline" id="timerRow" style="margin-top:12px;">
-        <div class="settings-row-text">
-          <div class="modal-label" style="margin:0;">مؤقت</div>
-          <div class="setting-hint">زر بدء وإيقاف يسجّل الدقائق تلقائياً</div>
-        </div>
-        <button type="button" class="reminder-toggle" id="timerToggle" role="switch" aria-checked="false" aria-label="مؤقت"></button>
-      </div>
-    </div>
-    <div class="modal-section">
-      <div class="modal-label">اللون</div>
-      <div class="color-grid" id="colorGrid" role="group" aria-label="لون العادة"></div>
     </div>
     <div class="modal-section">
       <div class="modal-label">التكرار</div>
@@ -217,8 +169,86 @@
         <button type="button" class="stepper-btn" id="freqPlus">+</button>
       </div>
     </div>
+    <div class="modal-section" id="quantOptions" style="display:none">
+      <div class="modal-label">نوع الهدف</div>
+      <div class="segmented" id="qModeSegmented" role="group" aria-label="نوع الهدف" style="margin-bottom:12px;">
+        <button class="segmented-btn active" data-qmode="atLeast">على الأقل</button>
+        <button class="segmented-btn" data-qmode="atMost">على الأكثر</button>
+      </div>
+      <div class="modal-label" id="targetLabel">الهدف اليومي</div>
+      <div class="stepper">
+        <button type="button" class="stepper-btn" id="targetMinus">−</button>
+        <div><span class="stepper-value" id="targetValue">8</span> <span class="stepper-unit" id="targetUnit">أكواب</span></div>
+        <button type="button" class="stepper-btn" id="targetPlus">+</button>
+      </div>
+      <label class="modal-label" for="unitInput" style="margin-top:12px;">وحدة القياس</label>
+      <input type="text" class="text-input" id="unitInput" placeholder="مثال: أكواب، صفحات، دقائق">
+      <div class="chip-row" id="unitPresets"></div>
+      <div class="settings-row-inline" id="timerRow" style="margin-top:12px;">
+        <div class="settings-row-text">
+          <div class="modal-label" style="margin:0;">مؤقت</div>
+          <div class="setting-hint">زر بدء وإيقاف يسجّل الدقائق تلقائياً</div>
+        </div>
+        <button type="button" class="reminder-toggle" id="timerToggle" role="switch" aria-checked="false" aria-label="مؤقت"></button>
+      </div>
+      <div id="rampRow">
+        <label class="modal-label" for="rampInput">زيادة الهدف بعد أسبوع ناجح — اختياري</label>
+        <input id="rampInput" class="text-input" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="0 = بدون زيادة">
+      </div>
+    </div>
+    <div class="modal-section" id="negativeOptions" hidden>
+      <label class="modal-label" for="triggerInput">متى تضعف؟ — اختياري</label>
+      <input id="triggerInput" class="text-input" maxlength="120" placeholder="مثال: بعد العشاء لما أملّ">
+      <label class="modal-label spaced-label" for="alternativeInput">البديل الفوري — اختياري</label>
+      <input id="alternativeInput" class="text-input" maxlength="120" placeholder="مثال: أشرب كوب ماء وأقرأ صفحتين">
+      <label class="modal-label spaced-label" for="taperInput">أيام الزلّة المسموحة هذا الأسبوع — اختياري</label>
+      <input id="taperInput" class="text-input" type="number" min="0" max="7" step="1" inputmode="numeric" placeholder="اتركه فاضي للإقلاع المباشر">
+      <div class="field-hint">الحد ينقص يوماً كل أسبوع حتى الصفر. الزلّة تبقى مسجلة وما تُحسب مقاومة.</div>
+    </div>
+    <div class="modal-section" id="windowOptions" hidden>
+      <label class="modal-label" for="windowFrom">من</label><input id="windowFrom" class="text-input" type="time" value="06:00">
+      <label class="modal-label spaced-label" for="windowTo">إلى</label><input id="windowTo" class="text-input" type="time" value="08:00">
+      <label class="window-reminder"><input id="windowReminder" type="checkbox"> ذكّرني أول النافذة</label>
+      <div class="field-hint">لو وقت النهاية أصغر من البداية، النافذة تمتد لليوم التالي.</div>
+    </div>
+    <div class="modal-section" id="routineOptions" hidden>
+      <label class="modal-label" for="routineInput">خطوات الروتين</label>
+      <textarea class="text-input" id="routineInput" rows="3" placeholder="خطوة في كل سطر"></textarea>
+      <div class="field-hint">الروتين يكتمل لما تسجّل كل الخطوات.</div>
+    </div>
     <details class="modal-advanced" id="advancedOptions">
-    <summary>خيارات متقدمة</summary>
+    <summary>تعزيز العادة وخيارات متقدمة</summary>
+    <div class="modal-section" id="checklistOptions">
+      <label class="modal-label" for="checklistInput">بنود القائمة — اختياري</label>
+      <textarea class="text-input" id="checklistInput" rows="3" placeholder="بند في كل سطر، مثال:&#10;الفجر&#10;الظهر"></textarea>
+      <div class="field-hint">اليوم يكتمل لما تؤشّر كل البنود. لو كتبت بنود، «تسجيل أكثر من مرة» ما بيشتغل.</div>
+    </div>
+    <div class="modal-section" id="multiOptions">
+      <div class="settings-row-inline">
+        <div class="settings-row-text">
+          <div class="modal-label" style="margin:0;">تسجيل أكثر من مرة في اليوم</div>
+          <div class="setting-hint">مثلاً مشي الصباح ومشي بعد المغرب</div>
+        </div>
+        <button type="button" class="reminder-toggle" id="multiToggle" role="switch" aria-checked="false" aria-label="تسجيل أكثر من مرة في اليوم"></button>
+      </div>
+      <div id="perDayOptions" style="display:none; margin-top:12px;">
+        <div class="modal-label">كم مرة تكمّل اليوم؟</div>
+        <div class="stepper">
+          <button type="button" class="stepper-btn" id="perDayMinus">−</button>
+          <div><span class="stepper-value" id="perDayValue">1</span> <span class="stepper-unit">مرة</span></div>
+          <button type="button" class="stepper-btn" id="perDayPlus">+</button>
+        </div>
+        <div class="setting-hint" id="perDayHint"></div>
+      </div>
+    </div>
+    <div class="modal-section">
+      <div class="modal-label">اللون</div>
+      <div class="color-grid" id="colorGrid" role="group" aria-label="لون العادة"></div>
+    </div>
+    <div class="modal-section" id="energyOptions">
+      <label class="modal-label" for="energyInput">الطاقة المطلوبة</label>
+      <select id="energyInput" class="text-input"><option value="1">خفيفة ⚡</option><option value="2">متوسطة ⚡⚡</option><option value="3">عالية ⚡⚡⚡</option></select>
+    </div>
     <div class="modal-section">
       <label class="modal-label" for="startDateInput">تاريخ البداية — اختياري</label>
       <input type="date" class="text-input" id="startDateInput">
@@ -242,15 +272,24 @@
       <input type="text" class="text-input" id="identityInput" maxlength="120" placeholder="مثال: أنا شخص يقرأ كل يوم">
     </div>
     </details>
+    <details class="modal-advanced" id="reminderOptions"><summary>التذكيرات — اختياري</summary>
     <div class="modal-section">
-      <div class="modal-label">التذكيرات — اختياري (حتى 6 في اليوم)</div>
+      <div class="modal-label">حتى 6 تذكيرات في اليوم</div>
       <div id="reminderList"></div>
       <button type="button" class="reminder-add" id="reminderAdd">＋ إضافة تذكير</button>
       <div id="reminderHint" style="font-size:var(--fs-xs);color:var(--text-2);margin-top:6px;">عشان يوصلك التذكير، بنطلب منك إذن الإشعارات لما تحفظ العادة.</div>
     </div>
+    </details>
     <div class="modal-section" id="deleteSection" style="display:none">
       <button type="button" class="modal-btn danger" id="editorDelete" style="width:100%; text-align:center; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600;">حذف العادة</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="responseOverlay" role="dialog" aria-modal="true" aria-labelledby="responseTitle">
+  <div class="modal" role="document">
+    <div class="modal-header"><button type="button" class="modal-btn muted" id="responseClose">إغلاق</button><div class="modal-title" id="responseTitle"></div></div>
+    <div class="modal-section" id="responseBody"></div>
   </div>
 </div>
 
@@ -519,11 +558,11 @@
   <span id="toastText"></span>
 </div>
 
-<script src="app.js?b=42"></script>
-<script src="qr.js?b=42"></script>
-<script src="version.js?b=42"></script>
-<script src="sync.js?b=42"></script>
-<script src="push.js?b=42"></script>
-<script src="boot.js?b=42"></script>
+<script src="app.js?b=43"></script>
+<script src="qr.js?b=43"></script>
+<script src="version.js?b=43"></script>
+<script src="sync.js?b=43"></script>
+<script src="push.js?b=43"></script>
+<script src="boot.js?b=43"></script>
 </body>
 </html>
