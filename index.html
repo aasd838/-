@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-d287d7acf35afdebf6cc">
+<html lang="ar" dir="rtl" data-release-build="release-d03acdc061eb004244f6">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -10,19 +10,19 @@
 <meta name="theme-color" content="#EDF6EF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C201B" media="(prefers-color-scheme: dark)">
 <title>عاداتي برو — متتبع العادات الاحترافي</title>
-<meta name="description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح مع إحصائيات متقدمة وملخص أسبوعي">
-<meta name="keywords" content="عادات, تتبع العادات, إنتاجية, تطوير الذات, روتين يومي, عاداتي برو">
+<meta name="description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء عادات ثابتة مع إحصائيات متقدمة وملخص أسبوعي">
+<meta name="keywords" content="عادات, تتبع العادات, إنتاجية, تطوير الذات, عاداتي برو">
 <meta name="author" content="عاداتي برو">
 <meta name="robots" content="noindex, nofollow">
 <meta property="og:type" content="website">
 <meta property="og:title" content="عاداتي برو — متتبع العادات الاحترافي">
-<meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح">
+<meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء عادات ثابتة">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-d287d7acf35afdebf6cc-manifest.webmanifest">
-<link rel="icon" href="release-d287d7acf35afdebf6cc-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-d287d7acf35afdebf6cc-icon-180.png">
-<link rel="stylesheet" href="release-d287d7acf35afdebf6cc-styles.css">
+<link rel="manifest" href="release-d03acdc061eb004244f6-manifest.webmanifest">
+<link rel="icon" href="release-d03acdc061eb004244f6-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-d03acdc061eb004244f6-icon-180.png">
+<link rel="stylesheet" href="release-d03acdc061eb004244f6-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -150,7 +150,6 @@
         <button type="button" class="segmented-btn" data-htype="quant">كمية</button>
         <button type="button" class="segmented-btn" data-htype="negative">سلبية</button>
         <button type="button" class="segmented-btn" data-htype="window">نافذة زمنية</button>
-        <button type="button" class="segmented-btn" data-htype="routine">روتين</button>
       </div>
     </div>
     <section class="modal-section editor-type" id="negativeOptions" hidden aria-labelledby="resistanceTitle">
@@ -235,12 +234,6 @@
       <label class="modal-label spaced-label" for="windowTo">إلى</label><input id="windowTo" class="text-input" type="time" value="08:00">
       <label class="window-reminder"><input id="windowReminder" type="checkbox"> ذكّرني أول النافذة</label>
       <div class="field-hint">إذا كان وقت النهاية أسبق من وقت البداية، تمتد النافذة إلى اليوم التالي.</div>
-    </section>
-    <section class="modal-section editor-type" id="routineOptions" hidden aria-labelledby="routineTitle">
-      <h3 id="routineTitle">إعدادات الروتين</h3>
-      <label class="modal-label" for="routineInput">خطوات الروتين</label>
-      <textarea class="text-input" id="routineInput" rows="3" placeholder="خطوة في كل سطر"></textarea>
-      <div class="field-hint">يكتمل الروتين عند تسجيل جميع الخطوات.</div>
     </section>
     <details class="modal-advanced" id="advancedOptions">
     <summary>خيارات العادة العادية المتقدمة</summary>
@@ -355,8 +348,8 @@
       <div class="stat-box"><div class="stat-value" id="statBest">0</div><div class="stat-label">أطول سلسلة</div></div>
       <div class="stat-box"><div class="stat-value" id="statStrength" style="color:var(--accent)">0%</div><div class="stat-label">قوة العادة</div></div>
     </div>
-    <button type="button" id="routineHistoryFromDetail" class="rh-entry" data-routine-history="" aria-haspopup="dialog" hidden>
-      <span>سجل وإحصائيات الخطوات</span><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    <button type="button" id="itemHistoryFromDetail" class="rh-entry" data-item-history="" aria-haspopup="dialog" hidden>
+      <span>سجل وإحصائيات البنود</span><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
     </button>
     <div class="heatmap-section">
       <div class="section-header"><div class="section-title">آخر 3 أشهر</div></div>
@@ -394,7 +387,7 @@
 </div>
 
 <!-- Settings Modal -->
-<div class="modal-overlay" id="routineOverlay" role="dialog" aria-modal="true" aria-labelledby="rtName">
+<div class="modal-overlay" id="linkedSessionOverlay" role="dialog" aria-modal="true" aria-labelledby="rtName">
   <div class="modal" role="document">
     <div class="modal-handle"></div>
     <div class="modal-header">
@@ -406,8 +399,8 @@
       <div class="rt-name" id="rtName"></div>
       <div class="rt-tiny" id="rtTiny"></div>
       <div class="rt-time" id="rtTime" dir="ltr" role="timer" aria-live="off">02:00</div>
-      <button type="button" class="routine-start" id="rtDone">تم ✓ انتقل إلى الخطوة التالية</button>
-      <button type="button" class="modal-btn muted rt-skip" id="rtSkip">تخطَّ هذه الخطوة</button>
+      <button type="button" class="primary-wide" id="rtDone">تم ✓ انتقل إلى العادة التالية</button>
+      <button type="button" class="modal-btn muted rt-skip" id="rtSkip">تخطَّ هذه العادة</button>
     </div>
   </div>
 </div>
@@ -417,7 +410,7 @@
     <div class="lock-title" id="lockTitle"></div>
     <input type="password" class="text-input lock-input" id="lockInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="الرقم السري">
     <div class="lock-msg" id="lockMsg" role="alert"></div>
-    <button type="button" class="routine-start" id="lockOk">تأكيد</button>
+    <button type="button" class="primary-wide" id="lockOk">تأكيد</button>
     <button type="button" class="modal-btn muted" id="lockCancel">إلغاء</button>
     <button type="button" class="modal-btn muted" id="lockForgot">نسيت الرقم؟</button>
   </div>
@@ -602,42 +595,42 @@
   <span id="toastText"></span>
 </div>
 
-<dialog id="routineHistoryDialog" class="rh-dialog" aria-labelledby="routineHistoryTitle routineHistoryName">
+<dialog id="itemHistoryDialog" class="rh-dialog" aria-labelledby="itemHistoryTitle itemHistoryName">
   <div class="rh-header">
-    <div><h2 id="routineHistoryTitle">سجل وإحصائيات الخطوات</h2><p id="routineHistoryName" dir="auto"></p></div>
-    <button type="button" class="rh-control" id="routineHistoryClose" autofocus>إغلاق</button>
+    <div><h2 id="itemHistoryTitle">سجل وإحصائيات البنود</h2><p id="itemHistoryName" dir="auto"></p></div>
+    <button type="button" class="rh-control" id="itemHistoryClose" autofocus>إغلاق</button>
   </div>
-  <div class="rh-scroll" id="routineHistoryScroll" tabindex="0" role="region" aria-label="إحصائيات وسجل الخطوات">
+  <div class="rh-scroll" id="itemHistoryScroll" tabindex="0" role="region" aria-label="إحصائيات وسجل البنود">
     <fieldset class="rh-period">
       <legend class="sr-only">فترة سجل الخطوات والإحصائيات</legend>
-      <label><input class="sr-only" type="radio" name="routinePeriod" id="routinePeriodRecent" value="recent" checked><span>آخر ٣٠ يوم</span></label>
-      <label><input class="sr-only" type="radio" name="routinePeriod" value="all"><span>كل الفترة</span></label>
+      <label><input class="sr-only" type="radio" name="itemPeriod" id="itemPeriodRecent" value="recent" checked><span>آخر ٣٠ يوم</span></label>
+      <label><input class="sr-only" type="radio" name="itemPeriod" value="all"><span>كل الفترة</span></label>
     </fieldset>
-    <div class="sr-only" role="status" id="routineHistoryPeriodStatus"></div>
-    <section class="rh-section" aria-labelledby="routineAggregateTitle">
-      <div class="rh-aggregate"><h3 id="routineAggregateTitle">أيام اكتمل فيها الروتين</h3><bdi id="routineCompletedDays">—</bdi></div>
+    <div class="sr-only" role="status" id="itemHistoryPeriodStatus"></div>
+    <section class="rh-section" aria-labelledby="itemAggregateTitle">
+      <div class="rh-aggregate"><h3 id="itemAggregateTitle">أيام اكتملت فيها العادة</h3><bdi id="itemCompletedDays">—</bdi></div>
     </section>
-    <section class="rh-section" aria-labelledby="routineSummaryTitle">
-      <h3 id="routineSummaryTitle">تسجيلات كل خطوة</h3>
-      <dl id="routineSummary" class="rh-summary"></dl>
-      <p class="rh-note" id="routineCoverage"></p>
+    <section class="rh-section" aria-labelledby="itemSummaryTitle">
+      <h3 id="itemSummaryTitle">تسجيلات كل بند</h3>
+      <dl id="itemSummary" class="rh-summary"></dl>
+      <p class="rh-note" id="itemCoverage"></p>
     </section>
-    <section class="rh-section" aria-labelledby="routineDaysTitle">
-      <h3 id="routineDaysTitle">السجل حسب اليوم</h3>
-      <label class="rh-month" id="routineMonthPick" hidden>
+    <section class="rh-section" aria-labelledby="itemDaysTitle">
+      <h3 id="itemDaysTitle">السجل حسب اليوم</h3>
+      <label class="rh-month" id="itemMonthPick" hidden>
         <span>شهر السجل</span>
-        <select id="routineHistoryMonth" class="rh-control"></select>
+        <select id="itemHistoryMonth" class="rh-control"></select>
       </label>
-      <div id="routineHistoryDays"></div>
+      <div id="itemHistoryDays"></div>
     </section>
   </div>
 </dialog>
-<script src="release-d287d7acf35afdebf6cc-phase1.js"></script>
-<script src="release-d287d7acf35afdebf6cc-sync-client.js"></script>
-<script src="release-d287d7acf35afdebf6cc-app.js"></script>
-<script src="release-d287d7acf35afdebf6cc-qr.js"></script>
-<script src="release-d287d7acf35afdebf6cc-version.js"></script>
-<script src="release-d287d7acf35afdebf6cc-push.js"></script>
-<script src="release-d287d7acf35afdebf6cc-boot.js"></script>
+<script src="release-d03acdc061eb004244f6-phase1.js"></script>
+<script src="release-d03acdc061eb004244f6-sync-client.js"></script>
+<script src="release-d03acdc061eb004244f6-app.js"></script>
+<script src="release-d03acdc061eb004244f6-qr.js"></script>
+<script src="release-d03acdc061eb004244f6-version.js"></script>
+<script src="release-d03acdc061eb004244f6-push.js"></script>
+<script src="release-d03acdc061eb004244f6-boot.js"></script>
 </body>
 </html>
