@@ -1,0 +1,13 @@
+{
+  "name": "habits-pro-browser-qa",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node check-runtime.cjs && node habits-items-browser-tests.cjs && node habits-linking-push-tests.cjs && node habits-installed-clients-tests.cjs && node habits-exact-recovery-tests.cjs"
+  },
+  "devDependencies": {
+    "jsqr": "1.4.0",
+    "playwright": "1.66.1",
+    "pngjs": "7.0.0"
+  }
+}

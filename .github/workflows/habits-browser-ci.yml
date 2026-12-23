@@ -1,0 +1,41 @@
+name: Habits Pro browser QA
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Install locked QA dependencies and browsers
+        working-directory: tests/browser
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright install --with-deps chromium firefox
+      - name: Test the exact checkout with only loopback network access
+        working-directory: tests/browser
+        env:
+          HABITS_REPO: ${{ github.workspace }}
+          HABITS_QA_OUTPUT: ${{ runner.temp }}/habits-qa-output
+        run: |
+          mkdir -p "$HABITS_QA_OUTPUT"
+          sudo unshare --net /bin/bash -euc '
+            ip link set lo up
+            test -z "$(ip route show default)"
+            test -z "$(ip -6 route show default)"
+            ip -br addr show up
+            printf "QA commit: "
+            runuser -u "$1" -- git -C "$4" rev-parse HEAD
+            exec runuser -u "$1" -- env -i HOME="$2" PATH="$3" HABITS_REPO="$4" HABITS_QA_OUTPUT="$5" npm test
+          ' _ "$USER" "$HOME" "$PATH" "$HABITS_REPO" "$HABITS_QA_OUTPUT"

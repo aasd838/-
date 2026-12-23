@@ -1,0 +1,25 @@
+# Release ledger and asset retention
+
+[`release-ledger.csv`](release-ledger.csv) records the published immutable releases through 1.0.20. Asset counts and presence in this ledger describe the exact **1.0.20 release snapshot**, not a claim about what later deploys serve. The Pages run links identify the source commit of each original deployment. The 1.0.7 and 1.0.8 assets had already been removed before 1.0.20; this ledger does not restore them.
+
+- GitHub Pages serves the default branch root under `/-/`. `index.html` and `sw.js` are stable entry URLs. Each published worker selects its own versioned shell and precache. Do not reuse a released immutable path for different bytes.
+- The 1.0.20 worker precaches 18 current immutable paths and bridges **180** URLs from ten older releases: 1.0.19, 1.0.18 R2, 1.0.17, 1.0.16, 1.0.15, 1.0.14, 1.0.13, 1.0.12, 1.0.10 and 1.0.9. If an older cache entry is missing, its exact URL can be requested from the network. The separate v41 worker used 12 unversioned compatibility assets in addition to the entry URLs. Matching content at a different path does not replace a required URL.
+- Keep the active and previous releases and the exact recovery set. Default for other retired runtime assets: preserve their URLs for at least 90 days after replacement. Only consider pruning when 30-day path-level logs prove zero requests with full coverage and cached-client tests pass. Repository traffic counts and absence of logs are not proof of zero. If the owner explicitly retires old clients instead, document the accepted compatibility break and independently test the exact deletion candidate; do not call the deletion transparent to those clients.
+- Review a candidate by exact commit and file digest. Preview the Pages output rather than assuming the repository tree and deployed paths are identical. Keep docs/CI, runtime pruning, and ref pruning in separate batches. Keep Git history and GitHub-managed PR refs intact. Git history is not a way to keep old Pages URLs live.
+
+## Exact post-pruning baseline
+
+The separate runtime-only commit `b88b934acc938f15a178aa1092dbed713ffeb570` retired 404 paths: 12 unversioned v41 compatibility assets and 392 versioned files older than 1.0.19. The owner accepted that older installations may lose an asset if its cached copy is missing. This was an explicit retirement exception, not a finding of zero requests. GitHub Pages [deployment 8806237241](https://github.com/aasd838/-/actions/runs/51461284551/job/159027266839) was verified live: all 404 removed routes returned HTTP 404 and all 39 protected routes (including the root alias) returned the exact expected bytes.
+
+The 1.0.20 worker did not change. It still knows 180 older URLs: the 18 immutable 1.0.19 bridge URLs remain live; the [162 exact retired fallback URLs](../tests/browser/retired-fallback-urls.txt) do not. CI verifies those sets exactly, protects all 40 post-pruning paths, and pins all but the editable README to their reviewed bytes. It does not permit an extra missing asset or a changed fallback list. Historical v41/R2 tests mount pinned files only while simulating those original deployments.
+
+## Recovery for the 1.0.20 runtime
+
+Recover only if separately authorized. Prepare a direct child of the actual live candidate; do not force push a past snapshot or use an older prepared sibling. Restore `index.html` and `sw.js` from published 1.0.19 commit `19859f78a600f4bc8cdd699d155468bda15aaf61`; preserve its 18 immutable assets, the 18 immutable 1.0.20 assets for open clients, tests and docs. Never use exact 1.0.18 R2 as production recovery. Neither this recovery nor re-upgrade restores any of the 404 retired paths. No branch name is required by this procedure.
+
+| 1.0.19 entry | SHA-256 |
+| --- | --- |
+| `index.html` | `0d9c9afb2f8476132565d5279f27cddf404f833ffd7e912cfbea41f77f8b1b72` |
+| `sw.js` | `ffc18f8b73d1a24630d231c82325390b36533bd290e19909d5b3a32be2e9dc4a` |
+
+Rehearse online recovery, offline restart and re-upgrade with synthetic fixtures before approval. Verify the actual worker and asset hashes again after any authorized deployment. Don't ask a user to clear site data for an ordinary update.
