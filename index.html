@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-69d1a0177be3924bf58a">
+<html lang="ar" dir="rtl" data-release-build="release-6ad087ff4466dfe1a96f">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-69d1a0177be3924bf58a-manifest.webmanifest">
-<link rel="icon" href="release-69d1a0177be3924bf58a-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-69d1a0177be3924bf58a-icon-180.png">
-<link rel="stylesheet" href="release-69d1a0177be3924bf58a-styles.css">
+<link rel="manifest" href="release-6ad087ff4466dfe1a96f-manifest.webmanifest">
+<link rel="icon" href="release-6ad087ff4466dfe1a96f-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-6ad087ff4466dfe1a96f-icon-180.png">
+<link rel="stylesheet" href="release-6ad087ff4466dfe1a96f-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -38,15 +38,15 @@
 
 <header class="header" aria-label="رأس الصفحة">
   <div class="header-top">
-    <div class="header-greeting">
-      <div class="greeting-label" id="greetingLabel">صباح الخير</div>
-      <div class="greeting-title" id="greetingTitle">عاداتك بانتظارك</div>
-      <div class="header-date" id="headerDate">—</div>
-    </div>
+    <h1 class="greeting-title" id="greetingTitle">عاداتك بانتظارك</h1>
     <h1 class="ui-section-heading" id="uiSectionHeading"></h1>
     <button type="button" class="header-icon-btn" id="settingsBtn" aria-label="الإعدادات">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
+    <div class="header-greeting">
+      <div class="greeting-label" id="greetingLabel">صباح الخير</div>
+      <div class="header-date" id="headerDate">—</div>
+    </div>
   </div>
   <section class="ui-day-hero" aria-label="تقدّم اليوم">
 <div class="vi-hero-copy"><span>إنجاز اليوم</span><b><span id="statDone">لا عادات مكتملة</span></b><p id="statPending">لا توجد عادات متبقية</p></div>
@@ -562,7 +562,7 @@
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></div><span class="settings-row-label">عدد العادات</span></div><span class="settings-row-value" id="statHabitsCount">0</span></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/></svg></div><span class="settings-row-label">إجمالي الإكمالات</span></div><span class="settings-row-value" id="statTotalCompletions">0</span></div>
     <div class="settings-section-title">حول</div>
-    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg></div><span class="settings-row-label">عاداتي برو</span></div><span class="settings-row-value" id="aboutBuild" dir="ltr">1.0.16</span></div>
+    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg></div><span class="settings-row-label">عاداتي برو</span></div><span class="settings-row-value" id="aboutBuild" dir="ltr">1.0.17</span></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></div><span class="settings-row-label">يعمل بدون إنترنت</span></div><span class="settings-row-value" id="offlineState">…</span></div>
     <div class="settings-section-title">إخفاء أجزاء</div>
     <div id="hideList"></div>
@@ -599,12 +599,12 @@
   <span id="toastText"></span>
 </div>
 
-<script src="release-69d1a0177be3924bf58a-phase1.js"></script>
-<script src="release-69d1a0177be3924bf58a-sync-client.js"></script>
-<script src="release-69d1a0177be3924bf58a-app.js"></script>
-<script src="release-69d1a0177be3924bf58a-qr.js"></script>
-<script src="release-69d1a0177be3924bf58a-version.js"></script>
-<script src="release-69d1a0177be3924bf58a-push.js"></script>
-<script src="release-69d1a0177be3924bf58a-boot.js"></script>
+<script src="release-6ad087ff4466dfe1a96f-phase1.js"></script>
+<script src="release-6ad087ff4466dfe1a96f-sync-client.js"></script>
+<script src="release-6ad087ff4466dfe1a96f-app.js"></script>
+<script src="release-6ad087ff4466dfe1a96f-qr.js"></script>
+<script src="release-6ad087ff4466dfe1a96f-version.js"></script>
+<script src="release-6ad087ff4466dfe1a96f-push.js"></script>
+<script src="release-6ad087ff4466dfe1a96f-boot.js"></script>
 </body>
 </html>
