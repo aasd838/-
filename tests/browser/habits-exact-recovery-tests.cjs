@@ -1,11 +1,11 @@
-// Rehearse exact 1.0.20 -> exact-serving 1.0.19 -> exact 1.0.20 on a private HTTP server.
+// Rehearse exact 1.0.21 -> exact-serving 1.0.20 -> exact 1.0.21 on a private HTTP server.
 const {chromium,firefox} = require('playwright');
 const assert=require('node:assert/strict'), fs=require('node:fs'), cp=require('node:child_process'), http=require('node:http'), path=require('node:path');
 const repo=process.env.HABITS_REPO||process.cwd();
-const active='release-d02bd2629fece2dc3934', prior='release-d03acdc061eb004244f6';
-const recovery=process.env.HABITS_RECOVERY_REF||'19859f78a600f4bc8cdd699d155468bda15aaf61';
+const active='release-226275629527453fb411', prior='release-d02bd2629fece2dc3934';
+const recovery=process.env.HABITS_RECOVERY_REF||'94cf3131ae49035084b7d7f7d3b4a4db58ff036a';
 const old=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',repo,'show',recovery+':'+x])]));
-const published=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',repo,'show','19859f78a600f4bc8cdd699d155468bda15aaf61:'+x])]));
+const published=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',repo,'show','94cf3131ae49035084b7d7f7d3b4a4db58ff036a:'+x])]));
 assert.deepEqual(old,published);
 const date='2026-12-23', stamp=Date.parse(date+'T10:00:00Z');
 const preserved={id:'conflicting-recovery',name:'اختبار تاريخ القائمة',createdAt:stamp-86400000*30,hType:'normal',preserveItemHistory:true,items:[{id:'a',name:'اختبار'},{id:'b',name:'اختبار 2'}],checks:{[date]:['a','orphan'],'2026-12-22':['a','b'],'2026-12-21':['older-orphan']},completions:{[date]:'completed','2026-12-20':'completed'},times:{[date]:stamp},journals:{[date]:'اختبار'},reminders:['09:15'],schedule:{type:'daily',anchor:'2026-11-23',days:[0,1,2,3,4,5,6],frequency:3,interval:2,monthDays:[1]}};
@@ -37,11 +37,11 @@ async function run(engine,name){
    return p.evaluate(id=>{const H=window.HabitsApp.Habits,h=H.getById(id);return {strength:H.calculateStrength(h),streak:H.calculateStreak(h)};},preserved.id);
   };
   await p.goto(url+'fixture.html');await p.evaluate(({local,sync,fixture,key})=>{localStorage.setItem(local,JSON.stringify(fixture));localStorage.setItem(sync,JSON.stringify({key}));},{local,sync,fixture,key});
-  await p.goto(url);await boot(active,'1.0.20');const baseline=await kept();
-  rollback=true;await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});await ctrl(prior);await p.reload();await boot(prior,'1.0.19');assert.deepEqual(await kept(),baseline);
-  down=true;assert.equal(await p.evaluate(async()=>{try{await fetch('./offline-probe');return false;}catch{return true;}}),true);await p.goto(url);await boot(prior,'1.0.19');assert.deepEqual(await kept(),baseline);
-  down=false;rollback=false;await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});await ctrl(active);await p.reload();await boot(active,'1.0.20');assert.deepEqual(await kept(),baseline);assert.deepEqual(errors,[]);
-  console.log(`${name} PASS exact 1.0.20 -> exact active 1.0.19 online -> same build offline -> 1.0.20; original marks including unknown IDs, explicit completions, timestamps, notes, reminders, synthetic sync key, streak and strength all unchanged; no console page errors`);
+  await p.goto(url);await boot(active,'1.0.21');const baseline=await kept();
+  rollback=true;await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});await ctrl(prior);await p.reload();await boot(prior,'1.0.20');assert.deepEqual(await kept(),baseline);
+  down=true;assert.equal(await p.evaluate(async()=>{try{await fetch('./offline-probe');return false;}catch{return true;}}),true);await p.goto(url);await boot(prior,'1.0.20');assert.deepEqual(await kept(),baseline);
+  down=false;rollback=false;await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});await ctrl(active);await p.reload();await boot(active,'1.0.21');assert.deepEqual(await kept(),baseline);assert.deepEqual(errors,[]);
+  console.log(`${name} PASS exact 1.0.21 -> exact active 1.0.20 online -> same build offline -> 1.0.21; original marks including unknown IDs, explicit completions, timestamps, notes, reminders, synthetic sync key, streak and strength all unchanged; no console page errors`);
  }finally{await b.close();await new Promise(ok=>srv.close(ok));}
 }
 (async()=>{for(const [ename,t] of [['Chrome',chromium],['Firefox',firefox]])await run(t,ename);})().catch(e=>{console.error(e);process.exitCode=1;});

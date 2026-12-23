@@ -1,4 +1,4 @@
-# Browser QA for the 1.0.20 runtime
+# Browser QA for the 1.0.21 runtime
 
 Use a full Git checkout: the tests read published historical fixtures by exact SHA. From this directory:
 
@@ -14,7 +14,8 @@ The workflow installs dependencies first, then runs `npm test` with only a loopb
 
 - Item history: 26 maintained cases per browser. Its historical R2 rehearsal is an isolated fixture, **not** a production recovery option.
 - Device linking and push: 11 focused cases per browser.
-- Installed clients: v41 offline boot and explicit local import; fresh 1.0.20 precache; an already-open 1.0.19 tab, missing retained cache entry and exact network fallback; offline 1.0.20 after upgrade. Default CI protects all 40 post-pruning paths (including the editable README), the byte identity of the other 39 paths, and the 18 retained bridge URLs. It checks the complete exact list of 162 intentionally retired fallback URLs and uses a listed URL as a browser 404 probe. An unlisted fallback loss, a missing protected path, or bytes changed at any protected non-README path is a failure.
-- Recovery: tests exact 1.0.20 → published 1.0.19 → exact 1.0.20 with preserved fixture data. For a specific unpublished recovery commit, set `HABITS_RECOVERY_REF` to its exact commit SHA. The script compares both entry bytes with the published 1.0.19 blobs before running.
+- Installed clients: v41 offline boot and explicit local import; fresh 1.0.21 precache; an already-open 1.0.20 tab, missing retained cache entry and exact network fallback; offline 1.0.21 after upgrade. CI checks the 1.0.21 entry and immutable asset hashes, keeps both earlier asset sets byte-exact, and checks the same 404 retired paths and 162 exact retired fallback URLs.
+- Recovery: tests exact 1.0.21 → published 1.0.20 → exact 1.0.21 with preserved fixture data. For a specific unpublished recovery commit, set `HABITS_RECOVERY_REF` to its exact commit SHA. The script compares both entry bytes with the published 1.0.20 blobs before running.
+- Stats decision panel: synthetic counts and exclusions, age and schedule epochs, local day/window transitions, historical quantity goals, unknown-window closure, explicit slip precedence, item-log parity independent of schedule, separate Home review, byte-exact read-only navigation, morning freeze, undo, offline cold reopen, import and mock-transport sync. Real screenshots at 390 and 1920 CSS px; 4× CPU-throttled cold projection + render/layout in Chromium. User data and accounts are not used.
 
-These tests are anchored to the 1.0.20 runtime and published 1.0.19 recovery entry point. In a new app release, update the runtime checkpoint and fixtures explicitly and review the change with that release. Do not disable hash checks merely to pass CI. No deployment is run by this workflow.
+These tests are anchored to the 1.0.21 candidate and the published 1.0.20 recovery entry point. In a new release, update the checkpoints and fixtures explicitly. Do not disable hash checks merely to pass CI. This workflow does not deploy.
