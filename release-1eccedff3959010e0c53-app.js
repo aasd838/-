@@ -33,12 +33,12 @@ const WEEKDAY_LABELS = ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جم�
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
 // UI-only count forms. Read-only display, not used by scheduling or analytics.
 const UI_COUNTS = {
-  day:['يوم','يومان','يومين','أيام','يوماً'], habit:['عادة','عادتان','عادتين','عادات','عادةً'],
+  day:['يوم','يومان','يومين','أيام','يوماً'], week:['أسبوع','أسبوعان','أسبوعين','أسابيع','أسبوعاً'], habit:['عادة','عادتان','عادتين','عادات','عادةً'],
   step:['خطوة','خطوتان','خطوتين','خطوات','خطوةً'], time:['مرة','مرتان','مرتين','مرات','مرةً']
 };
 function uiCount(n, unit, oblique=false) {
   const f=UI_COUNTS[unit], tail=n%100;
-  if(n===1)return f[0]+' '+(unit==='day'?'واحد':'واحدة');
+  if(n===1)return f[0]+' '+(['day','week'].includes(unit)?'واحد':'واحدة');
   if(n===2)return f[oblique?2:1];
   return `${n} ${n===0||tail>=3&&tail<=10?f[3]:tail>=11?f[4]:f[0]}`;
 }
@@ -4070,7 +4070,11 @@ const UI = {
   },
   keepResponseFocus(e) {
     const dialog=this.el('responseOverlay');
-    if (!((FLEX_OPT_IN && this._response?.kind==='flex-vacation') || this._statsResponseOpener) || !dialog.classList.contains('active')) return false;
+    if (!((FLEX_OPT_IN && this._response?.kind==='flex-vacation') || this._statsResponseOpener)) return false;
+    return this.keepModalKeys(e,dialog);
+  },
+  keepModalKeys(e,dialog) {
+    if (!dialog.classList.contains('active')) return false;
     if (e.key==='Tab') {
       const items=[...dialog.querySelectorAll('button,input,select,textarea,a[href],[tabindex]')].filter(el=>!el.matches(':disabled')&&el.tabIndex>=0&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
       const index=items.indexOf(document.activeElement);
@@ -4610,20 +4614,22 @@ const UI = {
       return;
     }
     const gardenOrder=CONNECT_OPT_IN?Habits.orderStacked(State.habits):State.habits;
+    const gardenNumber=new Map(gardenOrder.map((h,i)=>[h.id,i]));
     const tree=h=>{
+      const caption=`garden-plant-${gardenNumber.get(h.id)}`;
       const streak = Habits.calculateStreak(h);
       const now=DateUtils.todayStr(), neutral=this.flexStatus(h,now) || (FLEX_OPT_IN && this.flexStatus(h,Flex.shift(now,-1))==='freeze'?'freeze':'');
       const strength=CONNECT_OPT_IN?Habits.calculateStrength(h):null, growth=CONNECT_OPT_IN?Math.max(1,1+0.49*strength):Garden.growth(streak);
       const stage=Garden.getStage(growth), svg=Garden.renderSVG(growth,h.color);
       const linked=CONNECT_OPT_IN && (Habits.anchorOf(h)||Habits.dependentsOf(h).length);
-      return `<div class="garden-tree-card" data-action="open-detail" data-habit-id="${h.id}"${CONNECT_OPT_IN?` data-freshness="${strength}" data-growth="${growth}"${linked?' data-linked-plant':''}`:''}>
+      return `<div class="garden-tree-card" data-action="open-detail" data-habit-id="${escapeAttr(h.id)}" role="button" tabindex="0" aria-haspopup="dialog" aria-label="تفاصيل ${escapeAttr(h.name)}" aria-describedby="${caption}-stats${CONNECT_OPT_IN?` ${caption}-strength`:''}${neutral?` ${caption}-state`:''}${RESCUE_OPT_IN && Habits.dayState(h,now)==='mini'?` ${caption}-mini`:''}"${CONNECT_OPT_IN?` data-freshness="${strength}" data-growth="${growth}"${linked?' data-linked-plant':''}`:''}>
         <div class="garden-tree-header">
           <div class="garden-tree-name">${escapeHtml(h.name)}</div>
-          <div class="garden-tree-stats">${VI_ICONS.flame} ${uiCount(streak.current,'day')} • ${stage.name}${!CONNECT_OPT_IN && !neutral && Garden.isWilted(streak) ? ' (ذبلت شوية، سجّل عشان ترجع تكبر)' : ''}</div>
+          <div class="garden-tree-stats" id="${caption}-stats">${VI_ICONS.flame} ${uiCount(streak.current,h.schedule.type==='frequency'?'week':'day')} • ${stage.name}${!CONNECT_OPT_IN && !neutral && Garden.isWilted(streak) ? ' (ذبلت شوية، سجّل عشان ترجع تكبر)' : ''}</div>
         </div>
-        <div class="garden-svg-wrap"${CONNECT_OPT_IN?` style="--vi-plant-scale:${0.58+0.42*strength/100};opacity:${0.75+0.25*strength/100}"`:''}>${svg}</div>${CONNECT_OPT_IN?`<div class="connected-counts">نضارة من قوة العادة: <b>${strength}%</b></div>${this.connectedCounts('garden',[h])}`:''}
+        <div class="garden-svg-wrap"${CONNECT_OPT_IN?` style="--vi-plant-scale:${0.58+0.42*strength/100};opacity:${0.75+0.25*strength/100}"`:''}>${svg}</div>${CONNECT_OPT_IN?`<div class="connected-counts" id="${caption}-strength">نضارة من قوة العادة: <b>${strength}%</b></div>${this.connectedCounts('garden',[h])}`:''}
         ${STABILIZE_OPT_IN && h.hType==='routine'?this.routineProgress(h,now):''}
-        <div class="garden-stage">${stage.name}${neutral?` <span class="flex-neutral-badge" data-garden-neutral="${neutral}">${neutral==='vacation'?'راحة مخططة':'سلسلة محفوظة بالتجميد'}</span>`:''}${RESCUE_OPT_IN && Habits.dayState(h,DateUtils.todayStr())==='mini'?' <span class="rescue-mini-badge">◆ مصغّرة اليوم</span>':''}</div>
+        <div class="garden-stage">${stage.name}${neutral?` <span class="flex-neutral-badge" id="${caption}-state" data-garden-neutral="${neutral}">${neutral==='vacation'?'راحة مخططة':'سلسلة محفوظة بالتجميد'}</span>`:''}${RESCUE_OPT_IN && Habits.dayState(h,DateUtils.todayStr())==='mini'?` <span class="rescue-mini-badge" id="${caption}-mini">◆ مصغّرة اليوم</span>`:''}</div>
       </div>`;
     };
     const groups=CONNECT_OPT_IN?Connect.chainGroups(gardenOrder):[];
@@ -5215,8 +5221,15 @@ const UI = {
     const hint = this.el('installRowHint');
     if (hint) hint.textContent = Install._evt ? 'اضغط لتثبيت التطبيق على جهازك' : Install.steps();
   },
-  openDetail(habitId) {
+  gardenDetailTrigger(id) {
+    return [...this.el('otherView').querySelectorAll('.garden-tree-card')].find(el => el.dataset.habitId === id);
+  },
+  openDetail(habitId, trigger) {
     const h = Habits.getById(habitId); if (!h) return;
+    const fromGarden=trigger?.classList.contains('garden-tree-card');
+    const detail=this.el('detailOverlay');
+    if (fromGarden) this._gardenDetailId=habitId;
+    else if (!detail.classList.contains('active') || this._gardenDetailId!==habitId) this._gardenDetailId=null;
     State.detailHabitId = habitId;
     this.el('detailName').textContent = h.name;
     this.el('detailHeroIcon').style.background = h.color;
@@ -5232,7 +5245,8 @@ const UI = {
     this.renderHeatmap(h);
     this.renderRecentDays(h);
     this.renderJournal(h);
-    this.el('detailOverlay').classList.add('active');
+    detail.classList.add('active');
+    if (fromGarden) { detail.querySelector('.modal').scrollTop=0; this.el('detailClose').focus(); }
   },
   renderPlan(h) {
     const el = this.el('detailPlan'); if (!el) return;
@@ -5284,7 +5298,11 @@ const UI = {
     if (State.detailHabitId) this.openDetail(habitId);
     this.render();
   },
-  closeDetail() { this.el('detailOverlay').classList.remove('active'); State.detailHabitId = null; this.render(); },
+  closeDetail() {
+    const id=this._gardenDetailId;this._gardenDetailId=null;
+    this.el('detailOverlay').classList.remove('active'); State.detailHabitId = null; this.render();
+    if (id && State.currentView==='garden') (this.gardenDetailTrigger(id) || document.querySelector('.nav-item[data-view="garden"]'))?.focus();
+  },
   renderHeatmap(habit) {
     const WEEKS = 13;
     const today = new Date();
@@ -5735,7 +5753,8 @@ const Events = {
         UI.el('detailOverlay').classList.remove('active');
         const id = State.detailHabitId;
         State.detailHabitId = null;
-        const opener = [...document.querySelectorAll('[data-habit-id]')].find(el => el.dataset.habitId === id && el.getClientRects().length && el.tabIndex >= 0);
+        const fromGarden=UI._gardenDetailId===id;UI._gardenDetailId=null;
+        const opener = (fromGarden && UI.gardenDetailTrigger(id)) || [...document.querySelectorAll('[data-habit-id]')].find(el => el.dataset.habitId === id && el.getClientRects().length && el.tabIndex >= 0);
         setTimeout(() => UI.openEditor(id, opener), 200);
       }
     });
@@ -5785,10 +5804,9 @@ const Events = {
           if (overlay.id === 'routineOverlay') { UI.closeRoutine(); return; }
           if (overlay.id === 'packsOverlay') { UI.closePacks(); return; }
           if (RESCUE_OPT_IN && overlay.id==='responseOverlay') { UI.dismissResponse();return; }
-          if (overlay.id === 'detailOverlay') UI.saveJournal();
+          if (overlay.id === 'detailOverlay') { UI.saveJournal(); UI.closeDetail(); return; }
           overlay.classList.remove('active');
-          if (overlay.id === 'detailOverlay') { State.detailHabitId = null; UI.render(); }
-          else if (overlay.id === 'editorOverlay') { State.editingHabitId = null; Drafts.clearEditor(); }
+          if (overlay.id === 'editorOverlay') { State.editingHabitId = null; Drafts.clearEditor(); }
         }
       });
     });
@@ -5954,7 +5972,7 @@ const Events = {
         return;
       }
       const detailTrigger = e.target.closest('[data-action="open-detail"]');
-      if (detailTrigger) { UI.openDetail(detailTrigger.dataset.habitId); return; }
+      if (detailTrigger) { UI.openDetail(detailTrigger.dataset.habitId,detailTrigger); return; }
       const statusBtn = e.target.closest('[data-action="set-status"]');
       if (statusBtn) {
         const habitId = statusBtn.dataset.habitId;
@@ -6006,6 +6024,10 @@ const Events = {
     });
     document.addEventListener('keydown', (e) => {
       if (UI.keepResponseFocus(e)) return;
+      if (UI._gardenDetailId && UI.el('detailOverlay').classList.contains('active')) {
+        if (e.key==='Escape') { e.preventDefault();UI.saveJournal();UI.closeDetail();return; }
+        if (UI.keepModalKeys(e,UI.el('detailOverlay'))) return;
+      }
       if (RESCUE_OPT_IN && e.key==='Escape' && UI.el('responseOverlay').classList.contains('active')) { UI.dismissResponse();return; }
       if (e.target.matches('input, textarea')) return;
       if ((e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); UI.openEditor(null); }
