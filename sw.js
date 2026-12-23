@@ -1,6 +1,6 @@
 /* Compiled by build-local.cjs; cache and routes are scoped per local stage. */
 'use strict';
-const BUILD = "release-7e2e9d2d22f2da374ded";
+const BUILD = "release-8dc25a3bd64b6a2930f0";
 const PRECACHE = ["phase1.js","styles.css","qr.js","icon.svg","icon-180.png","icon-192.png","icon-512.png","shell.html","manifest.webmanifest","sync-client.js","push.js","app.js","version.js","boot.js","plex-arabic-400.woff2","plex-arabic-600.woff2","plex-arabic-700.woff2","plex-OFL.txt"];
 const root = new URL(self.registration.scope);
 const versioned = file => new URL(`${BUILD}-${file}`, root);
@@ -11,7 +11,7 @@ const allowed = new Set(PRECACHE.map(file => versioned(file).href));
 // worker takes control. Finish its exact versioned requests from the
 // previous complete cache. Do not use that cache for a new shell or alias.
 const previousAssets = new Map();
-for (const build of ["release-43555724b981ceb9e68a", "release-a7cac7c4c4825875e376", "release-e7b0727a45ef3be68119"]) {
+for (const build of ["release-7e2e9d2d22f2da374ded", "release-43555724b981ceb9e68a", "release-a7cac7c4c4825875e376", "release-e7b0727a45ef3be68119"]) {
   const previousCache = `habits-pro-production-release:${root.pathname}:${build}`;
   for (const file of PRECACHE) previousAssets.set(new URL(`${build}-${file}`, root).href, previousCache);
 }
