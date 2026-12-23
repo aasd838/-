@@ -3479,7 +3479,10 @@ const Lock = {
     UI.el('lockOverlay').classList.add('active');
     setTimeout(() => { try { UI.el('lockInput').focus(); } catch (e) {} }, 50);
   },
-  close() { UI.el('lockOverlay').classList.remove('active'); UI.el('lockInput').value = ''; },
+  close() {
+    UI.el('lockOverlay').classList.remove('active'); UI.el('lockInput').value = '';
+    if (this.mode !== 'unlock' && UI.el('settingsOverlay').classList.contains('active')) UI.el('lockRow').focus({preventScroll:true});
+  },
   async submit() {
     const inp = UI.el('lockInput'), msg = UI.el('lockMsg'), pin = inp.value.trim();
     if (!/^\d{4,6}$/.test(pin)) { msg.textContent = 'الرقم من 4 إلى 6 أرقام'; return; }
@@ -3500,7 +3503,7 @@ const Lock = {
   },
   // نسيت الرقم: يمسح بيانات هذا الجهاز ويرجّع آخر نسخة سحابية. بدون نسخة سحابية المسح نهائي
   async forgot() {
-    if (STABILIZE_OPT_IN) {UI.toast('ما بنمسح بياناتك أو نلغي قفلها بدون الرقم السري.','error');return;}
+    if (STABILIZE_OPT_IN) {UI.el('lockMsg').textContent='ما بنمسح بياناتك أو نلغي قفلها بدون الرقم السري.';return;}
     const hasKey = typeof Sync !== 'undefined' && !!Sync.get().key;
     if (hasKey) {
       let cloud;
@@ -5162,7 +5165,7 @@ const UI = {
     const fromSettings = opener?.id === 'packsRow';
     const settingsScroll = fromSettings ? settings.querySelector('.modal').scrollTop : 0;
     this._packsFocus = {opener, fromSettings, settingsScroll};
-    if (fromSettings) this.closeSettings();
+    if (fromSettings) this.closeSettings(false);
     this.el('packsList').innerHTML = STARTER_PACKS.map(p => `<button type="button" class="settings-row" data-pack="${p.id}">
       <span class="settings-row-left"><span class="settings-icon" aria-hidden="true">${p.icon}</span><span><span class="settings-row-label">${escapeHtml(p.title)}</span><span class="field-hint">${p.habits.map(h => escapeHtml(h.name)).join(' ← ')}</span></span></span></button>`).join('');
     const overlay = this.el('packsOverlay');
@@ -5177,7 +5180,7 @@ const UI = {
     if (!restore || !previous) return;
     if (previous.fromSettings) {
       const settings = this.el('settingsOverlay');
-      settings.classList.add('active');
+      this.showSettings(false);
       settings.querySelector('.modal').scrollTop = previous.settingsScroll;
     }
     const opener = previous.opener?.isConnected ? previous.opener : this.el(previous.opener?.id);
@@ -5469,7 +5472,9 @@ const UI = {
     this.el('statHabitsCount').textContent = State.habits.length;
     this.el('statTotalCompletions').textContent = Habits.totalCompletions().total;
     document.querySelectorAll('.theme-option').forEach(opt => {
-      opt.classList.toggle('selected', opt.dataset.theme === Settings.data.theme);
+      const selected = opt.dataset.theme === Settings.data.theme;
+      opt.classList.toggle('selected', selected);
+      opt.setAttribute('aria-pressed', String(selected));
     });
     this.el('soundToggle').classList.toggle('on', Settings.data.sound);
     this.el('hapticToggle').classList.toggle('on', Settings.data.haptic);
@@ -5477,9 +5482,49 @@ const UI = {
     this.el('hideList').innerHTML = HIDE_OPTIONS.map(o => `<div class="settings-row"><span class="settings-row-label">${o.label}</span><button type="button" class="reminder-toggle ${Settings.data[o.key] ? 'on' : ''}" data-hide="${o.key}" role="switch" aria-checked="${!!Settings.data[o.key]}" aria-label="${o.label}"></button></div>`).join('');
     this.el('hapticHint').style.display = ('vibrate' in navigator) ? 'none' : '';
     this.el('lockRowHint').textContent = Lock.enabled() ? 'مفعّل. اضغط لإلغائه' : 'يحمي من الفضول العابر، مو تشفير للبيانات';
-    this.el('settingsOverlay').classList.add('active');
+    this.showSettings();
   },
-  closeSettings() { this.el('settingsOverlay').classList.remove('active'); },
+  showSettings(focus = true) {
+    const overlay = this.el('settingsOverlay');
+    if (overlay.classList.contains('active')) return;
+    this._settingsBackground = [...document.querySelectorAll('body > .skip-link, body > .header, body > main, body > .bottom-nav, body > .vi-fab-frame, body > #phase1Suggestion')].filter(el => !el.inert);
+    this._settingsBackground.forEach(el => { el.inert = true; });
+    overlay.classList.add('active');
+    if (focus) {
+      overlay.querySelector('.modal').scrollTo({top:0,behavior:'instant'});
+      this.el('settingsClose').focus({preventScroll:true});
+    }
+  },
+  closeSettings(restore = true) {
+    const overlay = this.el('settingsOverlay');
+    if (!overlay.classList.contains('active')) return;
+    overlay.classList.remove('active');
+    this._settingsBackground?.forEach(el => { el.inert = false; });
+    this._settingsBackground = null;
+    if (restore && !this.el('lockOverlay').classList.contains('active')) this.el('settingsBtn').focus({preventScroll:true});
+  },
+  settingsInFront() {
+    const overlay = this.el('settingsOverlay');
+    return overlay.classList.contains('active') && !this.el('lockOverlay').classList.contains('active') && !document.querySelector('dialog[open], .modal-overlay.active:not(#settingsOverlay)');
+  },
+  settingsKeys(e) {
+    if (!this.settingsInFront()) return;
+    if (e.key==='Escape' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='n')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.key==='Escape') this.closeSettings();
+      return;
+    }
+    if (e.key!=='Tab') return;
+    const overlay = this.el('settingsOverlay');
+    const items = [...overlay.querySelectorAll('button,summary,input,select,textarea,a[href],[tabindex]')].filter(el => {
+      const closed = el.closest('details:not([open])');
+      return (!closed || el === closed.querySelector('summary')) && !el.matches(':disabled') && el.tabIndex>=0 && el.getClientRects().length && getComputedStyle(el).visibility==='visible';
+    });
+    const i = items.indexOf(document.activeElement);
+    if (i<0 || (e.shiftKey ? i===0 : i===items.length-1)) {
+      e.preventDefault(); (e.shiftKey ? items.at(-1) : items[0])?.focus();
+    }
+  },
   showActionSheet(habitId, dateStr) {
     State.pendingDayAction = { habitId, dateStr };
     const h = Habits.getById(habitId); if (!h) return;
@@ -5525,8 +5570,10 @@ const Events = {
     this.on('click', '#fabBtn, [data-ui-quick-add]', e => UI.openEditor(null, e.target.closest('button')));
     document.addEventListener('keydown', e => UI.routineKeys(e), true);
     document.addEventListener('keydown', e => UI.packsKeys(e), true);
+    document.addEventListener('keydown', e => UI.settingsKeys(e), true);
     document.addEventListener('keydown', e => UI.editorKeys(e), true);
     document.addEventListener('focusin', e => {
+      if (UI.settingsInFront() && !UI.el('settingsOverlay').contains(e.target)) { UI.el('settingsClose').focus({preventScroll:true}); return; }
       const packs = UI.el('packsOverlay');
       if (packs.classList.contains('active') && !packs.contains(e.target)) UI.el('packsClose').focus({preventScroll:true});
       else if (e.target.matches('#emptyPacks, [data-flex="open-vacation"]') && e.target.matches(':focus-visible')) UI.revealHomeAction(e.target);
@@ -5803,6 +5850,7 @@ const Events = {
         if (e.target === overlay) {
           if (overlay.id === 'routineOverlay') { UI.closeRoutine(); return; }
           if (overlay.id === 'packsOverlay') { UI.closePacks(); return; }
+          if (overlay.id === 'settingsOverlay') { UI.closeSettings(); return; }
           if (RESCUE_OPT_IN && overlay.id==='responseOverlay') { UI.dismissResponse();return; }
           if (overlay.id === 'detailOverlay') { UI.saveJournal(); UI.closeDetail(); return; }
           overlay.classList.remove('active');

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-1eccedff3959010e0c53">
+<html lang="ar" dir="rtl" data-release-build="release-e7b0727a45ef3be68119">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-1eccedff3959010e0c53-manifest.webmanifest">
-<link rel="icon" href="release-1eccedff3959010e0c53-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-1eccedff3959010e0c53-icon-180.png">
-<link rel="stylesheet" href="release-1eccedff3959010e0c53-styles.css">
+<link rel="manifest" href="release-e7b0727a45ef3be68119-manifest.webmanifest">
+<link rel="icon" href="release-e7b0727a45ef3be68119-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-e7b0727a45ef3be68119-icon-180.png">
+<link rel="stylesheet" href="release-e7b0727a45ef3be68119-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -433,36 +433,36 @@
     <div class="modal-handle"></div>
     <div class="modal-header">
       <button type="button" class="modal-btn muted" id="settingsClose">إغلاق</button>
-      <div class="modal-title">الإعدادات</div>
+      <div class="modal-title" id="settingsTitle">الإعدادات</div>
       <div style="width:50px"></div>
     </div>
     <div class="settings-section-title">المظهر</div>
     <div class="modal-section" style="padding-top:8px">
       <div class="theme-options" id="themeOptions">
-        <div class="theme-option selected" data-theme="auto">
-          <div class="theme-swatch" style="background:linear-gradient(135deg, #fff 50%, #000 50%)"></div>
-          <div class="theme-name">تلقائي</div>
-        </div>
-        <div class="theme-option" data-theme="light">
-          <div class="theme-swatch" style="background:#fff"></div>
-          <div class="theme-name">فاتح</div>
-        </div>
-        <div class="theme-option" data-theme="dark">
-          <div class="theme-swatch" style="background:#1C1C1E"></div>
-          <div class="theme-name">داكن</div>
-        </div>
-        <div class="theme-option" data-theme="amoled">
-          <div class="theme-swatch" style="background:#000"></div>
-          <div class="theme-name">AMOLED</div>
-        </div>
+        <button type="button" class="theme-option selected" data-theme="auto" aria-pressed="true">
+          <span class="theme-swatch" aria-hidden="true" style="background:linear-gradient(135deg, #fff 50%, #000 50%)"></span>
+          <span class="theme-name">تلقائي</span>
+        </button>
+        <button type="button" class="theme-option" data-theme="light" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true" style="background:#fff"></span>
+          <span class="theme-name">فاتح</span>
+        </button>
+        <button type="button" class="theme-option" data-theme="dark" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true" style="background:#1C1C1E"></span>
+          <span class="theme-name">داكن</span>
+        </button>
+        <button type="button" class="theme-option" data-theme="amoled" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true" style="background:#000"></span>
+          <span class="theme-name">AMOLED</span>
+        </button>
       </div>
     </div>
-    <div class="settings-row" id="installRow" style="cursor:pointer">
-      <div class="settings-row-left">
-        <div class="settings-icon" style="background:rgba(52,199,89,0.14); color:var(--green);">⤓</div>
-        <div><span class="settings-row-label">تثبيت التطبيق</span><div class="field-hint" id="installRowHint"></div></div>
-      </div>
-    </div>
+    <button type="button" class="settings-row" id="installRow">
+      <span class="settings-row-left">
+        <span class="settings-icon" aria-hidden="true" style="background:rgba(52,199,89,0.14); color:var(--green);">⤓</span>
+        <span><span class="settings-row-label">تثبيت التطبيق</span><span class="field-hint" id="installRowHint"></span></span>
+      </span>
+    </button>
     <div class="settings-section-title">النسخ الاحتياطي</div>
     <div class="settings-row" id="backupWarn" style="display:none"><div class="field-hint" style="color:var(--orange);font-weight:600;">⚠️ ما عندك نسخة خارج هذا الجهاز. لو ضاع التلفون أو اتمسحت بيانات المتصفح بتضيع عاداتك.</div></div>
     <div class="settings-row" id="syncEnableRow" role="button" tabindex="0" style="display:none;cursor:pointer"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.14); color:var(--green);">☁</div><div><span class="settings-row-label">تفعيل النسخ السحابي</span><div class="field-hint">مفتاح جديد ونسخة أولى بضغطة وحدة</div></div></div></div>
@@ -489,13 +489,13 @@
       </div>
       <button type="button" class="reminder-toggle on" id="riskToggle" role="switch" aria-checked="true" aria-label="تنبيه السلسلة"></button>
     </div>
-    <div class="settings-row" id="lockRow" style="cursor:pointer">
-      <div class="settings-row-left">
-        <div class="settings-icon" style="background:rgba(88,86,214,0.14); color:var(--indigo);">🔒</div>
-        <div><span class="settings-row-label">قفل بالرقم السري</span><div class="field-hint" id="lockRowHint"></div></div>
-      </div>
-      <span class="settings-row-arrow">›</span>
-    </div>
+    <button type="button" class="settings-row" id="lockRow" aria-haspopup="dialog">
+      <span class="settings-row-left">
+        <span class="settings-icon" aria-hidden="true" style="background:rgba(88,86,214,0.14); color:var(--indigo);">🔒</span>
+        <span><span class="settings-row-label">قفل بالرقم السري</span><span class="field-hint" id="lockRowHint"></span></span>
+      </span>
+      <span class="settings-row-arrow" aria-hidden="true">›</span>
+    </button>
     <details class="modal-advanced settings-advanced" id="settingsAdvanced">
     <summary>متقدم</summary>
     <button type="button" class="settings-row" id="packsRow">
@@ -554,7 +554,7 @@
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.12); color:var(--green);">✓</div><span class="settings-row-label">عدد العادات</span></div><span class="settings-row-value" id="statHabitsCount">0</span></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(255,149,0,0.12); color:var(--orange);">🔥</div><span class="settings-row-label">إجمالي الإكمالات</span></div><span class="settings-row-value" id="statTotalCompletions">0</span></div>
     <div class="settings-section-title">حول</div>
-    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(175,82,222,0.12); color:var(--purple);">i</div><span class="settings-row-label">عاداتي برو</span></div><span class="settings-row-value" id="aboutBuild" dir="ltr">1.0.8</span></div>
+    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(175,82,222,0.12); color:var(--purple);">i</div><span class="settings-row-label">عاداتي برو</span></div><span class="settings-row-value" id="aboutBuild" dir="ltr">1.0.9</span></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.12); color:var(--green);">✓</div><span class="settings-row-label">يعمل بدون إنترنت</span></div><span class="settings-row-value" id="offlineState">…</span></div>
     <div class="settings-section-title">إخفاء أجزاء</div>
     <div id="hideList"></div>
@@ -591,12 +591,12 @@
   <span id="toastText"></span>
 </div>
 
-<script src="release-1eccedff3959010e0c53-phase1.js"></script>
-<script src="release-1eccedff3959010e0c53-sync-client.js"></script>
-<script src="release-1eccedff3959010e0c53-app.js"></script>
-<script src="release-1eccedff3959010e0c53-qr.js"></script>
-<script src="release-1eccedff3959010e0c53-version.js"></script>
-<script src="release-1eccedff3959010e0c53-push.js"></script>
-<script src="release-1eccedff3959010e0c53-boot.js"></script>
+<script src="release-e7b0727a45ef3be68119-phase1.js"></script>
+<script src="release-e7b0727a45ef3be68119-sync-client.js"></script>
+<script src="release-e7b0727a45ef3be68119-app.js"></script>
+<script src="release-e7b0727a45ef3be68119-qr.js"></script>
+<script src="release-e7b0727a45ef3be68119-version.js"></script>
+<script src="release-e7b0727a45ef3be68119-push.js"></script>
+<script src="release-e7b0727a45ef3be68119-boot.js"></script>
 </body>
 </html>
