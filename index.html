@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-8dc25a3bd64b6a2930f0">
+<html lang="ar" dir="rtl" data-release-build="release-c99bb95b1362cad089da">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-8dc25a3bd64b6a2930f0-manifest.webmanifest">
-<link rel="icon" href="release-8dc25a3bd64b6a2930f0-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-8dc25a3bd64b6a2930f0-icon-180.png">
-<link rel="stylesheet" href="release-8dc25a3bd64b6a2930f0-styles.css">
+<link rel="manifest" href="release-c99bb95b1362cad089da-manifest.webmanifest">
+<link rel="icon" href="release-c99bb95b1362cad089da-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-c99bb95b1362cad089da-icon-180.png">
+<link rel="stylesheet" href="release-c99bb95b1362cad089da-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -60,7 +60,7 @@
   </section>
   <div class="stats-bar">
     <div class="stat-chip"><div class="stat-chip-value"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg><bdi id="statBestStreak">0</bdi></div><div class="stat-chip-label">أطول سلسلة</div></div>
-    <div class="stat-chip"><div class="stat-chip-value"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-5-3-8-6-8-12V5l8-3 8 3v5c0 6-3 9-8 12Z"/><path d="M12 7v9m-4-7 8 5m0-5-8 5"/></svg><bdi id="viBestFreeze">0 / 2</bdi></div><div class="stat-chip-label">أعلى رصيد تجميد</div></div>
+    <div class="stat-chip"><div class="stat-chip-value"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-5-3-8-6-8-12V5l8-3 8 3v5c0 6-3 9-8 12Z"/><path d="M12 7v9m-4-7 8 5m0-5-8 5"/></svg><span id="viBestFreeze" dir="rtl">0 من 2</span></div><div class="stat-chip-label">أعلى رصيد تجميد</div></div>
     <div class="stat-chip"><div class="stat-chip-value"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 15 6-5 4 3 8-8m-5 0h5v5M3 20h18"/></svg><bdi id="viMaxStrength">0%</bdi></div><div class="stat-chip-label">أعلى قوة عادة</div></div>
   </div>
 <div class="filters" id="filters">
@@ -122,14 +122,12 @@
 <!-- Editor Modal -->
 <div class="modal-overlay" id="editorOverlay" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
   <div class="modal">
-    <div class="modal-handle"></div>
     <div class="modal-header">
+      <div class="editor-grip" aria-hidden="true"><div class="modal-handle"></div></div>
       <button type="button" class="modal-btn muted" id="editorCancel">إلغاء</button>
       <div class="modal-title" id="editorTitle">عادة جديدة</div>
-    </div>
-    <div class="vi-editor-commit">
-      <p id="editorError" class="editor-error" role="alert" hidden></p>
       <button type="button" class="modal-btn" id="editorSave">حفظ</button>
+      <p id="editorError" class="editor-error" role="alert" hidden></p>
     </div>
     <div id="editorBridgePanel" class="modal-section" hidden>
       <button id="editorBridgePreview" class="modal-btn" type="button">معاينة التحويل التجريبي المحلي</button>
@@ -554,7 +552,7 @@
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></div><span class="settings-row-label">عدد العادات</span></div><span class="settings-row-value" id="statHabitsCount">0</span></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/></svg></div><span class="settings-row-label">إجمالي الإكمالات</span></div><span class="settings-row-value" id="statTotalCompletions">0</span></div>
     <div class="settings-section-title">حول</div>
-    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg></div><span class="settings-row-label">عاداتي برو</span></div><span class="settings-row-value" id="aboutBuild" dir="ltr">1.0.14</span></div>
+    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg></div><span class="settings-row-label">عاداتي برو</span></div><span class="settings-row-value" id="aboutBuild" dir="ltr">1.0.15</span></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></div><span class="settings-row-label">يعمل بدون إنترنت</span></div><span class="settings-row-value" id="offlineState">…</span></div>
     <div class="settings-section-title">إخفاء أجزاء</div>
     <div id="hideList"></div>
@@ -591,12 +589,12 @@
   <span id="toastText"></span>
 </div>
 
-<script src="release-8dc25a3bd64b6a2930f0-phase1.js"></script>
-<script src="release-8dc25a3bd64b6a2930f0-sync-client.js"></script>
-<script src="release-8dc25a3bd64b6a2930f0-app.js"></script>
-<script src="release-8dc25a3bd64b6a2930f0-qr.js"></script>
-<script src="release-8dc25a3bd64b6a2930f0-version.js"></script>
-<script src="release-8dc25a3bd64b6a2930f0-push.js"></script>
-<script src="release-8dc25a3bd64b6a2930f0-boot.js"></script>
+<script src="release-c99bb95b1362cad089da-phase1.js"></script>
+<script src="release-c99bb95b1362cad089da-sync-client.js"></script>
+<script src="release-c99bb95b1362cad089da-app.js"></script>
+<script src="release-c99bb95b1362cad089da-qr.js"></script>
+<script src="release-c99bb95b1362cad089da-version.js"></script>
+<script src="release-c99bb95b1362cad089da-push.js"></script>
+<script src="release-c99bb95b1362cad089da-boot.js"></script>
 </body>
 </html>
