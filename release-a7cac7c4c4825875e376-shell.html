@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-e7b0727a45ef3be68119">
+<html lang="ar" dir="rtl" data-release-build="release-a7cac7c4c4825875e376">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-e7b0727a45ef3be68119-manifest.webmanifest">
-<link rel="icon" href="release-e7b0727a45ef3be68119-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-e7b0727a45ef3be68119-icon-180.png">
-<link rel="stylesheet" href="release-e7b0727a45ef3be68119-styles.css">
+<link rel="manifest" href="release-a7cac7c4c4825875e376-manifest.webmanifest">
+<link rel="icon" href="release-a7cac7c4c4825875e376-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-a7cac7c4c4825875e376-icon-180.png">
+<link rel="stylesheet" href="release-a7cac7c4c4825875e376-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -506,26 +506,26 @@
       <span class="settings-row-arrow">›</span>
     </button>
     <div class="settings-section-title">البيانات</div>
-    <div class="settings-row" id="exportRow">
-      <div class="settings-row-left"><div class="settings-icon" style="background:rgba(0,122,255,0.12); color:var(--blue);">↗</div><span class="settings-row-label">تصدير JSON</span></div>
-      <span class="settings-row-arrow">›</span>
-    </div>
-    <div class="settings-row" id="exportCsvRow">
-      <div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.12); color:var(--green);">📋</div><span class="settings-row-label">تصدير CSV</span></div>
-      <span class="settings-row-arrow">›</span>
-    </div>
-    <div class="settings-row" id="importRow">
-      <div class="settings-row-left"><div class="settings-icon" style="background:rgba(88,86,214,0.12); color:var(--indigo);">↘</div><span class="settings-row-label">استيراد JSON</span></div>
-      <span class="settings-row-arrow">›</span>
-    </div>
-    <div class="settings-row" id="importLoopRow">
-      <div class="settings-row-left"><div class="settings-icon" style="background:rgba(255,149,0,0.12); color:var(--orange);">L</div><div><span class="settings-row-label">استيراد من تطبيق Loop</span><div class="field-hint">اختر ملفي Habits.csv وCheckmarks.csv معاً عشان يجي النوع والتكرار والأرقام</div></div></div>
-      <span class="settings-row-arrow">›</span>
-    </div>
-    <div class="settings-row" id="restoreLocalRow">
-      <div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.12); color:var(--green);">↺</div><span class="settings-row-label">استرجاع النسخة الاحتياطية المحلية</span></div>
-      <span class="settings-row-arrow">›</span>
-    </div>
+    <button type="button" class="settings-row local-data-action" id="exportRow">
+      <span class="settings-row-left"><span class="settings-icon" aria-hidden="true" style="background:rgba(0,122,255,0.12); color:var(--blue);">↗</span><span class="settings-row-label">تصدير JSON</span></span>
+      <span class="settings-row-arrow" aria-hidden="true">›</span>
+    </button>
+    <button type="button" class="settings-row local-data-action" id="exportCsvRow">
+      <span class="settings-row-left"><span class="settings-icon" aria-hidden="true" style="background:rgba(52,199,89,0.12); color:var(--green);">📋</span><span class="settings-row-label">تصدير CSV</span></span>
+      <span class="settings-row-arrow" aria-hidden="true">›</span>
+    </button>
+    <button type="button" class="settings-row local-data-action" id="importRow">
+      <span class="settings-row-left"><span class="settings-icon" aria-hidden="true" style="background:rgba(88,86,214,0.12); color:var(--indigo);">↘</span><span class="settings-row-label">استيراد JSON</span></span>
+      <span class="settings-row-arrow" aria-hidden="true">›</span>
+    </button>
+    <button type="button" class="settings-row local-data-action" id="importLoopRow">
+      <span class="settings-row-left"><span class="settings-icon" aria-hidden="true" style="background:rgba(255,149,0,0.12); color:var(--orange);">L</span><span><span class="settings-row-label">استيراد من تطبيق Loop</span><span class="field-hint">اختر ملفي Habits.csv وCheckmarks.csv معاً عشان يجي النوع والتكرار والأرقام</span></span></span>
+      <span class="settings-row-arrow" aria-hidden="true">›</span>
+    </button>
+    <button type="button" class="settings-row local-data-action" id="restoreLocalRow">
+      <span class="settings-row-left"><span class="settings-icon" aria-hidden="true" style="background:rgba(52,199,89,0.12); color:var(--green);">↺</span><span class="settings-row-label">استرجاع النسخة الاحتياطية المحلية</span></span>
+      <span class="settings-row-arrow" aria-hidden="true">›</span>
+    </button>
     <input type="file" id="importFile" accept=".json,application/json" style="display:none">
     <input type="file" id="importLoopFile" accept=".json,.csv" multiple style="display:none">
     <div hidden>
@@ -554,7 +554,7 @@
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.12); color:var(--green);">✓</div><span class="settings-row-label">عدد العادات</span></div><span class="settings-row-value" id="statHabitsCount">0</span></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(255,149,0,0.12); color:var(--orange);">🔥</div><span class="settings-row-label">إجمالي الإكمالات</span></div><span class="settings-row-value" id="statTotalCompletions">0</span></div>
     <div class="settings-section-title">حول</div>
-    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(175,82,222,0.12); color:var(--purple);">i</div><span class="settings-row-label">عاداتي برو</span></div><span class="settings-row-value" id="aboutBuild" dir="ltr">1.0.9</span></div>
+    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(175,82,222,0.12); color:var(--purple);">i</div><span class="settings-row-label">عاداتي برو</span></div><span class="settings-row-value" id="aboutBuild" dir="ltr">1.0.10</span></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" style="background:rgba(52,199,89,0.12); color:var(--green);">✓</div><span class="settings-row-label">يعمل بدون إنترنت</span></div><span class="settings-row-value" id="offlineState">…</span></div>
     <div class="settings-section-title">إخفاء أجزاء</div>
     <div id="hideList"></div>
@@ -591,12 +591,12 @@
   <span id="toastText"></span>
 </div>
 
-<script src="release-e7b0727a45ef3be68119-phase1.js"></script>
-<script src="release-e7b0727a45ef3be68119-sync-client.js"></script>
-<script src="release-e7b0727a45ef3be68119-app.js"></script>
-<script src="release-e7b0727a45ef3be68119-qr.js"></script>
-<script src="release-e7b0727a45ef3be68119-version.js"></script>
-<script src="release-e7b0727a45ef3be68119-push.js"></script>
-<script src="release-e7b0727a45ef3be68119-boot.js"></script>
+<script src="release-a7cac7c4c4825875e376-phase1.js"></script>
+<script src="release-a7cac7c4c4825875e376-sync-client.js"></script>
+<script src="release-a7cac7c4c4825875e376-app.js"></script>
+<script src="release-a7cac7c4c4825875e376-qr.js"></script>
+<script src="release-a7cac7c4c4825875e376-version.js"></script>
+<script src="release-a7cac7c4c4825875e376-push.js"></script>
+<script src="release-a7cac7c4c4825875e376-boot.js"></script>
 </body>
 </html>

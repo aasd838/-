@@ -1044,9 +1044,20 @@ const Storage = {
         const fresh = mapped.filter(m => { const k = this._nameKey(m.name); if (seen.has(k)) return false; seen.add(k); return true; });
         const skipped = mapped.length - fresh.length;
         if (!fresh.length) { cb(false, 0, 'dup'); return; }
-        try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch (e) {}
-        State.habits = this.dedupeIds(State.habits.concat(fresh.map(m => Storage.normalizeHabit(m))));
-        Storage.saveNow(); cb(true, fresh.length, skipped);
+        if (STABILIZE_OPT_IN) {
+          // Use the same complete backup and transaction as local JSON restore.
+          // Validation and duplicate handling above do not touch the restore point.
+          try {
+            const before=ReleaseData.snapshot(), next=structuredClone(before);
+            next.core.habits=this.dedupeIds(next.core.habits.concat(fresh.map(m => this.normalizeHabit(m))));
+            ReleaseData.apply(before,next);
+          } catch (_) { cb(false,0,'loop-backup'); return; }
+        } else {
+          try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch (e) {}
+          State.habits = this.dedupeIds(State.habits.concat(fresh.map(m => Storage.normalizeHabit(m))));
+          Storage.saveNow();
+        }
+        cb(true, fresh.length, skipped);
       } catch (err) { cb(false, 0, 'bad'); }
     }).catch(() => cb(false, 0));
   },
@@ -2937,7 +2948,12 @@ const ReleaseData = {
     box.after(launch);
     const d=document.createElement('dialog');d.className='p6-data-dialog';d.id='p6DataPreview';d.setAttribute('aria-labelledby','p6DataTitle');
     document.body.append(d);this.dialog=d;
-    d.addEventListener('close',()=>{if (!d.open) this.staged=null;});
+    d.addEventListener('close',()=>{
+      if (d.open) return;
+      const opener=this.staged?.localOpener;
+      this.staged=null;
+      if (opener?.getClientRects().length && UI.settingsInFront()) opener.focus({preventScroll:true});
+    });
     d.addEventListener('cancel',e=>{if (this.committing) e.preventDefault();});
     box.querySelector('#p6Relay')?.addEventListener('click',()=>void this.previewSync());
     box.querySelector('#releaseCloudRead')?.addEventListener('click',async()=>{try{
@@ -2953,17 +2969,22 @@ const ReleaseData = {
     if(secondLocal)incoming.core.settings=before.core.settings;
     const {candidate,conflicts}=(mode==='sync'&&incoming)||secondLocal?this.merge(before,incoming,common):{candidate:incoming || before,conflicts:[]};
     if (mode==='migration'||mode==='device-migration') candidate.journals=structuredClone(before.journals);
-    this.staged={mode,before,candidate,conflicts,peer};
+    const localOpener=document.getElementById(mode==='rollback'?'restoreLocalRow':(['import','migration'].includes(mode)?'importRow':''));
+    this.staged={mode,before,candidate,conflicts,peer,localOpener};
     const cur=RELEASE_STAGE?this.stageCounts(before):this.summary(before),next=RELEASE_STAGE?this.stageCounts(candidate):this.summary(candidate);
     const labels={habits:'عادات',days:'تواريخ تسجيل',badges:'إنجازات سابقة',moods:'أيام مزاج',reviews:'مراجعات',rescue:'بنود سجل الإنقاذ',flex:'بنود سجل المرونة',connected:'بنود سجل الربط',achievements:'بنود سجل الإنجازات'};
     if (RELEASE_STAGE) labels.notes='ملاحظات العادات';
     const changed=before.core.habits.filter(h=>!candidate.core.habits.some(n=>n.id===h.id)).map(h=>h.name);
     const modified=candidate.core.habits.filter(h=>before.core.habits.some(old=>old.id===h.id && !this.same(old,h))).map(h=>h.name);
     const title=mode==='sync'?'معاينة دمج الحساب':mode==='cloud-read'?'معاينة استعادة السحابة على الجهاز فقط':mode==='rollback'?'معاينة التراجع':(mode==='migration'||mode==='device-migration')?'معاينة ترحيل نسخة أقدم':'معاينة الاستعادة';
-    this.dialog.innerHTML=`<h2 id="p6DataTitle">${title}</h2><p>${mode==='sync'?(peer?.mode==='legacy'?'الحفظ بعد التأكيد يفعّل المزامنة الجديدة للمفتاح ده. النسخ القديمة ما حتقدر تكتب لنفس المفتاح بعدها. بنحتفظ بالبيانات القديمة.':'سنضم الأحداث المختلفة. التعارض يوقف الحفظ ولا تستبدل أي نسخة بصمت.'):(mode==='cloud-read'?'دي استعادة على الجهاز فقط. نسخة السحابة ما حتتغيّر، وبنحفظ نسخة من بيانات الجهاز الحالية قبل الاستبدال.':'عند الحفظ سنحتفظ بنسخة كاملة من بياناتك الحالية قبل الاستبدال.')}</p><dl>${Object.keys(labels).map(k=>`<div${RELEASE_STAGE?` data-stage-count="${k}"`:''}><dt>${labels[k]}</dt><dd><bdi>${cur[k]} → ${next[k]}</bdi></dd></div>`).join('')}</dl>${changed.length?`<p>ستخرج من العرض الحالي وتبقى في النسخة الاحتياطية: ${changed.map(escapeHtml).join('، ')}</p>`:''}${modified.length?`<p>عادات لها تغييرات: ${modified.map(escapeHtml).join('، ')}</p>`:''}${(mode==='migration'||mode==='device-migration')?'<p>الملف القديم لا يتضمن السجلات الأربعة. ستبقى النسخ المحلية كما هي.</p>':''}${conflicts.length?`<p role="alert" id="p6Conflicts">الدمج موقوف: ${conflicts.length} تعارض. لم تتغيّر أي نسخة.</p><ul>${conflicts.slice(0,8).map(k=>`<li>${escapeHtml(k)}</li>`).join('')}</ul>`:''}<div class="chip-row"><button type="button" class="chip" id="p6Cancel" autofocus>إلغاء</button>${conflicts.length?'':'<button type="button" class="chip plan-chip" id="p6Apply">حفظ بعد المعاينة</button>'}</div><p id="p6DataResult" role="status"></p>`;
+    this.dialog.innerHTML=`<h2 id="p6DataTitle"${localOpener?' tabindex="-1" autofocus':''}>${title}</h2><p>${mode==='sync'?(peer?.mode==='legacy'?'الحفظ بعد التأكيد يفعّل المزامنة الجديدة للمفتاح ده. النسخ القديمة ما حتقدر تكتب لنفس المفتاح بعدها. بنحتفظ بالبيانات القديمة.':'سنضم الأحداث المختلفة. التعارض يوقف الحفظ ولا تستبدل أي نسخة بصمت.'):(mode==='cloud-read'?'دي استعادة على الجهاز فقط. نسخة السحابة ما حتتغيّر، وبنحفظ نسخة من بيانات الجهاز الحالية قبل الاستبدال.':'عند الحفظ سنحتفظ بنسخة كاملة من بياناتك الحالية قبل الاستبدال.')}</p><dl>${Object.keys(labels).map(k=>`<div${RELEASE_STAGE?` data-stage-count="${k}"`:''}><dt>${labels[k]}</dt><dd><bdi>${cur[k]} → ${next[k]}</bdi></dd></div>`).join('')}</dl>${changed.length?`<p>ستخرج من العرض الحالي وتبقى في النسخة الاحتياطية: ${changed.map(escapeHtml).join('، ')}</p>`:''}${modified.length?`<p>عادات لها تغييرات: ${modified.map(escapeHtml).join('، ')}</p>`:''}${(mode==='migration'||mode==='device-migration')?'<p>الملف القديم لا يتضمن السجلات الأربعة. ستبقى النسخ المحلية كما هي.</p>':''}${conflicts.length?`<p role="alert" id="p6Conflicts">الدمج موقوف: ${conflicts.length} تعارض. لم تتغيّر أي نسخة.</p><ul>${conflicts.slice(0,8).map(k=>`<li>${escapeHtml(k)}</li>`).join('')}</ul>`:''}<div class="chip-row"><button type="button" class="chip" id="p6Cancel"${localOpener?'':' autofocus'}>إلغاء</button>${conflicts.length?'':'<button type="button" class="chip plan-chip" id="p6Apply">حفظ بعد المعاينة</button>'}</div><p id="p6DataResult" role="status"></p>`;
     this.dialog.querySelector('#p6Cancel').addEventListener('click',()=>this.dialog.close());
     this.dialog.querySelector('#p6Apply')?.addEventListener('click',()=>void this.commitStaged());
     if (!this.dialog.open) this.dialog.showModal();
+    if (localOpener) {
+      this.dialog.querySelector('#p6DataTitle').focus({preventScroll:true});
+      this.dialog.scrollTo({top:0,behavior:'instant'});
+    }
   },
   async import(file) {
     try {
@@ -5626,6 +5647,7 @@ const Events = {
         if (ok) { Notifications.scheduleAll(); UI.toast(`تم استيراد ${uiCount(count,'habit',true)} ✓` + (extra ? ` (تخطينا ${extra} موجودة بنفس الاسم)` : ''), 'success'); UI.render(); UI.closeSettings(); }
         else if (extra === 'own') { UI.toast('هذا ملف تصدير «عاداتي برو» نفسه. استخدم «استيراد JSON» لاسترجاعه', 'error'); }
         else if (extra === 'dup') { UI.toast('كل عادات الملف موجودة عندك بنفس الأسماء، ما اتضاف شي', 'info'); }
+        else if (extra === 'loop-backup') { UI.toast('ما قدرنا نحفظ نسخة تراجع كاملة. ما أضفنا أي عادة.', 'error'); }
         else { UI.toast('تعذّر الاستيراد — تأكد أن الملف JSON أو CSV مُصدَّر من تطبيق Loop', 'error'); }
         e.target.value = '';
       });
@@ -6071,6 +6093,8 @@ const Events = {
       }
     });
     document.addEventListener('keydown', (e) => {
+      // Escape belongs to the topmost native local-data dialog, not its settings parent.
+      if (e.key==='Escape' && UI.el('p6DataPreview')?.open && ReleaseData.staged?.localOpener) return;
       if (UI.keepResponseFocus(e)) return;
       if (UI._gardenDetailId && UI.el('detailOverlay').classList.contains('active')) {
         if (e.key==='Escape') { e.preventDefault();UI.saveJournal();UI.closeDetail();return; }
