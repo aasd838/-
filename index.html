@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-bb9dddb899a86c0d2172">
+<html lang="ar" dir="rtl" data-release-build="release-04aef68df3c95006bdfc">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="عاداتي برو">
-<meta name="theme-color" content="#F4F5F8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#EDF6EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C201B" media="(prefers-color-scheme: dark)">
 <title>عاداتي برو — متتبع العادات الاحترافي</title>
 <meta name="description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح مع إحصائيات متقدمة وملخص أسبوعي">
 <meta name="keywords" content="عادات, تتبع العادات, إنتاجية, تطوير الذات, روتين يومي, عاداتي برو">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-bb9dddb899a86c0d2172-manifest.webmanifest">
-<link rel="icon" href="release-bb9dddb899a86c0d2172-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-bb9dddb899a86c0d2172-icon-180.png">
-<link rel="stylesheet" href="release-bb9dddb899a86c0d2172-styles.css">
+<link rel="manifest" href="release-04aef68df3c95006bdfc-manifest.webmanifest">
+<link rel="icon" href="release-04aef68df3c95006bdfc-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-04aef68df3c95006bdfc-icon-180.png">
+<link rel="stylesheet" href="release-04aef68df3c95006bdfc-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -49,7 +49,7 @@
     </button>
   </div>
   <section class="ui-day-hero" aria-label="تقدّم اليوم">
-    <div><b>تقدّم اليوم</b><p>خطوة صغيرة كل يوم بتفرق.</p></div>
+<div class="vi-hero-copy"><span>إنجاز اليوم</span><b><span id="statDone">لا عادات مكتملة</span></b><p id="statPending">ما في عادات متبقية</p></div>
     <div class="progress-ring-wrap">
       <svg class="progress-ring-svg" viewBox="0 0 58 58">
         <circle class="progress-ring-bg" cx="29" cy="29" r="25"/>
@@ -59,9 +59,9 @@
     </div>
   </section>
   <div class="stats-bar">
-    <div class="stat-chip"><div class="stat-chip-value" id="statDone">0</div><div class="stat-chip-label">منجزة</div></div>
-    <div class="stat-chip"><div class="stat-chip-value" id="statPending">0</div><div class="stat-chip-label">متبقية</div></div>
-    <div class="stat-chip"><div class="stat-chip-value"><svg class="ui-flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg><span id="statBestStreak">0</span></div><div class="stat-chip-label">أطول سلسلة</div></div>
+    <div class="stat-chip"><div class="stat-chip-value"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg><bdi id="statBestStreak">0</bdi></div><div class="stat-chip-label">أطول سلسلة</div></div>
+    <div class="stat-chip"><div class="stat-chip-value"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-5-3-8-6-8-12V5l8-3 8 3v5c0 6-3 9-8 12Z"/><path d="M12 7v9m-4-7 8 5m0-5-8 5"/></svg><bdi id="viBestFreeze">0 / 2</bdi></div><div class="stat-chip-label">أعلى رصيد تجميد</div></div>
+    <div class="stat-chip"><div class="stat-chip-value"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 15 6-5 4 3 8-8m-5 0h5v5M3 20h18"/></svg><bdi id="viMaxStrength">0%</bdi></div><div class="stat-chip-label">أعلى قوة عادة</div></div>
   </div>
 <div class="filters" id="filters">
   <button type="button" class="filter-chip active" data-filter="all">الكل <span class="filter-chip-count" id="countAll">0</span></button>
@@ -108,9 +108,9 @@
   </button>
 </nav>
 
-<button type="button" class="fab" id="fabBtn" aria-label="إضافة عادة">
+<div class="vi-fab-frame"><button type="button" class="fab" id="fabBtn" aria-label="إضافة عادة">
   <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-</button>
+</button></div>
 
 <aside id="phase1Suggestion" class="phase1-suggestion" aria-labelledby="suggestionTitle" hidden>
   <strong id="suggestionTitle" role="status" aria-live="polite"></strong>
@@ -126,7 +126,8 @@
     <div class="modal-header">
       <button type="button" class="modal-btn muted" id="editorCancel">إلغاء</button>
       <div class="modal-title" id="editorTitle">عادة جديدة</div>
-      <button type="button" class="modal-btn" id="editorSave">حفظ</button>
+    </div>
+    <div class="vi-editor-commit">      <button type="button" class="modal-btn" id="editorSave">حفظ</button>
     </div>
     <p id="editorError" class="editor-error" role="alert" hidden></p>
     <div id="editorBridgePanel" class="modal-section" hidden>
@@ -268,7 +269,7 @@
     </div>
     </details>
     <details class="modal-advanced" id="reinforceOptions">
-    <summary aria-label="تعزيز العادة">تعزيز العادة</summary>
+    <summary aria-label="تعزيز العادة"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c-9 0-15 5-15 11 0 3 2 5 5 5 6 0 11-6 10-16ZM4 21l11-11"/></svg><span>تعزيز العادة</span></summary>
     <div class="modal-section">
       <label class="modal-label" for="afterSelect">بعد أي عادة؟ — اختياري</label>
       <select class="text-input" id="afterSelect"><option value="">بدون</option></select>
@@ -280,7 +281,7 @@
     </div>
     <div class="modal-section">
       <label class="modal-label" for="tinyInput">نسخة الدقيقتين — اختياري</label>
-      <input type="text" class="text-input" id="tinyInput" maxlength="120" placeholder="مثال: أفتح الكتاب بس">
+      <input type="text" class="text-input" id="tinyInput" maxlength="120" placeholder="مثال: أفتح الكتاب بس"><p class="vi-mini-note">المصغّرة تحفظ السلسلة وتُسجّل إنجازاً خفيفاً، لكنها ما تُحسب إكمالاً كاملاً.</p>
     </div>
     <div class="modal-section">
       <label class="modal-label" for="identityInput">أي شخص تريد أن تكون؟ — اختياري</label>
@@ -587,12 +588,12 @@
   <span id="toastText"></span>
 </div>
 
-<script src="release-bb9dddb899a86c0d2172-phase1.js"></script>
-<script src="release-bb9dddb899a86c0d2172-sync-client.js"></script>
-<script src="release-bb9dddb899a86c0d2172-app.js"></script>
-<script src="release-bb9dddb899a86c0d2172-qr.js"></script>
-<script src="release-bb9dddb899a86c0d2172-version.js"></script>
-<script src="release-bb9dddb899a86c0d2172-push.js"></script>
-<script src="release-bb9dddb899a86c0d2172-boot.js"></script>
+<script src="release-04aef68df3c95006bdfc-phase1.js"></script>
+<script src="release-04aef68df3c95006bdfc-sync-client.js"></script>
+<script src="release-04aef68df3c95006bdfc-app.js"></script>
+<script src="release-04aef68df3c95006bdfc-qr.js"></script>
+<script src="release-04aef68df3c95006bdfc-version.js"></script>
+<script src="release-04aef68df3c95006bdfc-push.js"></script>
+<script src="release-04aef68df3c95006bdfc-boot.js"></script>
 </body>
 </html>
