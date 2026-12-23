@@ -1,12 +1,20 @@
 /* Compiled by build-local.cjs; cache and routes are scoped per local stage. */
 'use strict';
-const BUILD = "release-a7cac7c4c4825875e376";
+const BUILD = "release-43555724b981ceb9e68a";
 const PRECACHE = ["phase1.js","styles.css","qr.js","icon.svg","icon-180.png","icon-192.png","icon-512.png","shell.html","manifest.webmanifest","sync-client.js","push.js","app.js","version.js","boot.js","plex-arabic-400.woff2","plex-arabic-600.woff2","plex-arabic-700.woff2","plex-OFL.txt"];
 const root = new URL(self.registration.scope);
 const versioned = file => new URL(`${BUILD}-${file}`, root);
 const shell = versioned('shell.html');
 const cacheKey = `habits-pro-production-release:${root.pathname}:${BUILD}`;
 const allowed = new Set(PRECACHE.map(file => versioned(file).href));
+// A navigation can receive the previous worker's shell just before this
+// worker takes control. Finish its exact versioned requests from the
+// previous complete cache. Do not use that cache for a new shell or alias.
+const previousAssets = new Map();
+for (const build of ["release-a7cac7c4c4825875e376", "release-e7b0727a45ef3be68119"]) {
+  const previousCache = `habits-pro-production-release:${root.pathname}:${build}`;
+  for (const file of PRECACHE) previousAssets.set(new URL(`${build}-${file}`, root).href, previousCache);
+}
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheKey);
@@ -23,7 +31,15 @@ self.addEventListener('fetch', event => {
   const req=event.request,url=new URL(req.url);
   if (req.method!=='GET' || url.origin!==root.origin) return;
   const isShell=req.mode==='navigate' && [root.pathname,new URL('index.html',root).pathname].includes(url.pathname);
-  if (!isShell && !allowed.has(url.href)) return;
+  if (!isShell && !allowed.has(url.href)) {
+    const previousCache = previousAssets.get(url.href);
+    if (!previousCache) return;
+    event.respondWith((async()=>{
+      const hit=await caches.match(req,{cacheName:previousCache});
+      return hit || fetch(req,{credentials:'omit',cache:'no-store'});
+    })());
+    return;
+  }
   event.respondWith((async()=>{
     const cache=await caches.open(cacheKey), target=isShell?shell:url;
     const hit=await cache.match(target);
