@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-bb972b69ac15b27653f5">
+<html lang="ar" dir="rtl" data-release-build="release-a9ac6dd10370892b5f17">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء روتين ناجح">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-bb972b69ac15b27653f5-manifest.webmanifest">
-<link rel="icon" href="release-bb972b69ac15b27653f5-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-bb972b69ac15b27653f5-icon-180.png">
-<link rel="stylesheet" href="release-bb972b69ac15b27653f5-styles.css">
+<link rel="manifest" href="release-a9ac6dd10370892b5f17-manifest.webmanifest">
+<link rel="icon" href="release-a9ac6dd10370892b5f17-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-a9ac6dd10370892b5f17-icon-180.png">
+<link rel="stylesheet" href="release-a9ac6dd10370892b5f17-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -127,9 +127,10 @@
       <button type="button" class="modal-btn muted" id="editorCancel">إلغاء</button>
       <div class="modal-title" id="editorTitle">عادة جديدة</div>
     </div>
-    <div class="vi-editor-commit">      <button type="button" class="modal-btn" id="editorSave">حفظ</button>
+    <div class="vi-editor-commit">
+      <p id="editorError" class="editor-error" role="alert" hidden></p>
+      <button type="button" class="modal-btn" id="editorSave">حفظ</button>
     </div>
-    <p id="editorError" class="editor-error" role="alert" hidden></p>
     <div id="editorBridgePanel" class="modal-section" hidden>
       <button id="editorBridgePreview" class="modal-btn" type="button">معاينة التحويل التجريبي المحلي</button>
       <button id="editorBridgeCancel" class="modal-btn" type="button" hidden>إلغاء الفترة المجدولة</button>
@@ -178,6 +179,7 @@
         <div><span class="stepper-value" id="intervalValue">2</span> <span class="stepper-unit">أيام</span></div>
         <button type="button" class="stepper-btn" id="intervalPlus">+</button>
       </div>
+      <p class="field-hint" id="intervalAnchorHint" hidden></p>
     </div>
     <div class="modal-section" id="monthOptions" style="display:none">
       <div class="modal-label">أيام الشهر</div>
@@ -243,6 +245,7 @@
       <label class="modal-label" for="checklistInput">بنود القائمة — اختياري</label>
       <textarea class="text-input" id="checklistInput" rows="3" placeholder="بند في كل سطر، مثال:&#10;الفجر&#10;الظهر"></textarea>
       <div class="field-hint">اليوم يكتمل لما تؤشّر كل البنود. لو كتبت بنود، «تسجيل أكثر من مرة» ما بيشتغل.</div>
+      <p class="field-hint" id="checklistRepeatHint" role="status" hidden></p>
     </div>
     <div class="modal-section" id="multiOptions">
       <div class="settings-row-inline">
@@ -588,12 +591,12 @@
   <span id="toastText"></span>
 </div>
 
-<script src="release-bb972b69ac15b27653f5-phase1.js"></script>
-<script src="release-bb972b69ac15b27653f5-sync-client.js"></script>
-<script src="release-bb972b69ac15b27653f5-app.js"></script>
-<script src="release-bb972b69ac15b27653f5-qr.js"></script>
-<script src="release-bb972b69ac15b27653f5-version.js"></script>
-<script src="release-bb972b69ac15b27653f5-push.js"></script>
-<script src="release-bb972b69ac15b27653f5-boot.js"></script>
+<script src="release-a9ac6dd10370892b5f17-phase1.js"></script>
+<script src="release-a9ac6dd10370892b5f17-sync-client.js"></script>
+<script src="release-a9ac6dd10370892b5f17-app.js"></script>
+<script src="release-a9ac6dd10370892b5f17-qr.js"></script>
+<script src="release-a9ac6dd10370892b5f17-version.js"></script>
+<script src="release-a9ac6dd10370892b5f17-push.js"></script>
+<script src="release-a9ac6dd10370892b5f17-boot.js"></script>
 </body>
 </html>
