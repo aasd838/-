@@ -1,0 +1,2 @@
+# These exact source bytes feed the release ID; preserve inherited line endings.
+src/_runtime/** -text
