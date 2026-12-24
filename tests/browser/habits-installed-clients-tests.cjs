@@ -13,10 +13,18 @@ const repo = process.env.HABITS_REPO || path.resolve(__dirname, '../..');
 const v41 = 'b5d5ce431b44c3a5835badb3047a07e065babf80';
 const v22 = '6dce208ab92132a36c1cd3e78dd87dd6d9af826f';
 const {build:latest} = require('../_pins/runtime-1.0.24-garden-stage.json');
-const {build:previous} = require('./runtime-1.0.22.json');
+const previousPins = require('./runtime-1.0.22.json');
+const {build:previous} = previousPins;
+const gardenPins = require('./runtime-1.0.23.json');
+const overlap=require('../_pins/overlap-retirement.json');
+const currentTrace=require('../_pins/overlap-retirement-installed.cjs');
 const v23 = '9e5b1772a0e2fa143c11fcdbfc09c611aaae918d';
-const {build:garden} = require('./runtime-1.0.23.json');
+const {build:garden} = gardenPins;
 const entry = ref => Object.fromEntries(['index.html','sw.js'].map(f => [f,execFileSync('git',['-C',repo,'show',`${ref}:${f}`])]));
+const historyPins = (ref,pins) => Object.fromEntries(Object.entries(pins.sha256).map(([f,h])=>{
+  const data=execFileSync('git',['-C',repo,'show',`${ref}:${f}`]);
+  assert.equal(dig(data),h,`archived fixture changed: ${ref}:${f}`);return [f,data];
+}));
 const dig = x => createHash('sha256').update(x).digest('hex');
 const ctype = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
 const fixture = {schemaVersion:6,habits:[{id:'offline-history-fixture',name:'قراءة اختبار',hType:'normal',createdAt:Date.parse('2026-12-18T12:00Z'),items:[{id:'a',name:'بند'}],checks:{'2026-12-23':['a']},completions:{'2026-12-23':'completed'},schedule:{type:'daily'}}],unlockedAchievements:[],moods:{},reviews:{}};
@@ -35,7 +43,11 @@ async function boot(page, expected) {
   await page.waitForFunction(build=>window.__booted && window.APP_BUILD===build,expected);
 }
 async function snapshot(page, key){return page.evaluate(k=>localStorage.getItem(k),key);}
-async function test(engine,label) {
+async function test(engine,label,replayHistoricalNetwork=false) {
+  const v22Exact=historyPins(v22,previousPins), v23Exact=historyPins(v23,gardenPins);
+  // A separate localhost origin preserves the old positive network witness.
+  // Candidate mode can furnish these files from its checkout/cache only, never this map.
+  const replayBytes=replayHistoricalNetwork?Object.fromEntries(Object.entries({...v22Exact,...v23Exact}).filter(([f])=>f.startsWith('release-'))):Object.create(null);
   const legacyAssets = ['app.js','boot.js','icon-180.png','icon-192.png','icon-512.png','icon.svg','manifest.webmanifest','push.js','qr.js','styles.css','sync.js','version.js'];
   const historical = Object.assign(entry(v41),Object.fromEntries(legacyAssets.map(f=>[f,execFileSync('git',['-C',repo,'show',`${v41}:${f}`])])));
   const retiredProbe = 'release-d287d7acf35afdebf6cc-plex-arabic-700.woff2';
@@ -52,7 +64,7 @@ async function test(engine,label) {
     if(offline) return req.socket.destroy();
     if(!/^[\w.-]+$/.test(f)) return res.writeHead(404).end();
     const p=path.join(repo,f);
-    const bytes=f==='fixture.html'?Buffer.from('<!doctype html><title>Synthetic fixture</title>'):selected[f]||(existsSync(p)?readFileSync(p):null);
+    const bytes=f==='fixture.html'?Buffer.from('<!doctype html><title>Synthetic fixture</title>'):selected[f]||replayBytes[f]||(existsSync(p)?readFileSync(p):null);
     if(!bytes) return res.writeHead(404).end();
     res.writeHead(200,{'content-type':(ctype[path.extname(f)]||'text/plain')+'; charset=utf-8','cache-control':'no-store'}).end(bytes);
   });
@@ -102,7 +114,7 @@ async function test(engine,label) {
     console.log(`${label} PASS deployed v41 worker precaches legacy URLs, starts offline, then hands off to 1.0.24; explicit local import preserves original bytes and history`);
     await old.close();
 
-    selected=entry(v22);
+    selected=v22Exact;
     const ctx=await open(); const stale=await pageOf(ctx);
     await stale.goto(site+'fixture.html');
     await stale.evaluate(({k,data})=>localStorage.setItem(k,JSON.stringify(data)),{k:currentKey,data:fixture});
@@ -110,6 +122,13 @@ async function test(engine,label) {
     assert.equal(await probe(stale),404);
     assert.equal(await stale.evaluate(()=>window.__booted),true);
     const retained=`${previous}-icon.svg`, missing=`${previous}-plex-arabic-700.woff2`;
+    const exactOldAssets=Object.keys(v22Exact).filter(f=>f.startsWith('release-')).sort();
+    const precached=await stale.evaluate(async b=>(await (await caches.open(`habits-pro-production-release:/-/:${b}`)).keys()).map(r=>new URL(r.url).pathname.slice(3)).sort(),previous);
+    assert.deepEqual(precached,exactOldAssets,'full old cache must contain all 18 exact paths before eviction');
+    const fullyCachedData=await snapshot(stale,currentKey);
+    offline=true;await stale.reload();await boot(stale,previous);await install(stale,previous);
+    assert.equal(await snapshot(stale,currentKey),fullyCachedData);
+    offline=false;
     assert.equal(await stale.evaluate(async ({b,f})=>(await caches.open(`habits-pro-production-release:/-/:${b}`)).delete(new URL(f,location.href)),{b:previous,f:missing}),true);
     const marker=await stale.evaluate(()=>window.__cleanupTestDocument='same-before-upgrade');
     selected={}; await stale.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();}); await install(stale,latest);
@@ -119,12 +138,19 @@ async function test(engine,label) {
     assert.equal(await stale.evaluate(()=>window.__booted),true);
     const get=async f=>Buffer.from(await stale.evaluate(async file=>{const r=await fetch(`./${file}`,{cache:'no-store'});if(!r.ok)throw Error(String(r.status));return Array.from(new Uint8Array(await r.arrayBuffer()));},f));
     const oldIconChecks=requests.filter(x=>x===retained).length;
-    assert.equal(dig(await get(retained)),dig(readFileSync(path.join(repo,retained))));
+    assert.equal(dig(await get(retained)),dig(v22Exact[retained]));
     assert.equal(requests.filter(x=>x===retained).length,oldIconChecks);
     const oldFontChecks=requests.filter(x=>x===missing).length;
-    assert.equal(dig(await get(missing)),dig(readFileSync(path.join(repo,missing))));
+    if(replayHistoricalNetwork || overlap.availability==='restored') {
+      assert.equal(dig(await get(missing)),dig(v22Exact[missing]));
+      console.log(`${label} PASS already-open 1.0.22 tab survives; full cache provides old icon, evicted old font comes back exact over HTTP from ${replayHistoricalNetwork?'the isolated historical origin':'the restored fixture'}`);
+    } else {
+      assert.equal(await stale.evaluate(async f=>(await fetch(`./${f}`,{cache:'no-store'})).status,missing),404);
+      assert.ok(!existsSync(path.join(repo,missing)));
+      console.log(`${label} PASS already-open 1.0.22 tab survives with cached icon; exact evicted font is absent and returns 404 on the retirement-shaped origin`);
+    }
     assert.equal(requests.filter(x=>x===missing).length,oldFontChecks+1);
-    console.log(`${label} PASS already-open 1.0.22 tab survives controller change; retained URL served from its old cache, evicted font served byte-exact from network`);
+    assert.equal(JSON.parse(await snapshot(stale,currentKey)).habits[0].id,fixture.habits[0].id);
     offline=true;
     const next=await pageOf(ctx); await next.goto(site); await boot(next,latest); await install(next,latest);
     assert.deepEqual(JSON.parse(await snapshot(next,currentKey)).habits[0].completions,fixture.habits[0].completions);
@@ -132,7 +158,7 @@ async function test(engine,label) {
     console.log(`${label} PASS new tab boots 1.0.24 offline after migration with fixture history present and no page errors`);
     await ctx.close();
     offline=false;
-    selected=entry(v23);
+    selected=v23Exact;
     const current=await open(), baseline=await pageOf(current);
     await baseline.goto(site+'fixture.html');
     await baseline.evaluate(({k,data})=>localStorage.setItem(k,JSON.stringify(data)),{k:currentKey,data:fixture});
@@ -151,4 +177,4 @@ async function test(engine,label) {
     await current.close();
   } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}
 }
-(async()=>{for(const [name,engine] of [['Chrome',chromium],['Firefox',firefox]]) if(!browserName||browserName===name) await test(engine,name);})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{for(const [name,engine] of [['Chrome',chromium],['Firefox',firefox]]) if(!browserName||browserName===name) {await test(engine,name);await test(engine,name+' historical replay',true);await currentTrace(engine,name,repo,fixture,currentKey);}})().catch(e=>{console.error(e);process.exitCode=1;});
