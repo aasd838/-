@@ -34,3 +34,9 @@ If the owner separately approves recovery from a published 1.0.21, prepare a dir
 | --- | --- |
 | `index.html` | `4f297396b61910f85d29a710aab314d7e5d0fcf7399f17f994a1f215d2c35513` |
 | `sw.js` | `b38d0d55ba5fb316469f5c6554f8cc09fe390dc33916c06302734056dec1467a` |
+
+## 1.0.22 editor candidate
+
+The editor release is a direct child of published 1.0.21 at `0de515e0b1bcb91b1f102d6132cbf037440b533d`. Keep all 54 immutable paths from the three published footprints. The worker retains those paths and the same 162 retired fallback URLs. All 404 retired paths remain absent. `tests/browser/runtime-1.0.22.json` pins the two entries and 18 new immutable assets. The new editor uses the existing storage keys, with exact no-op saves and sparse patches. The editor and export preserve valid existing reminder arrays on unrelated saves. A new import or habit, or an intentional reminder edit, uses the existing validated, distinct ascending order. Runtime reads keep the previous ascending order (with active overrides applied as before). Window reminders still derive from the window start. An exact 1.0.21 rollback can canonical-sort an already persisted unsorted list when that older app itself saves; it does not remove any valid distinct time. No recovery bytes were changed.
+
+If the owner separately approves recovery after publishing this candidate, prepare a direct child of the actual live commit restoring only `index.html` and `sw.js` from published 1.0.21. Retain all four immutable footprints and exact retired-path lists. The recovery worker predates the editor candidate and cannot promise its cached assets to an editor-candidate document after rollback. Do not clear user storage or caches.
