@@ -376,9 +376,22 @@ async function run(engine,label){
   // Isolated fixture only: ordinary legacy Home writes are not rewritten by
   // this change, but cannot mark an already stale Core position as current.
   if(headless){
-   await b.evaluate(key=>{const next=JSON.parse(localStorage.getItem(key));next.moods['2026-12-24']=5;localStorage.setItem(key,JSON.stringify(next));},key);
-   const proof=await a.evaluate(()=>{const st=HabitsApp.Storage,before=st.matchesAppliedCore(),write=st.saveNow();return {before,write,after:st.matchesAppliedCore()};});
-   assert.deepEqual(proof,{before:false,write:true,after:false});
+   const bWrite=await b.evaluate(key=>{
+    const before=localStorage.getItem(key),next=JSON.parse(before);
+    next.moods['2026-12-24']=5;
+    const raw=JSON.stringify(next);localStorage.setItem(key,raw);
+    return {changed:raw!==before,raw};
+   },key);
+   assert.equal(bWrite.changed,true,'B must make a real core change for the stale fixture');
+   // Firefox can return from B's evaluate before A observes B's storage.
+   // Observe the exact fixture value in A before testing the fingerprint;
+   // do not require the fingerprint result itself in the wait.
+   await a.waitForFunction(({key,raw})=>localStorage.getItem(key)===raw,{key,raw:bWrite.raw});
+   const proof=await a.evaluate(({key,raw})=>{
+    const st=HabitsApp.Storage,observed=localStorage.getItem(key)===raw,before=st.matchesAppliedCore(),write=st.saveNow();
+    return {observed,before,write,after:st.matchesAppliedCore()};
+   },{key,raw:bWrite.raw});
+   assert.deepEqual(proof,{observed:true,before:false,write:true,after:false});
    console.log(`${label} PASS an inherited stale write outside Garden cannot refresh the applied-core fingerprint (isolated fixture; no general cross-tab edit-policy change)`);
   }
 
