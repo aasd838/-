@@ -20,7 +20,7 @@ ASSETS = (
 PINS = ROOT / 'tests' / '_pins' / 'runtime-1.0.24-garden-stage.json'
 # Editable modules inlined into a served file at their marker line. The release
 # keeps one app.js; only src/ holds the module boundary.
-MODULES = ('garden-stage.js', 'display-counts.js', 'date-labels.js', 'habit-presets.js')
+MODULES = ('garden-stage.js', 'display-counts.js', 'date-labels.js', 'habit-presets.js', 'garden-art.js')
 MARKER = re.compile(rb'^// @@INLINE:([A-Za-z0-9][A-Za-z0-9_.-]*)@@$', re.M)
 
 
