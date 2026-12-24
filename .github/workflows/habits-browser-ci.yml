@@ -38,7 +38,7 @@ jobs:
             printf "QA commit: "
             runuser -u "$1" -- git -C "$4" rev-parse HEAD
             runuser -u "$1" -- env -i HOME="$2" PATH="$3" python3 -I ../../_build/build.py --check
-            runuser -u "$1" -- env -i HOME="$2" PATH="$3" node --test ../_characterization/garden-stage.test.cjs ../_characterization/display-counts.test.cjs ../_characterization/habit-presets.test.cjs ../_characterization/garden-art.test.cjs ../_characterization/stats-decision.test.cjs ../_characterization/stats-board-view.test.cjs
+            runuser -u "$1" -- env -i HOME="$2" PATH="$3" node --test ../_characterization/garden-stage.test.cjs ../_characterization/display-counts.test.cjs ../_characterization/habit-presets.test.cjs ../_characterization/garden-art.test.cjs ../_characterization/stats-decision.test.cjs ../_characterization/stats-board-view.test.cjs ../_characterization/item-history-view.test.cjs
             for zone in Africa/Khartoum America/Los_Angeles; do
               runuser -u "$1" -- env -i HOME="$2" PATH="$3" TZ="$zone" node --test ../_characterization/date-labels.test.cjs
             done
