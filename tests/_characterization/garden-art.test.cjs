@@ -6,12 +6,12 @@ const {resolve}=require('node:path');
 const vm=require('node:vm');
 const root=process.env.HABITS_REPO || resolve(__dirname,'../..');
 const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.24-garden-stage.json'),'utf8'));
-const runtime=readFileSync(resolve(root,`${build}-app.js`),'utf8');
+const runtime=readFileSync(resolve(process.env.HABITS_SITE || root,`${build}-app.js`),'utf8');
 const start=runtime.indexOf('// Art-only: assignment v1');
 const artStart=runtime.indexOf('\nconst GardenArt = {',start)+1;
 const end=runtime.indexOf('\n\n// Prospective recording-game policy.',artStart);
 assert.ok(start>=0 && artStart>start && end>artStart);
-const staged=resolve(root,'src/_runtime/garden-art.js');
+const staged=resolve(root,'src/_runtime/scripts/garden-art.js');
 assert.equal(readFileSync(staged,'utf8'),runtime.slice(artStart,end)+'\n','extracted art must match the pinned bytes');
 const art=vm.runInNewContext(runtime.slice(start,end)+'\nGardenArt',Object.create(null),{codeGeneration:{strings:false,wasm:false},timeout:1000});
 

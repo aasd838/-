@@ -1,11 +1,11 @@
 // Rehearse exact 1.0.24 -> exact-serving 1.0.22 -> exact 1.0.23 on a private HTTP server.
 const {chromium,firefox} = require('playwright');
 const assert=require('node:assert/strict'), fs=require('node:fs'), cp=require('node:child_process'), http=require('node:http'), path=require('node:path');
-const repo=process.env.HABITS_REPO||process.cwd();
+const repo=process.env.HABITS_SITE||process.env.HABITS_REPO||process.cwd();
 const {build:active}=require('../_pins/runtime-1.0.24-garden-stage.json'), {build:prior}=require('./runtime-1.0.22.json');
 const recovery=process.env.HABITS_RECOVERY_REF||'6dce208ab92132a36c1cd3e78dd87dd6d9af826f';
-const old=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',repo,'show',recovery+':'+x])]));
-const published=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',repo,'show','6dce208ab92132a36c1cd3e78dd87dd6d9af826f:'+x])]));
+const old=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',process.env.HABITS_REPO||repo,'show',recovery+':'+x])]));
+const published=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',process.env.HABITS_REPO||repo,'show','6dce208ab92132a36c1cd3e78dd87dd6d9af826f:'+x])]));
 assert.deepEqual(old,published);
 const date='2026-12-23', stamp=Date.parse(date+'T10:00:00Z');
 const preserved={id:'conflicting-recovery',name:'اختبار تاريخ القائمة',createdAt:stamp-86400000*30,hType:'normal',preserveItemHistory:true,items:[{id:'a',name:'اختبار'},{id:'b',name:'اختبار 2'}],checks:{[date]:['a','orphan'],'2026-12-22':['a','b'],'2026-12-21':['older-orphan']},completions:{[date]:'completed','2026-12-20':'completed'},times:{[date]:stamp},journals:{[date]:'اختبار'},reminders:['09:15'],schedule:{type:'daily',anchor:'2026-11-23',days:[0,1,2,3,4,5,6],frequency:3,interval:2,monthDays:[1]}};

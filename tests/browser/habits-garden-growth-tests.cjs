@@ -3,7 +3,7 @@ const {chromium,firefox,webkit}=require('playwright');
 const {createHash}=require('node:crypto');
 const {execFileSync}=require('node:child_process');
 const assert=require('node:assert/strict'), fs=require('node:fs'), http=require('node:http'), path=require('node:path');
-const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'), output=process.env.HABITS_QA_OUTPUT||path.join(__dirname,'qa-output');
+const repo=process.env.HABITS_SITE||process.env.HABITS_REPO||path.resolve(__dirname,'../..'), output=process.env.HABITS_QA_OUTPUT||path.join(__dirname,'qa-output');
 const {build}=require('../_pins/runtime-1.0.24-garden-stage.json');
 const root='habitsProductionV2';
 const K=`${root}.v3`, T=`${root}.achievementEvents`, F=`${root}.flex`, C=`${root}.connected`, R=`${root}.rescue`, txn=`${root}.restorePending`;
@@ -180,7 +180,7 @@ async function verify(engine,label){
  log('clean native habit creation and real saved check qualify seven closed dates with optional journals absent; Garden creates none; a malformed journal or absent native birth instead remains unknown');
  if(process.env.HABITS_PREVIEW_EXPORT==='1') {
   const folder=path.join(output,'iphone-preview');fs.mkdirSync(folder,{recursive:true});
-  const commit=execFileSync('git',['-C',repo,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
+  const commit=execFileSync('git',['-C',process.env.HABITS_REPO||repo,'rev-parse','HEAD'],{encoding:'utf8'}).trim();
   const digest=v=>createHash('sha256').update(v).digest('hex');
   const assets=['styles.css','plex-arabic-400.woff2','plex-arabic-600.woff2','plex-arabic-700.woff2','plex-OFL.txt'].map(v=>`${build}-${v}`);
   for(const file of assets)fs.copyFileSync(path.join(repo,file),path.join(folder,file));

@@ -1,7 +1,7 @@
 'use strict';
 const {chromium,firefox}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..');
+const repo=process.env.HABITS_SITE||process.env.HABITS_REPO||path.resolve(__dirname,'../..');
 const {build}=require(path.join(repo,'tests/_pins/runtime-1.0.24-garden-stage.json'));
 const origin='https://aasd838.github.io/-/', api='https://habits-pro-sync.mohamedawadnv.workers.dev/sync/v2/snapshot';
 const K='habitsProductionV2.v3',P=K.replace(/\.v3$/,'.settings'),key='loopHabitTracker.sync', now=new Date('2026-12-24T13:00:00+02:00');

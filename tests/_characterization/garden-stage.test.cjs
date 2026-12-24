@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
 const {build} = require('../_pins/runtime-1.0.24-garden-stage.json');
-const runtime = readFileSync(path.join(root, `${build}-app.js`), 'utf8');
+const runtime = readFileSync(path.join(process.env.HABITS_SITE || root, `${build}-app.js`), 'utf8');
 
 // Load the exact art block shipped by the packager. Deliberately supply no
 // DOM, storage or transport. The existing browser fixture covers callers and markup.

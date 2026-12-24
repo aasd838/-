@@ -6,11 +6,11 @@ const {resolve}=require('node:path');
 const vm=require('node:vm');
 const root=process.env.HABITS_REPO || resolve(__dirname,'../..');
 const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.24-garden-stage.json'),'utf8'));
-const runtime=readFileSync(resolve(root,`${build}-app.js`),'utf8');
+const runtime=readFileSync(resolve(process.env.HABITS_SITE || root,`${build}-app.js`),'utf8');
 const start=runtime.indexOf('\nconst StatsDecision = {')+1;
 const end=runtime.indexOf('\n\nconst StatsPanel = {',start);
 assert.ok(start>0 && end>start,'read-only calculation block must be present');
-const staged=resolve(root,'src/_runtime/stats-decision.js');
+const staged=resolve(root,'src/_runtime/scripts/stats-decision.js');
 assert.equal(readFileSync(staged,'utf8'),runtime.slice(start,end)+'\n','extracted calculations equal pinned bytes');
 // Only a civil-date stub for schedule predicates. The hosted browser fixtures
 // exercise the real clock, inputs, storage, calculation and presentation together.

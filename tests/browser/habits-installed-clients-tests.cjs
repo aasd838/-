@@ -9,14 +9,14 @@ const path = require('node:path');
 const args=process.argv.slice(2);
 assert.ok(args.length<=1 && args.every(s=>['Chrome','Firefox'].includes(s)),'unexpected arguments');
 const browserName=args[0];
-const repo = process.env.HABITS_REPO || path.resolve(__dirname, '../..');
+const repo = process.env.HABITS_SITE||process.env.HABITS_REPO || path.resolve(__dirname, '../..');
 const v41 = 'b5d5ce431b44c3a5835badb3047a07e065babf80';
 const v22 = '6dce208ab92132a36c1cd3e78dd87dd6d9af826f';
 const {build:latest} = require('../_pins/runtime-1.0.24-garden-stage.json');
 const {build:previous} = require('./runtime-1.0.22.json');
 const v23 = '9e5b1772a0e2fa143c11fcdbfc09c611aaae918d';
 const {build:garden} = require('./runtime-1.0.23.json');
-const entry = ref => Object.fromEntries(['index.html','sw.js'].map(f => [f,execFileSync('git',['-C',repo,'show',`${ref}:${f}`])]));
+const entry = ref => Object.fromEntries(['index.html','sw.js'].map(f => [f,execFileSync('git',['-C',process.env.HABITS_REPO||repo,'show',`${ref}:${f}`])]));
 const dig = x => createHash('sha256').update(x).digest('hex');
 const ctype = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
 const fixture = {schemaVersion:6,habits:[{id:'offline-history-fixture',name:'قراءة اختبار',hType:'normal',createdAt:Date.parse('2026-12-18T12:00Z'),items:[{id:'a',name:'بند'}],checks:{'2026-12-23':['a']},completions:{'2026-12-23':'completed'},schedule:{type:'daily'}}],unlockedAchievements:[],moods:{},reviews:{}};
@@ -37,7 +37,7 @@ async function boot(page, expected) {
 async function snapshot(page, key){return page.evaluate(k=>localStorage.getItem(k),key);}
 async function test(engine,label) {
   const legacyAssets = ['app.js','boot.js','icon-180.png','icon-192.png','icon-512.png','icon.svg','manifest.webmanifest','push.js','qr.js','styles.css','sync.js','version.js'];
-  const historical = Object.assign(entry(v41),Object.fromEntries(legacyAssets.map(f=>[f,execFileSync('git',['-C',repo,'show',`${v41}:${f}`])])));
+  const historical = Object.assign(entry(v41),Object.fromEntries(legacyAssets.map(f=>[f,execFileSync('git',['-C',process.env.HABITS_REPO||repo,'show',`${v41}:${f}`])])));
   const retiredProbe = 'release-d287d7acf35afdebf6cc-plex-arabic-700.woff2';
   const exactRetired = readFileSync(path.join(__dirname,'retired-fallback-urls.txt'),'utf8').trimEnd().split('\n');
   assert.ok(exactRetired.includes(retiredProbe),'404 probe must be one of the exact retired fallback paths');

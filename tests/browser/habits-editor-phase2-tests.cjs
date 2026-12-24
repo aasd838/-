@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
 const {createHash}=require('node:crypto');
 const {chromium,firefox}=require('playwright');
 const {build}=require('../_pins/runtime-1.0.24-garden-stage.json');
-const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'), out=process.env.HABITS_QA_OUTPUT||path.join(process.cwd(),'qa-output');
+const repo=process.env.HABITS_SITE||process.env.HABITS_REPO||path.resolve(__dirname,'../..'), out=process.env.HABITS_QA_OUTPUT||path.join(process.cwd(),'qa-output');
 fs.mkdirSync(out,{recursive:true});
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
 const draftKey='habitsProductionV2.draft', key='habitsProductionV2.v3', day='2026-12-18', stamp=Date.parse(day+'T09:35:00+02:00');

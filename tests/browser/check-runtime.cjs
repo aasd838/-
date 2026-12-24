@@ -4,8 +4,11 @@ const {createHash} = require('node:crypto');
 const {lstatSync,readFileSync,readdirSync} = require('node:fs');
 const {execFileSync} = require('node:child_process');
 const path = require('node:path');
-const root = process.env.HABITS_REPO || path.resolve(__dirname, '../..');
-const git = (...args) => execFileSync('git', ['-C', root, ...args]);
+const sourceRoot = process.env.HABITS_REPO || path.resolve(__dirname, '../..');
+const root = process.env.HABITS_SITE;
+assert.ok(root && path.resolve(root)!==path.resolve(sourceRoot),'provide an explicit assembled publication preview separate from the source checkout');
+const git = (...args) => execFileSync('git', ['-C', sourceRoot, ...args]);
+const publication = require('../_pins/pages-layout-baseline.json');
 const read = file => readFileSync(path.join(root,file));
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const live = 'b88b934acc938f15a178aa1092dbed713ffeb570';
@@ -37,6 +40,13 @@ const refs = tracked(live);
 assert.equal(refs.length,40);
 for (const f of ['index.html','sw.js']) assert.ok(git('show',`${checkpoint}:${f}`).equals(git('show',`${live}:${f}`)),`predecessor entries differ for ${f}`);
 for (const f of refs) {
+  if(f==='.gitignore'){
+    const config=path.join(sourceRoot,f);
+    assert.ok(lstatSync(config).isFile());
+    assert.ok(readFileSync(config).equals(git('show',`${live}:${f}`)),`protected source configuration changed: ${f}`);
+    assert.ok(!present(f),'dotfile unexpectedly in preview input');
+    continue;
+  }
   assert.ok(present(f),`missing protected path: ${f}`);
   assert.ok(lstatSync(path.join(root,f)).isFile(),`protected path must be a regular file: ${f}`);
   if(!['README.md','index.html','sw.js'].includes(f)) assert.ok(read(f).equals(git('show',`${live}:${f}`)),`protected path changed: ${f}`);
@@ -87,7 +97,15 @@ for (const [f,h] of Object.entries(aboutPins.sha256)) {
 // Compare committed modes, not the runner filesystem's effective permissions.
 const rootModes=new Map(git('ls-tree','-rz','--full-tree',r5Ref).toString().split('\0').filter(Boolean).map(row=>{const [mode,, ,name]=row.match(/^(\d+) (blob) ([a-f0-9]+)\t(.*)$/s).slice(1);return [name,mode];}));
 const currentModes=new Map(git('ls-files','-sz').toString().split('\0').filter(Boolean).map(row=>{const [info,name]=row.split('\t');return [name,info.split(' ')[0]];}));
-for(const [file,mode] of rootModes)assert.equal(currentModes.get(file),mode,`preserved predecessor mode: ${file}`);
+const previewModes = new Map(git('ls-tree','-rz','--full-tree',publication.publication).toString().split('\0').filter(Boolean).map(row=>{const [info,name]=row.split('\t');return [name,info.split(' ')[0]];}));
+const generated = file=>/^(?:index\.html|sw\.js|release-[a-f0-9]+-[\w.-]+)$/.test(file);
+assert.equal(previewModes.size,publication.gitFiles);
+assert.equal([...previewModes.keys()].filter(generated).length,publication.runtimeFiles);
+assert.ok([...currentModes.keys()].every(file=>!generated(file)),'source checkout tracks a generated root runtime file');
+for(const [file,mode] of rootModes){
+  assert.equal(previewModes.get(file),mode,`preserved predecessor publication mode: ${file}`);
+  if(!generated(file))assert.equal(currentModes.get(file),mode,`preserved predecessor source mode: ${file}`);
+}
 for(const [file,mode] of currentModes)if(!rootModes.has(file))assert.equal(mode,'100644',`new path is a non-executable regular Git blob: ${file}`);
 const sw=read('sw.js').toString();
 const build=sw.match(/^const BUILD = "([^"]+)";/m)[1];

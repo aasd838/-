@@ -6,7 +6,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const root=resolve(__dirname,'../..');
 const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.24-garden-stage.json'),'utf8'));
-const runtime=readFileSync(resolve(root,`${build}-app.js`),'utf8');
+const runtime=readFileSync(resolve(process.env.HABITS_SITE || root,`${build}-app.js`),'utf8');
 const range=(start,end)=>{
   const a=runtime.indexOf(start), b=runtime.indexOf(end,a);
   assert.ok(a>=0 && b>a,`pinned runtime has ${start}`);
@@ -14,7 +14,7 @@ const range=(start,end)=>{
 };
 const colors=range('const COLORS =','const WEEKDAY_LABELS =');
 const catalog=range('const STARTER_PACKS =','\nconst Habits =');
-assert.equal(readFileSync(resolve(root,'src/_runtime/habit-presets.js'),'utf8'),catalog,'separate source equals pinned catalog bytes');
+assert.equal(readFileSync(resolve(root,'src/_runtime/scripts/habit-presets.js'),'utf8'),catalog,'separate source equals pinned catalog bytes');
 const {packs,templates,units}=JSON.parse(runInNewContext(`${colors}\n${catalog}\nJSON.stringify({packs:STARTER_PACKS,templates:HABIT_TEMPLATES,units:UNIT_PRESETS})`,Object.create(null),{
   filename:'Habit presets in pinned app.js',timeout:500,contextCodeGeneration:{strings:false,wasm:false}
 }));

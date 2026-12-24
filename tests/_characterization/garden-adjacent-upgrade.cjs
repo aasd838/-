@@ -45,7 +45,7 @@ async function test(engine, name){
     return [file,bytes];
   }));
   const candidate = Object.fromEntries(Object.entries(after.sha256).map(([file,hash])=>{
-    const bytes=readFileSync(path.join(repo,file));
+    const bytes=readFileSync(path.join(process.env.HABITS_SITE || repo,file));
     assert.equal(dig(bytes),hash,`candidate ${file}`);
     return [file,bytes];
   }));

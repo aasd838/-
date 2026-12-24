@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
 
 const root=resolve(__dirname,'../..');
 const pin=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.24-garden-stage.json'),'utf8'));
-const built=readFileSync(resolve(root,`${pin.build}-app.js`),'utf8');
+const built=readFileSync(resolve(process.env.HABITS_SITE || root,`${pin.build}-app.js`),'utf8');
 const start='// UI-only count forms.';
 const end='const VI_ICONS=';
 function characterize(text,name){
@@ -15,7 +15,7 @@ function characterize(text,name){
   assert.ok(a>=0 && b>a,`${name}: complete display-only region`);
   return runInNewContext(`${text.slice(a,b)}\n({uiCount,progressOutOf,trackGoalUnit})`,{}, {filename:name,timeout:500,contextCodeGeneration:{strings:false,wasm:false}});
 }
-const moduleText=readFileSync(resolve(root,'src/_runtime/display-counts.js'),'utf8');
+const moduleText=readFileSync(resolve(root,'src/_runtime/scripts/display-counts.js'),'utf8');
 const a=built.indexOf(start), b=built.indexOf(end,a);
 assert.ok(a>=0 && b>a, 'pinned app.js contains the original display block');
 assert.equal(moduleText,built.slice(a,b),'editable block equals exact assembled bytes');

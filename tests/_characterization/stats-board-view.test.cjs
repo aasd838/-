@@ -6,13 +6,13 @@ const {resolve}=require('node:path');
 const vm=require('node:vm');
 const root=process.env.HABITS_REPO || resolve(__dirname,'../..');
 const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.24-garden-stage.json'),'utf8'));
-const runtime=readFileSync(resolve(root,`${build}-app.js`),'utf8');
+const runtime=readFileSync(resolve(process.env.HABITS_SITE || root,`${build}-app.js`),'utf8');
 const model=runtime.indexOf('\nconst StatsDecision = {')+1;
 const panel=runtime.indexOf('\nconst StatsPanel = {',model)+1;
 const start=runtime.indexOf('\n  date(d,short=false)',panel)+1;
 const end=runtime.indexOf('\n  render() {',start);
 assert.ok(model>0 && panel>model && start>panel && end>start,'pinned stats view block must be present');
-const staged=resolve(root,'src/_runtime/stats-board-view.js');
+const staged=resolve(root,'src/_runtime/scripts/stats-board-view.js');
 assert.equal(readFileSync(staged,'utf8'),runtime.slice(start,end)+'\n','extracted formatting methods equal pinned bytes');
 // The browser fixtures verify the actual DOM, date helpers and escaped text.
 // This witness isolates the output shape with no DOM, timers or saved-data APIs.

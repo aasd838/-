@@ -1,0 +1,41 @@
+{
+  "publication": "7969302dc62c35100755caa707ff8f3a5a857f77",
+  "tree": "d013cb8fc1318c308a486a2b3f1d1e155b12d938",
+  "gitFiles": 225,
+  "runtimeFiles": 146,
+  "renderedFiles": 176,
+  "supportRawPaths": [
+    "README.md",
+    "docs/release-ledger.csv",
+    "docs/release-retention.md",
+    "tests/browser/README.md",
+    "tests/browser/check-runtime.cjs",
+    "tests/browser/garden-rollback-notes.md",
+    "tests/browser/habits-about-version-tests.cjs",
+    "tests/browser/habits-editor-phase2-tests.cjs",
+    "tests/browser/habits-exact-recovery-tests.cjs",
+    "tests/browser/habits-garden-exit-tests.cjs",
+    "tests/browser/habits-garden-growth-tests.cjs",
+    "tests/browser/habits-garden-home-tests.cjs",
+    "tests/browser/habits-garden-phase3-tests.cjs",
+    "tests/browser/habits-garden-settings-tests.cjs",
+    "tests/browser/habits-installed-clients-tests.cjs",
+    "tests/browser/habits-items-browser-tests.cjs",
+    "tests/browser/habits-linking-push-tests.cjs",
+    "tests/browser/habits-stats-decision-tests.cjs",
+    "tests/browser/package-lock.json",
+    "tests/browser/package.json",
+    "tests/browser/retired-fallback-urls.txt",
+    "tests/browser/runtime-1.0.21.json",
+    "tests/browser/runtime-1.0.22.json",
+    "tests/browser/runtime-1.0.23.json",
+    "tests/browser/runtime-1.0.24-about.json",
+    "tests/browser/runtime-1.0.24.json"
+  ],
+  "supportRenderedOnlyPaths": [
+    "assets/css/style.css",
+    "docs/release-retention.html",
+    "tests/browser/garden-rollback-notes.html",
+    "tests/browser/index.html"
+  ]
+}

@@ -6,8 +6,8 @@ const {resolve}=require('node:path');
 const vm=require('node:vm');
 const root=process.env.HABITS_REPO || resolve(__dirname,'../..');
 const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.24-garden-stage.json'),'utf8'));
-const shell=readFileSync(resolve(root,'index.html'),'utf8');
-const app=readFileSync(resolve(root,`${build}-app.js`),'utf8');
+const shell=readFileSync(resolve(process.env.HABITS_SITE || root,'index.html'),'utf8');
+const app=readFileSync(resolve(process.env.HABITS_SITE || root,`${build}-app.js`),'utf8');
 const cut=(text,a,b,after=0)=>{
   const start=text.indexOf(a,after),end=text.indexOf(b,start+a.length);
   assert.ok(start>=0&&end>start,`pinned cut present: ${a}`);
@@ -22,7 +22,7 @@ const tracks=cut(app,"    const names=['برونزي','فضي','ذهبي','ما�
 const fragments={'home-shell.html':home,'habit-editor-shell.html':editor,'habit-detail-shell.html':detail,
   'home-habit-card.js':card,'achievements-legacy-view.js':legacy,'achievement-tracks-view.js':tracks};
 for(const [name,bytes] of Object.entries(fragments)){
-  const file=resolve(root,'src/_runtime',name);
+  const file=resolve(root,'src/_runtime',name.endsWith('.html')?'templates':'scripts',name);
   assert.equal(readFileSync(file,'utf8'),bytes+'\n',`${name} equals pinned output fragment`);
 }
 const evalIn=(script,context)=>vm.runInNewContext(script,context,{timeout:1000,codeGeneration:{strings:false,wasm:false}});
