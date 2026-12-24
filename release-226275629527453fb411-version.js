@@ -1,0 +1,2 @@
+self.APP_BUILD = "release-226275629527453fb411";
+self.APP_VERSION = "1.0.21";
