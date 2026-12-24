@@ -17,7 +17,7 @@ ASSETS = (
     'plex-arabic-400.woff2', 'plex-arabic-600.woff2',
     'plex-arabic-700.woff2', 'plex-OFL.txt',
 )
-PINS = ROOT / 'tests' / 'browser' / 'runtime-1.0.24-garden-stage.json'
+PINS = ROOT / 'tests' / '_pins' / 'runtime-1.0.24-garden-stage.json'
 # Editable modules inlined into a served file at their marker line. The release
 # keeps one app.js; only src/ holds the module boundary.
 MODULES = ('garden-stage.js',)

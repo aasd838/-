@@ -2,7 +2,7 @@
 const {chromium,firefox}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..');
-const {build}=require(path.join(repo,'tests/browser/runtime-1.0.24-garden-stage.json'));
+const {build}=require(path.join(repo,'tests/_pins/runtime-1.0.24-garden-stage.json'));
 const origin='https://aasd838.github.io/-/', api='https://habits-pro-sync.mohamedawadnv.workers.dev/sync/v2/snapshot';
 const K='habitsProductionV2.v3',P=K.replace(/\.v3$/,'.settings'),key='loopHabitTracker.sync', now=new Date('2026-12-24T13:00:00+02:00');
 const types={'.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};

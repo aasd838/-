@@ -2,7 +2,7 @@
 const {chromium,firefox} = require('playwright');
 const assert=require('node:assert/strict'), fs=require('node:fs'), cp=require('node:child_process'), http=require('node:http'), path=require('node:path');
 const repo=process.env.HABITS_REPO||process.cwd();
-const {build:active}=require('./runtime-1.0.24-garden-stage.json'), {build:prior}=require('./runtime-1.0.22.json');
+const {build:active}=require('../_pins/runtime-1.0.24-garden-stage.json'), {build:prior}=require('./runtime-1.0.22.json');
 const recovery=process.env.HABITS_RECOVERY_REF||'6dce208ab92132a36c1cd3e78dd87dd6d9af826f';
 const old=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',repo,'show',recovery+':'+x])]));
 const published=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',repo,'show','6dce208ab92132a36c1cd3e78dd87dd6d9af826f:'+x])]));
