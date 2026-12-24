@@ -1,0 +1,26 @@
+# Non-publishing Pages evidence rehearsal
+
+This is an opt-in verifier for the current 1.0.24 source-only review flow. It does not ship an artifact, change Pages settings, modify the QA workflow, give CI deployment access, or publish. It writes a single receipt and local serialization lock outside the checkout and the proposed public tree. It does not promote a SHA and must not be added to any release trigger.
+
+## Independent inputs
+
+1. Independently check the live `main` and Pages deployment SHA, verify the candidate is its direct fast-forward child, and choose the exact review SHA. Check current `main` again before use. `--verified-main` records the checked SHA; the tool is offline and does not infer freshness. Use a clean full-history candidate checkout, without modifying its working tree.
+2. Build that exact candidate's full Pages output from a clean archive in a disposable directory outside the Git checkout. Use the verified Pages builder versions/digest for the on-file GitHub-managed branch build (the reference rehearsal used the amd64 `actions/jekyll-build-pages:v1.0.13` image manifest, GitHub Pages 232 and Jekyll 3.10.0). Record the exact image manifest digest and versions with the receipt; the tool records, but does not itself discover or fetch, the toolchain. Do not build or run outside commands on evidence JSON. `build.py --out` is not a Pages mirror and must not be used as the stage.
+3. A separate reviewer or independent audit provides the real public predecessor HTTP receipt and its SHA-256 digest, out of band from the staged output. It includes `commit`, `site`, `checked`, `passed`, and `results` (each with `path`, `url`, `status`, `expected`, `sha256`, `expected_sha256`, `pass`), with the full 176-file positive inventory, root alias, and intentional negatives including the 404 retired paths and source/test exclusions. Generate it against the exact predecessor and not from the tree you are checking. Negative routes must be real observed 404s. Do not turn an assumed route, unverified redirect, stale receipt, or candidate-supplied values into independent evidence.
+4. Obtain a separate predecessor header snapshot with matching `commit` and `site` and `routes` keyed by the root alias (`""`), `sw.js`, active app script, active manifest, active 400-weight font and `runtime.json`. Each route has `url`, `status` and an exact lower-case `headers` map for `content-type`, `cache-control`, `content-security-policy`, `service-worker-allowed`, `x-content-type-options`, `cross-origin-resource-policy`, and `location`; use JSON `null` for an absent header. Take real public HTTP observations, without following redirects. Record its SHA-256 separately. This captures current live response behavior, not what a different publisher or origin would return. The staged HTML CSP and worker/manifest files themselves must match pins. Also check current candidate-scoped excluded files with real Pages output and, only after authorized deployment, live negatives.
+5. Use the provider's exact completed successful manual hosted QA run JSON for the fixed candidate from the owning GitHub Actions surface, not a locally generated stand-in. Independently verify the required checkout/loopback step and attempt, and preserve all failed attempts. The tool binds the given run ID/attempt, SHA and raw receipt digest but does not poll GitHub, infer reviewer approval, or authenticate an input file on its own.
+
+Run from the clean candidate checkout on Linux with Python 3.10+; each placeholder is a verified value, not an example grant:
+
+```sh
+python3 -I _build/pages-rehearsal/check.py \
+  --repo . --candidate "$CANDIDATE" --parent "$PARENT" --verified-main "$READBACK_MAIN" \
+  --stage "$PRIVATE_STAGE" --pages-builder "$VERIFIED_BUILDER_AND_VERSIONS" \
+  --reference "$INDEPENDENT_HTTP_JSON" --reference-sha256 "$INDEPENDENT_HTTP_SHA256" \
+  --header-reference "$INDEPENDENT_HEADER_JSON" --header-reference-sha256 "$INDEPENDENT_HEADER_SHA256" \
+  --run-receipt "$GITHUB_QA_RUN_JSON" --lock "$PRIVATE_SHARED_LANE" --output "$NEW_PRIVATE_RECEIPT"
+```
+
+Use one lock on the same local host and filesystem for all rehearsal candidates. It prevents overlapping **local** runs only; it is not production concurrency protection. On wrong SHA, stale live parent, incomplete run/observations, unexpected path, missing retained bytes, changed file, mismatched evidence digest or held lock, stop; no successful receipt is written. Do not retry a failed hosted run without recording it and following the agreed gates. Use a new receipt name, not an overwritten prior receipt.
+
+Only three generated documentation files may undergo the explicit GitHub preview-to-production prefix mapping and one stylesheet revision substitution. The receipt lists exactly what was mapped and separately hashes the actual and production-mapped file manifests. No runtime normalization is permitted. The rehearsal is scope-limited to the pinned 176-route, 20-active, 126-retained baseline. When the route/asset policy or pinned manifest intentionally changes, do not reuse this verifier as a generic permission to ship. A production-source switch, durable production artifact recovery, real-device gate or offline behavior under arbitrary partial cache is not established by this command.
