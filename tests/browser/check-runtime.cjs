@@ -24,6 +24,10 @@ const aboutPins = require('./runtime-1.0.24-about.json');
 const aboutRef = 'dd6b1e5cfc96551a8a6df09f34df93dda59bc36f';
 const newPins = require('../_pins/runtime-1.0.24-garden-stage.json');
 const current = newPins.build;
+const overlap = require('../_pins/overlap-retirement.json');
+assert.ok(['retired','restored'].includes(overlap.availability));
+const overlapNames = new Set(Object.keys(overlap.paths));
+assert.equal(overlapNames.size,108);
 const activeBaseline = 'release-d02bd2629fece2dc3934';
 const checkpoint = '5fe9b59b55b3b33f28c58fdc637c819543da602d';
 const previous = 'release-d03acdc061eb004244f6';
@@ -37,6 +41,7 @@ const refs = tracked(live);
 assert.equal(refs.length,40);
 for (const f of ['index.html','sw.js']) assert.ok(git('show',`${checkpoint}:${f}`).equals(git('show',`${live}:${f}`)),`predecessor entries differ for ${f}`);
 for (const f of refs) {
+  if (overlapNames.has(f) && overlap.availability==='retired') {assert.ok(!present(f),`retired overlap path was published: ${f}`);continue;}
   assert.ok(present(f),`missing protected path: ${f}`);
   assert.ok(lstatSync(path.join(root,f)).isFile(),`protected path must be a regular file: ${f}`);
   if(!['README.md','index.html','sw.js'].includes(f)) assert.ok(read(f).equals(git('show',`${live}:${f}`)),`protected path changed: ${f}`);
@@ -46,39 +51,19 @@ for (const [f,h] of Object.entries(activeRecoveryHashes)) assert.equal(digest(gi
 assert.equal(publishedPins.build,preceding);
 for (const [f,h] of Object.entries(publishedPins.sha256)) {
   assert.equal(digest(git('show',`${parent}:${f}`)),h,`published 1.0.21 recovery bytes: ${f}`);
-  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.21 asset preserved: ${f}`);
+
 }
 for (const [f,h] of Object.entries(editorPins.sha256)) {
   assert.equal(digest(git('show',`${editorRef}:${f}`)),h,`published 1.0.22 recovery bytes: ${f}`);
-  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.22 asset preserved: ${f}`);
+
 }
 for (const [f,h] of Object.entries(gardenPins.sha256)) {
   assert.equal(digest(git('show',`${gardenRef}:${f}`)),h,`published 1.0.23 recovery bytes: ${f}`);
-  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.23 asset preserved: ${f}`);
-}
-for (const [f,h] of Object.entries(gardenPins.sha256)) {
-  assert.equal(digest(git('show',`${gardenRef}:${f}`)),h,`published 1.0.23 recovery bytes: ${f}`);
-  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.23 asset preserved: ${f}`);
-}
-for (const [f,h] of Object.entries(gardenPins.sha256)) {
-  assert.equal(digest(git('show',`${gardenRef}:${f}`)),h,`published 1.0.23 recovery bytes: ${f}`);
-  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.23 asset preserved: ${f}`);
-}
-for (const [f,h] of Object.entries(gardenPins.sha256)) {
-  assert.equal(digest(git('show',`${gardenRef}:${f}`)),h,`published 1.0.23 recovery bytes: ${f}`);
-  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.23 asset preserved: ${f}`);
-}
-for (const [f,h] of Object.entries(gardenPins.sha256)) {
-  assert.equal(digest(git('show',`${gardenRef}:${f}`)),h,`published 1.0.23 recovery bytes: ${f}`);
-  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.23 asset preserved: ${f}`);
-}
-for (const [f,h] of Object.entries(gardenPins.sha256)) {
-  assert.equal(digest(git('show',`${gardenRef}:${f}`)),h,`published 1.0.23 recovery bytes: ${f}`);
-  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.23 asset preserved: ${f}`);
+
 }
 for (const [f,h] of Object.entries(r5Pins.sha256)) {
   assert.equal(digest(git('show',`${r5Ref}:${f}`)),h,`published 1.0.24 R5 entry/asset: ${f}`);
-  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.24 R5 asset preserved: ${f}`);
+
 }
 for (const [f,h] of Object.entries(aboutPins.sha256)) {
   assert.equal(digest(git('show',`${aboutRef}:${f}`)),h,`published 1.0.24 About entry/asset: ${f}`);
@@ -87,7 +72,7 @@ for (const [f,h] of Object.entries(aboutPins.sha256)) {
 // Compare committed modes, not the runner filesystem's effective permissions.
 const rootModes=new Map(git('ls-tree','-rz','--full-tree',r5Ref).toString().split('\0').filter(Boolean).map(row=>{const [mode,, ,name]=row.match(/^(\d+) (blob) ([a-f0-9]+)\t(.*)$/s).slice(1);return [name,mode];}));
 const currentModes=new Map(git('ls-files','-sz').toString().split('\0').filter(Boolean).map(row=>{const [info,name]=row.split('\t');return [name,info.split(' ')[0]];}));
-for(const [file,mode] of rootModes)assert.equal(currentModes.get(file),mode,`preserved predecessor mode: ${file}`);
+for(const [file,mode] of rootModes)assert.equal(currentModes.get(file),overlap.availability==='retired' && overlapNames.has(file)?undefined:mode,`preserved predecessor mode and retirement state: ${file}`);
 for(const [file,mode] of currentModes)if(!rootModes.has(file))assert.equal(mode,'100644',`new path is a non-executable regular Git blob: ${file}`);
 const sw=read('sw.js').toString();
 const build=sw.match(/^const BUILD = "([^"]+)";/m)[1];
@@ -122,5 +107,23 @@ const retiredBridge=bridge.filter(f=>!refSet.has(f) && !publishedAssets.includes
 const explicit=readFileSync(path.join(__dirname,'retired-fallback-urls.txt'),'utf8').trimEnd().split('\n');
 assert.equal(explicit.length,162);
 assert.deepEqual(explicit,retiredBridge,'retired bridge URL list drifted from the exact reviewed 162-path set');
-assert.deepEqual(readdirSync(root).filter(f=>f.startsWith('release-')).sort(),[...expectedRetained,...publishedAssets,...assets.map(f=>`${current}-${f}`)].sort(),'unexpected release footprint');
-console.log('DEFAULT CI PASS: 110 baseline paths byte-exact; 20 new entry/asset hashes; 126 retained bridges, 162 exact retired fallbacks, 404 retired URLs absent; published 1.0.19 through the 1.0.24 About recovery hashes verified');
+const toRetire = [
+  ['1.0.19',previous,prior], ['1.0.20',activeBaseline,preRetirement],
+  ['1.0.21',preceding,parent], ['1.0.22',editorPins.build,editorRef],
+  ['1.0.23',gardenPins.build,gardenRef], ['1.0.24 R5',r5Pins.build,r5Ref],
+].flatMap(([version,b,ref])=>assets.map(f=>[`${b}-${f}`,version,ref]));
+assert.deepEqual([...overlapNames].sort(),toRetire.map(([n])=>n).sort());
+for (const [n,version,ref] of toRetire) {
+  const rec=overlap.paths[n];
+  assert.equal(rec.version,version);assert.equal(rec.ref,ref);
+  assert.equal(digest(git('show',`${ref}:${n}`)),rec.sha256,`historical blob hash: ${n}`);
+  assert.ok(!retirements.includes(n),`overlap with existing retirement: ${n}`);
+  if(overlap.availability==='retired')assert.ok(!present(n),`retired overlap path is present: ${n}`);
+  else assert.equal(digest(read(n)),rec.sha256,`restored overlap path: ${n}`);
+}
+assert.deepEqual(bridge.filter(f=>present(f)).sort(),[...assets.map(f=>`${aboutPins.build}-${f}`),...(overlap.availability==='restored'?[...overlapNames]:[])].sort(),'effective served bridge paths');
+const shouldBeServed=[...expectedRetained,...publishedAssets,...assets.map(f=>`${current}-${f}`)].filter(f=>overlap.availability==='restored'||!overlapNames.has(f));
+assert.deepEqual(readdirSync(root).filter(f=>f.startsWith('release-')).sort(),shouldBeServed.sort(),'unexpected release footprint');
+console.log(`DEFAULT CI PASS: current and About exact; 108 exact historical paths ${overlap.availability}; 162 prior mapped fallbacks and 404 prior retirements absent; active/worker unchanged`);
+
+require('../_pins/overlap-retirement-negative-routes.cjs')().catch(error=>{console.error(error);process.exitCode=1;});

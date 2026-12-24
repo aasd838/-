@@ -1,0 +1,545 @@
+{
+  "availability": "retired",
+  "paths": {
+    "release-1c7a9d79586486648927-app.js": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "7a39f469c7620e02e26c8b7be3e07368a40abdba398f76f1ad148f4019f02feb"
+    },
+    "release-1c7a9d79586486648927-boot.js": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "01ece39b5db8492c45740c96b39d9578f467f23c4c35e8016a061964fd93e55b"
+    },
+    "release-1c7a9d79586486648927-icon-180.png": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "0732bfaef159e893457c8a4cfa4aae7b61415b316efbcfd6421cbde1cbc8077e"
+    },
+    "release-1c7a9d79586486648927-icon-192.png": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "13089d4d2f9228192352dd1f23ddbe813d82ecf1aa8bd197bbcd604eceea795a"
+    },
+    "release-1c7a9d79586486648927-icon-512.png": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "6928cdb34050b263b6164bee61513fc35f4c0b40f45975428d2ee785a0f08f3a"
+    },
+    "release-1c7a9d79586486648927-icon.svg": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "b3d9abb64d9060e08c232bf5a39e28e6829e8bc446b4e02e72a1dff210b75dbc"
+    },
+    "release-1c7a9d79586486648927-manifest.webmanifest": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "841fa4073eba781c909a25f58431243f7707a31a7321aa4113aa5946284b7237"
+    },
+    "release-1c7a9d79586486648927-phase1.js": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "f62e580c46a846da7bb427ee0daaf1418f7ebcb7f292920d0e7f75ce1b2eff86"
+    },
+    "release-1c7a9d79586486648927-plex-OFL.txt": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+    },
+    "release-1c7a9d79586486648927-plex-arabic-400.woff2": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "74112e1b7bf2e2c547989a4e947a60cba6cd1f9156e0065670134636e717199d"
+    },
+    "release-1c7a9d79586486648927-plex-arabic-600.woff2": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "869b2acd0a9660607a2025f0fe1c640110bf23d33417509328f07722922b8063"
+    },
+    "release-1c7a9d79586486648927-plex-arabic-700.woff2": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "db6650a05969c144ab5ab9bb6c3beca6ca4dbb3537bb5f2311c878dd293875b4"
+    },
+    "release-1c7a9d79586486648927-push.js": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "5fb31da8f98c03109e9afa67ae5b7c05cc47ace52624ce2ebca9badc452c4b22"
+    },
+    "release-1c7a9d79586486648927-qr.js": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
+    },
+    "release-1c7a9d79586486648927-shell.html": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "b5aadb73057f2513bcdadd561f0ff67280ad2a37652861ee0e1ac61b28ffe633"
+    },
+    "release-1c7a9d79586486648927-styles.css": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "c12c9da278bcd1b031222b607bd4d5fb60d53de77582aa572cd1be4497ab02ed"
+    },
+    "release-1c7a9d79586486648927-sync-client.js": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "3589e7d26d35b383b5ab056f5e962d070ad606a894776eaa28fea9be75e27911"
+    },
+    "release-1c7a9d79586486648927-version.js": {
+      "version": "1.0.24 R5",
+      "ref": "c738aed32082c02a0d7724d68fc42eae4d31b15e",
+      "sha256": "e0fe1fd4f9d5e5dc6983b27b3678b354245972b32063620d84b74fc23a9dfb60"
+    },
+    "release-226275629527453fb411-app.js": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "7aafd0edee1dd7adf2958a51656519ae8d7f4215fed062f001b8ccb44cb2034a"
+    },
+    "release-226275629527453fb411-boot.js": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "499a57d3a08097a923ef0660cc8bfadaee682da7dc6d8b77ed7ad4603fd45598"
+    },
+    "release-226275629527453fb411-icon-180.png": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "0732bfaef159e893457c8a4cfa4aae7b61415b316efbcfd6421cbde1cbc8077e"
+    },
+    "release-226275629527453fb411-icon-192.png": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "13089d4d2f9228192352dd1f23ddbe813d82ecf1aa8bd197bbcd604eceea795a"
+    },
+    "release-226275629527453fb411-icon-512.png": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "6928cdb34050b263b6164bee61513fc35f4c0b40f45975428d2ee785a0f08f3a"
+    },
+    "release-226275629527453fb411-icon.svg": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "b3d9abb64d9060e08c232bf5a39e28e6829e8bc446b4e02e72a1dff210b75dbc"
+    },
+    "release-226275629527453fb411-manifest.webmanifest": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "86961af5598026f3dff9b7627a86438f1e9ab8c6ab46030ff0c9d63a6ffe723f"
+    },
+    "release-226275629527453fb411-phase1.js": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "f81afdd3dc59c60340bbd0674e1d53d92b0e164df885b6c806b2281c0b3844d2"
+    },
+    "release-226275629527453fb411-plex-OFL.txt": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+    },
+    "release-226275629527453fb411-plex-arabic-400.woff2": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "74112e1b7bf2e2c547989a4e947a60cba6cd1f9156e0065670134636e717199d"
+    },
+    "release-226275629527453fb411-plex-arabic-600.woff2": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "869b2acd0a9660607a2025f0fe1c640110bf23d33417509328f07722922b8063"
+    },
+    "release-226275629527453fb411-plex-arabic-700.woff2": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "db6650a05969c144ab5ab9bb6c3beca6ca4dbb3537bb5f2311c878dd293875b4"
+    },
+    "release-226275629527453fb411-push.js": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "5fb31da8f98c03109e9afa67ae5b7c05cc47ace52624ce2ebca9badc452c4b22"
+    },
+    "release-226275629527453fb411-qr.js": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
+    },
+    "release-226275629527453fb411-shell.html": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "3929c4238ae7d56d2fe8abfd6df6202dee1482046d991d35b7a1163443d5574e"
+    },
+    "release-226275629527453fb411-styles.css": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "6944a8fa85a4efa8ef4ecba155d7d5e12e00972804ed5389a5f97ff6ea8bbd76"
+    },
+    "release-226275629527453fb411-sync-client.js": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "743a56a2a9641737a295338f2d70a6ca0f7f81fb2792dadfd133049d9e575582"
+    },
+    "release-226275629527453fb411-version.js": {
+      "version": "1.0.21",
+      "ref": "0de515e0b1bcb91b1f102d6132cbf037440b533d",
+      "sha256": "41c66a9bb04d719a65c44d76296cb91c006d4d1f8431a7423977b1c977f6720d"
+    },
+    "release-8e1ca678e2049dff8ca8-app.js": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "f2ec016baa604e6d5c76624d7e77c758150bde34f7b658bd00758b87122c74ef"
+    },
+    "release-8e1ca678e2049dff8ca8-boot.js": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "bdc89149afa2e932260076c4d6128376fc4a3ae05eb8c48d96a981f51263491e"
+    },
+    "release-8e1ca678e2049dff8ca8-icon-180.png": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "0732bfaef159e893457c8a4cfa4aae7b61415b316efbcfd6421cbde1cbc8077e"
+    },
+    "release-8e1ca678e2049dff8ca8-icon-192.png": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "13089d4d2f9228192352dd1f23ddbe813d82ecf1aa8bd197bbcd604eceea795a"
+    },
+    "release-8e1ca678e2049dff8ca8-icon-512.png": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "6928cdb34050b263b6164bee61513fc35f4c0b40f45975428d2ee785a0f08f3a"
+    },
+    "release-8e1ca678e2049dff8ca8-icon.svg": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "b3d9abb64d9060e08c232bf5a39e28e6829e8bc446b4e02e72a1dff210b75dbc"
+    },
+    "release-8e1ca678e2049dff8ca8-manifest.webmanifest": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "675b9eb13959fcc369d3dfa032b456e840a8491f72921b57452fd71be2ca0359"
+    },
+    "release-8e1ca678e2049dff8ca8-phase1.js": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "f62e580c46a846da7bb427ee0daaf1418f7ebcb7f292920d0e7f75ce1b2eff86"
+    },
+    "release-8e1ca678e2049dff8ca8-plex-OFL.txt": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+    },
+    "release-8e1ca678e2049dff8ca8-plex-arabic-400.woff2": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "74112e1b7bf2e2c547989a4e947a60cba6cd1f9156e0065670134636e717199d"
+    },
+    "release-8e1ca678e2049dff8ca8-plex-arabic-600.woff2": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "869b2acd0a9660607a2025f0fe1c640110bf23d33417509328f07722922b8063"
+    },
+    "release-8e1ca678e2049dff8ca8-plex-arabic-700.woff2": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "db6650a05969c144ab5ab9bb6c3beca6ca4dbb3537bb5f2311c878dd293875b4"
+    },
+    "release-8e1ca678e2049dff8ca8-push.js": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "5fb31da8f98c03109e9afa67ae5b7c05cc47ace52624ce2ebca9badc452c4b22"
+    },
+    "release-8e1ca678e2049dff8ca8-qr.js": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
+    },
+    "release-8e1ca678e2049dff8ca8-shell.html": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "e773702207bc5b5639e9c5071dce764b738af042ea3974bdf65b8874bc42eca6"
+    },
+    "release-8e1ca678e2049dff8ca8-styles.css": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "adbd2b79aad4991b72d776da07617d70a7a2d30f549b2e4ad4a9d5e12602914e"
+    },
+    "release-8e1ca678e2049dff8ca8-sync-client.js": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "3589e7d26d35b383b5ab056f5e962d070ad606a894776eaa28fea9be75e27911"
+    },
+    "release-8e1ca678e2049dff8ca8-version.js": {
+      "version": "1.0.23",
+      "ref": "9e5b1772a0e2fa143c11fcdbfc09c611aaae918d",
+      "sha256": "403815923cee32541f77d73dc7ad4fbe5f6cda239b1fdec5e50d17df14b5f3a2"
+    },
+    "release-afd3afb033ec4e334c95-app.js": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "82ea6da5d0fb9b628b043a206d7339d5ce7a8d60320544b9e48f3f3ea9d88e2d"
+    },
+    "release-afd3afb033ec4e334c95-boot.js": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "9fea4bea3864bdda30b5d94328e9ecaca51b9190958499c7f50872394c8f4b6c"
+    },
+    "release-afd3afb033ec4e334c95-icon-180.png": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "0732bfaef159e893457c8a4cfa4aae7b61415b316efbcfd6421cbde1cbc8077e"
+    },
+    "release-afd3afb033ec4e334c95-icon-192.png": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "13089d4d2f9228192352dd1f23ddbe813d82ecf1aa8bd197bbcd604eceea795a"
+    },
+    "release-afd3afb033ec4e334c95-icon-512.png": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "6928cdb34050b263b6164bee61513fc35f4c0b40f45975428d2ee785a0f08f3a"
+    },
+    "release-afd3afb033ec4e334c95-icon.svg": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "b3d9abb64d9060e08c232bf5a39e28e6829e8bc446b4e02e72a1dff210b75dbc"
+    },
+    "release-afd3afb033ec4e334c95-manifest.webmanifest": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "db388e929c5bafca2ef2064609df3a908e84c6fd9a435e7a0d57b9104c984401"
+    },
+    "release-afd3afb033ec4e334c95-phase1.js": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "f81afdd3dc59c60340bbd0674e1d53d92b0e164df885b6c806b2281c0b3844d2"
+    },
+    "release-afd3afb033ec4e334c95-plex-OFL.txt": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+    },
+    "release-afd3afb033ec4e334c95-plex-arabic-400.woff2": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "74112e1b7bf2e2c547989a4e947a60cba6cd1f9156e0065670134636e717199d"
+    },
+    "release-afd3afb033ec4e334c95-plex-arabic-600.woff2": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "869b2acd0a9660607a2025f0fe1c640110bf23d33417509328f07722922b8063"
+    },
+    "release-afd3afb033ec4e334c95-plex-arabic-700.woff2": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "db6650a05969c144ab5ab9bb6c3beca6ca4dbb3537bb5f2311c878dd293875b4"
+    },
+    "release-afd3afb033ec4e334c95-push.js": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "5fb31da8f98c03109e9afa67ae5b7c05cc47ace52624ce2ebca9badc452c4b22"
+    },
+    "release-afd3afb033ec4e334c95-qr.js": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
+    },
+    "release-afd3afb033ec4e334c95-shell.html": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "f25a57d70e449c740ad4a7b3a5db412f4b4bae83e3a18c4a7ef49fd85cce9782"
+    },
+    "release-afd3afb033ec4e334c95-styles.css": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "c4e1856c74516447829e6ef651e9e66050b14c5f9c7dfa7a93ff9e8a9142c5e9"
+    },
+    "release-afd3afb033ec4e334c95-sync-client.js": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "743a56a2a9641737a295338f2d70a6ca0f7f81fb2792dadfd133049d9e575582"
+    },
+    "release-afd3afb033ec4e334c95-version.js": {
+      "version": "1.0.22",
+      "ref": "6dce208ab92132a36c1cd3e78dd87dd6d9af826f",
+      "sha256": "3eebe059fa84dd5afb2fe82928d7daf9f02408e912245e671f1370f7f85861e9"
+    },
+    "release-d02bd2629fece2dc3934-app.js": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "d835d774f08b062d6b51e3d019cd0c2c44e97af128493bb064316a5bf56abf02"
+    },
+    "release-d02bd2629fece2dc3934-boot.js": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "5037b294d944c2fcb756c718fe24a62c20b1c7a3a03d43b131faa8c6cda30890"
+    },
+    "release-d02bd2629fece2dc3934-icon-180.png": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "0732bfaef159e893457c8a4cfa4aae7b61415b316efbcfd6421cbde1cbc8077e"
+    },
+    "release-d02bd2629fece2dc3934-icon-192.png": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "13089d4d2f9228192352dd1f23ddbe813d82ecf1aa8bd197bbcd604eceea795a"
+    },
+    "release-d02bd2629fece2dc3934-icon-512.png": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "6928cdb34050b263b6164bee61513fc35f4c0b40f45975428d2ee785a0f08f3a"
+    },
+    "release-d02bd2629fece2dc3934-icon.svg": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "b3d9abb64d9060e08c232bf5a39e28e6829e8bc446b4e02e72a1dff210b75dbc"
+    },
+    "release-d02bd2629fece2dc3934-manifest.webmanifest": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "b3cd9aa46b4ea8e5f88dedb5673fe967bbae1c2dafe348e783147a8dddd1a6b2"
+    },
+    "release-d02bd2629fece2dc3934-phase1.js": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "f81afdd3dc59c60340bbd0674e1d53d92b0e164df885b6c806b2281c0b3844d2"
+    },
+    "release-d02bd2629fece2dc3934-plex-OFL.txt": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+    },
+    "release-d02bd2629fece2dc3934-plex-arabic-400.woff2": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "74112e1b7bf2e2c547989a4e947a60cba6cd1f9156e0065670134636e717199d"
+    },
+    "release-d02bd2629fece2dc3934-plex-arabic-600.woff2": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "869b2acd0a9660607a2025f0fe1c640110bf23d33417509328f07722922b8063"
+    },
+    "release-d02bd2629fece2dc3934-plex-arabic-700.woff2": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "db6650a05969c144ab5ab9bb6c3beca6ca4dbb3537bb5f2311c878dd293875b4"
+    },
+    "release-d02bd2629fece2dc3934-push.js": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "5fb31da8f98c03109e9afa67ae5b7c05cc47ace52624ce2ebca9badc452c4b22"
+    },
+    "release-d02bd2629fece2dc3934-qr.js": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
+    },
+    "release-d02bd2629fece2dc3934-shell.html": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "4f297396b61910f85d29a710aab314d7e5d0fcf7399f17f994a1f215d2c35513"
+    },
+    "release-d02bd2629fece2dc3934-styles.css": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "2d0ead14d4d9a4458dcc55e5a035e35cfe246dbe4fe98334a1ba6c9fe25c3345"
+    },
+    "release-d02bd2629fece2dc3934-sync-client.js": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "743a56a2a9641737a295338f2d70a6ca0f7f81fb2792dadfd133049d9e575582"
+    },
+    "release-d02bd2629fece2dc3934-version.js": {
+      "version": "1.0.20",
+      "ref": "94cf3131ae49035084b7d7f7d3b4a4db58ff036a",
+      "sha256": "9a04b8f4a20c77f031e12d08fec6749f930726dead0227edda517995c775e52b"
+    },
+    "release-d03acdc061eb004244f6-app.js": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "c4ee672d005d0858b33f71f9578b615c5f9fbb37986ec1c5e53a5f8744426ed0"
+    },
+    "release-d03acdc061eb004244f6-boot.js": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "14efc0f2ea062848e2bcde180e4e82cc3d6a523a22d5d24a5b604183b506c2c1"
+    },
+    "release-d03acdc061eb004244f6-icon-180.png": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "0732bfaef159e893457c8a4cfa4aae7b61415b316efbcfd6421cbde1cbc8077e"
+    },
+    "release-d03acdc061eb004244f6-icon-192.png": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "13089d4d2f9228192352dd1f23ddbe813d82ecf1aa8bd197bbcd604eceea795a"
+    },
+    "release-d03acdc061eb004244f6-icon-512.png": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "6928cdb34050b263b6164bee61513fc35f4c0b40f45975428d2ee785a0f08f3a"
+    },
+    "release-d03acdc061eb004244f6-icon.svg": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "b3d9abb64d9060e08c232bf5a39e28e6829e8bc446b4e02e72a1dff210b75dbc"
+    },
+    "release-d03acdc061eb004244f6-manifest.webmanifest": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "a7b9d20fad1da2c32f9184c61f15a06509ed67ce82213a42d470179703b90773"
+    },
+    "release-d03acdc061eb004244f6-phase1.js": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "f81afdd3dc59c60340bbd0674e1d53d92b0e164df885b6c806b2281c0b3844d2"
+    },
+    "release-d03acdc061eb004244f6-plex-OFL.txt": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+    },
+    "release-d03acdc061eb004244f6-plex-arabic-400.woff2": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "74112e1b7bf2e2c547989a4e947a60cba6cd1f9156e0065670134636e717199d"
+    },
+    "release-d03acdc061eb004244f6-plex-arabic-600.woff2": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "869b2acd0a9660607a2025f0fe1c640110bf23d33417509328f07722922b8063"
+    },
+    "release-d03acdc061eb004244f6-plex-arabic-700.woff2": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "db6650a05969c144ab5ab9bb6c3beca6ca4dbb3537bb5f2311c878dd293875b4"
+    },
+    "release-d03acdc061eb004244f6-push.js": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "d9ee155829f242519af75e45f383288fb917a2f5f019b7b72da0a44bc1119f7f"
+    },
+    "release-d03acdc061eb004244f6-qr.js": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c"
+    },
+    "release-d03acdc061eb004244f6-shell.html": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "0d9c9afb2f8476132565d5279f27cddf404f833ffd7e912cfbea41f77f8b1b72"
+    },
+    "release-d03acdc061eb004244f6-styles.css": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "952cdc6bf32478a4084f780ed9275f49278537e21b452637d07a34b67579bc8d"
+    },
+    "release-d03acdc061eb004244f6-sync-client.js": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "84353f1444046f3af2f13f4086566402fa1b00ff4df0a25886e3a4b749a851af"
+    },
+    "release-d03acdc061eb004244f6-version.js": {
+      "version": "1.0.19",
+      "ref": "19859f78a600f4bc8cdd699d155468bda15aaf61",
+      "sha256": "ce2e4576b4282f00993a1d732ab95033107e7f69eca5809ddc6a418c36dddc7e"
+    }
+  }
+}

@@ -9,11 +9,23 @@ const path = require('node:path');
 const {chromium, firefox} = require('playwright');
 const before = require('./runtime-1.0.24.json');
 const after = require('../_pins/runtime-1.0.24-garden-stage.json');
+const overlap = require('../_pins/overlap-retirement.json');
 const repo = process.env.HABITS_REPO || path.resolve(__dirname, '../..');
 const output = path.join(process.env.HABITS_QA_OUTPUT || os.tmpdir(), 'about-version');
 const r5 = 'c738aed32082c02a0d7724d68fc42eae4d31b15e';
-const exactEntries = Object.fromEntries(['index.html', 'sw.js'].map(file => [file, execFileSync('git', ['-C', repo, 'show', `${r5}:${file}`])]));
 const dig = data => createHash('sha256').update(data).digest('hex');
+const r5Assets = Object.keys(before.sha256).filter(file => file.startsWith(`${before.build}-`));
+assert.equal(r5Assets.length,18);
+assert.ok(['retired','restored'].includes(overlap.availability));
+const exactR5 = Object.fromEntries(Object.entries(before.sha256).map(([file,hash]) => {
+  const bytes = execFileSync('git', ['-C', repo, 'show', `${r5}:${file}`]);
+  assert.equal(dig(bytes),hash,`pinned historical R5 blob: ${file}`);
+  if(r5Assets.includes(file)) {
+    assert.equal(overlap.paths[file]?.sha256,hash,`independent retirement record: ${file}`);
+    assert.equal(overlap.paths[file]?.ref,r5,`independent retirement locator: ${file}`);
+  }
+  return [file,bytes];
+}));
 const brokenPath = `${after.build}-version.js`;
 const coreKey = 'habitsProductionV2.v3';
 const fixture = {schemaVersion:6,habits:[{id:'about-offline-fixture',name:'قراءة اختبار',hType:'normal',createdAt:Date.parse('2026-12-18T12:00Z'),items:[{id:'a',name:'بند'}],checks:{'2026-12-23':['a']},completions:{'2026-12-23':'completed'},schedule:{type:'daily'}}],unlockedAchievements:[],moods:{},reviews:{}};
@@ -38,7 +50,7 @@ async function browserTest(name, engine) {
     const prior = phase === 'prior' || phase === 'rollback';
     if (phase === 'prior' && file.startsWith(`${after.build}-`)) return res.writeHead(404).end();
     const bytes = file === 'fixture.html' ? Buffer.from('<!doctype html><title>Isolated fixture</title>') :
-      (prior && exactEntries[file]) || (existsSync(disk) && readFileSync(disk));
+      prior ? (Object.hasOwn(exactR5,file) && exactR5[file]) : (existsSync(disk) && readFileSync(disk));
     if (!bytes) return res.writeHead(404).end();
     res.writeHead(200, {'Content-Type': types[path.extname(file)] || 'text/plain', 'Cache-Control': 'no-store'}).end(bytes);
   });
@@ -89,6 +101,9 @@ async function browserTest(name, engine) {
     await p.evaluate(({key,value})=>localStorage.setItem(key,JSON.stringify(value)),{key:coreKey,value:fixture});
     const online = await p.goto(origin);
     assert.equal(dig(await online.body()), before.sha256['index.html']);
+    const candidateAsset=await context.request.get(origin+brokenPath);
+    assert.equal(candidateAsset.status(),404,'historical prior endpoint must not serve candidate assets');
+    await candidateAsset.dispose();
     await about(p,before,'1.0.20','prior');
     await active(p,before.build);
     const state = await localState(p);
@@ -166,6 +181,15 @@ async function browserTest(name, engine) {
     try {
       const fresh = await clean.newContext({serviceWorkers:'block',viewport:{width:390,height:844},locale:'ar'});
       await fresh.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
+      // Raw candidate-network checks never consult the historical seed or an installed cache.
+      const expectedR5Status=overlap.availability==='retired'?404:200;
+      for(const file of r5Assets) {
+        const response=await fresh.request.get(origin+file);
+        assert.equal(response.status(),expectedR5Status,`R5 candidate-network response: ${file}`);
+        if(expectedR5Status===200)assert.equal(dig(await response.body()),before.sha256[file],`restored R5 public blob: ${file}`);
+        await response.dispose();
+      }
+      events.push(`Historical R5 seed is isolated from the candidate; all 18 R5 network paths returned ${expectedR5Status} as expected`);
       const rootPage=await fresh.newPage();
       rootPage.on('pageerror',error=>pageErrors.push(error.message));
       const rootDocument=await rootPage.goto(origin);
@@ -191,6 +215,6 @@ async function browserTest(name, engine) {
 (async()=>{
   mkdirSync(output,{recursive:true});
   assert.equal(after.sha256['index.html'],after.sha256[`${after.build}-shell.html`]);
-  for(const f of ['index.html','sw.js']) assert.equal(dig(exactEntries[f]),before.sha256[f]);
+  assert.equal(Object.keys(exactR5).length,20);
   await browserTest('Chromium',chromium);await browserTest('Firefox',firefox);
 })().catch(error=>{console.error(error);process.exitCode=1;});
