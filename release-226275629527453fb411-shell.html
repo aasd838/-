@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-release-build="release-226275629527453fb411">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="عاداتي برو">
+<meta name="theme-color" content="#EDF6EF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0C201B" media="(prefers-color-scheme: dark)">
+<title>عاداتي برو — متتبع العادات الاحترافي</title>
+<meta name="description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء عادات ثابتة مع إحصائيات متقدمة وملخص أسبوعي">
+<meta name="keywords" content="عادات, تتبع العادات, إنتاجية, تطوير الذات, عاداتي برو">
+<meta name="author" content="عاداتي برو">
+<meta name="robots" content="noindex, nofollow">
+<meta property="og:type" content="website">
+<meta property="og:title" content="عاداتي برو — متتبع العادات الاحترافي">
+<meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء عادات ثابتة">
+<meta property="og:locale" content="ar_AR">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
+<link rel="manifest" href="release-226275629527453fb411-manifest.webmanifest">
+<link rel="icon" href="release-226275629527453fb411-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-226275629527453fb411-icon-180.png">
+<link rel="stylesheet" href="release-226275629527453fb411-styles.css">
+</head>
+<body>
+<a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
+<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;" aria-hidden="true">
+  <defs>
+    <linearGradient id="ringGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34C759"/>
+      <stop offset="100%" stop-color="#007AFF"/>
+    </linearGradient>
+  </defs>
+</svg>
+<div id="app-loading" class="skeleton" style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9999;display:none;"></div>
+
+<header class="header" aria-label="رأس الصفحة">
+  <div class="header-top">
+    <h1 class="greeting-title" id="greetingTitle">عاداتك بانتظارك</h1>
+    <h1 class="ui-section-heading" id="uiSectionHeading"></h1>
+    <button type="button" class="header-icon-btn" id="settingsBtn" aria-label="الإعدادات">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+    <div class="header-greeting">
+      <div class="greeting-label" id="greetingLabel">صباح الخير</div>
+      <div class="header-date" id="headerDate">—</div>
+    </div>
+  </div>
+  <section class="ui-day-hero" aria-label="تقدّم اليوم">
+<div class="vi-hero-copy"><span>إنجاز اليوم</span><b><span id="statDone">لا عادات مكتملة</span></b><p id="statPending">لا توجد عادات متبقية</p></div>
+    <div class="progress-ring-wrap">
+      <svg class="progress-ring-svg" viewBox="0 0 58 58">
+        <circle class="progress-ring-bg" cx="29" cy="29" r="25"/>
+        <circle class="progress-ring-fill" id="progressRing" cx="29" cy="29" r="25" stroke-dasharray="157.08" stroke-dashoffset="157.08"/>
+      </svg>
+      <div class="progress-ring-text" id="progressText">0%</div>
+    </div>
+  </section>
+  <div class="stats-bar">
+    <div class="stat-chip"><div class="stat-chip-value"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg><bdi id="statBestStreak">0</bdi></div><div class="stat-chip-label">أطول سلسلة</div></div>
+    <div class="stat-chip"><div class="stat-chip-value"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-5-3-8-6-8-12V5l8-3 8 3v5c0 6-3 9-8 12Z"/><path d="M12 7v9m-4-7 8 5m0-5-8 5"/></svg><span id="viBestFreeze" dir="rtl">0 من 2</span></div><div class="stat-chip-label">أعلى رصيد تجميد</div></div>
+    <div class="stat-chip"><div class="stat-chip-value"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 15 6-5 4 3 8-8m-5 0h5v5M3 20h18"/></svg><bdi id="viMaxStrength">0%</bdi></div><div class="stat-chip-label">أعلى قوة عادة</div></div>
+  </div>
+<div class="filters" id="filters">
+  <button type="button" class="filter-chip active" data-filter="all">الكل <span class="filter-chip-count" id="countAll">0</span></button>
+  <button type="button" class="filter-chip" data-filter="today">اليوم <span class="filter-chip-count" id="countToday">0</span></button>
+  <button type="button" class="filter-chip" data-filter="pending">متبقية <span class="filter-chip-count" id="countPending">0</span></button>
+  <button type="button" class="filter-chip" data-filter="strong">قوية <span class="filter-chip-count" id="countStrong">0</span></button>
+  <button type="button" class="filter-chip" data-filter="weak">ضعيفة <span class="filter-chip-count" id="countWeak">0</span></button>
+</div>
+</header>
+
+
+<main id="main-content" aria-label="المحتوى الرئيسي">
+  <div id="homeView">
+    <div class="list-header" id="listHeader" style="display:none">
+      <div class="list-title">عاداتي</div>
+      <button type="button" class="sort-btn" id="sortBtn"><span id="sortLabel">حسب السلسلة</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg></button>
+    </div>
+    <div class="home-habit-actions" id="homeHabitActions" hidden>
+      <button type="button" class="chip plan-chip" data-flex="open-vacation">
+        <svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-9 2v6m-3-3h6"/></svg><span>إجازة أو مرض</span>
+      </button>
+    </div>
+    <div id="habitList"></div>
+    <div id="moodCard"></div>
+    <button type="button" class="chip weekly-review-entry" id="openWeeklyReview" aria-haspopup="dialog" aria-controls="responseOverlay">المراجعة الأسبوعية</button>
+  </div>
+  <div id="otherView"></div>
+</main>
+
+<nav class="bottom-nav" role="tablist" aria-label="التنقل بين الشاشات">
+  <button type="button" class="nav-item active" data-view="home" role="tab" aria-selected="true" aria-label="الرئيسية">
+    <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span>الرئيسية</span>
+  </button>
+  <button type="button" class="nav-item" data-view="focus" role="tab" aria-selected="false" aria-label="وضع التركيز">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+    <span>التركيز</span>
+  </button>
+  <button type="button" class="nav-item" data-view="insights" role="tab" aria-selected="false" aria-label="الإحصائيات">
+    <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    <span>إحصائيات</span>
+  </button>
+  <button type="button" class="nav-item" data-view="garden" role="tab" aria-selected="false" aria-label="حديقة السلاسل">
+    <svg viewBox="0 0 24 24"><path d="M12 22V8"/><path d="M12 8c0-3 2-5 5-5s5 2 5 5-2 5-5 5h-5z"/><path d="M12 8c0-3-2-5-5-5S2 5 2 8s2 5 5 5h5z"/></svg>
+    <span>الحديقة</span>
+  </button>
+  <button type="button" class="nav-item" data-view="achievements" role="tab" aria-selected="false" aria-label="الإنجازات">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+    <span>الإنجازات</span>
+  </button>
+</nav>
+
+<div class="vi-fab-frame"><button type="button" class="fab" id="fabBtn" aria-label="إضافة عادة">
+  <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+</button></div>
+
+<aside id="phase1Suggestion" class="phase1-suggestion" aria-labelledby="suggestionTitle" hidden>
+  <strong id="suggestionTitle" role="status" aria-live="polite"></strong>
+  <div><button type="button" id="suggestionOpen">فتح الإعداد</button>
+    <button type="button" id="suggestionDismiss">إغلاق</button>
+    <button type="button" id="suggestionNever">لا تقترح هذا مجدداً</button></div>
+</aside>
+
+<!-- Editor Modal -->
+<div class="modal-overlay" id="editorOverlay" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="editor-grip" aria-hidden="true"><div class="modal-handle"></div></div>
+      <button type="button" class="modal-btn muted" id="editorCancel">إلغاء</button>
+      <div class="modal-title" id="editorTitle">عادة جديدة</div>
+      <button type="button" class="modal-btn" id="editorSave">حفظ</button>
+      <p id="editorError" class="editor-error" role="alert" hidden></p>
+    </div>
+    <div id="editorBridgePanel" class="modal-section" hidden>
+      <button id="editorBridgePreview" class="modal-btn" type="button">معاينة التحويل التجريبي المحلي</button>
+      <button id="editorBridgeCancel" class="modal-btn" type="button" hidden>إلغاء الفترة المجدولة</button>
+      <p id="editorBridgeInfo" role="status" aria-live="polite"></p>
+    </div>
+    <div class="modal-section">
+      <label class="modal-label" for="habitNameInput">اسم العادة</label>
+      <input type="text" class="text-input" id="habitNameInput" placeholder="مثال: قراءة 20 دقيقة" maxlength="60">
+    </div>
+    <div class="modal-section">
+      <div class="modal-label">نوع العادة</div>
+      <div class="segmented" id="habitTypeSegmented" tabindex="-1" role="group" aria-label="نوع العادة">
+        <button type="button" class="segmented-btn active" data-htype="normal">عادية</button>
+        <button type="button" class="segmented-btn" data-htype="quant">كمية</button>
+        <button type="button" class="segmented-btn" data-htype="negative">سلبية</button>
+        <button type="button" class="segmented-btn" data-htype="window">نافذة زمنية</button>
+      </div>
+    </div>
+    <section class="modal-section editor-type" id="negativeOptions" hidden aria-labelledby="resistanceTitle">
+      <h3 id="resistanceTitle">خطة المقاومة</h3>
+      <label class="modal-label" for="triggerInput">متى تضعف؟ — اختياري</label>
+      <input id="triggerInput" class="text-input" maxlength="120" placeholder="مثال: عندما أشعر بالملل بعد العشاء">
+      <label class="modal-label spaced-label" for="alternativeInput">البديل الفوري — اختياري</label>
+      <input id="alternativeInput" class="text-input" maxlength="120" placeholder="مثال: أشرب كوب ماء وأقرأ صفحتين">
+      <details class="ui-taper-options"><summary>تقليل تدريجي (اختياري)</summary>
+      <label class="modal-label spaced-label" for="taperInput">أيام الزلّة المسموحة هذا الأسبوع — اختياري</label>
+      <input id="taperInput" class="text-input" type="number" min="0" max="7" step="1" inputmode="numeric" placeholder="اتركه فارغاً للإقلاع مباشرةً">
+      <div class="field-hint">الحد ينقص يوماً كل أسبوع حتى الصفر. تبقى الزلّة مسجّلة ولا تُحسب مقاومة.</div>
+      </details>
+    </section>
+    <div class="modal-section ui-frequency-section">
+      <div class="modal-label">التكرار</div>
+      <div class="segmented" id="scheduleSegmented" tabindex="-1" role="group" aria-label="طريقة التكرار">
+        <button type="button" class="segmented-btn active" data-type="daily">يومية</button>
+        <button type="button" class="segmented-btn" data-type="weekly">أيام محددة</button>
+        <button type="button" class="segmented-btn" data-type="frequency">مرات بالأسبوع</button>
+        <button type="button" class="segmented-btn" data-type="interval">كل عدة أيام</button>
+        <button type="button" class="segmented-btn" data-type="monthdays">أيام الشهر</button>
+      </div>
+    </div>
+    <div class="modal-section" id="intervalOptions" style="display:none">
+      <div class="modal-label">كم يوماً بين مواعيد التكرار؟</div>
+      <div class="stepper">
+        <button type="button" class="stepper-btn" id="intervalMinus">−</button>
+        <div><span class="stepper-value" id="intervalValue">2</span> <span class="stepper-unit">أيام</span></div>
+        <button type="button" class="stepper-btn" id="intervalPlus">+</button>
+      </div>
+      <p class="field-hint" id="intervalAnchorHint" hidden></p>
+    </div>
+    <div class="modal-section" id="monthOptions" style="display:none">
+      <div class="modal-label">أيام الشهر</div>
+      <div class="month-grid" id="monthGrid" tabindex="-1" role="group" aria-label="أيام الشهر"></div>
+    </div>
+    <div class="modal-section" id="weeklyOptions" style="display:none">
+      <div class="modal-label">أيام الأسبوع</div>
+      <div class="weekday-grid" id="weekdayGrid" tabindex="-1" role="group" aria-label="أيام الأسبوع"></div>
+    </div>
+    <div class="modal-section" id="frequencyOptions" style="display:none">
+      <div class="modal-label">عدد المرات في الأسبوع</div>
+      <div class="stepper">
+        <button type="button" class="stepper-btn" id="freqMinus">−</button>
+        <div class="stepper-value" id="freqValue">3</div>
+        <button type="button" class="stepper-btn" id="freqPlus">+</button>
+      </div>
+    </div>
+    <section class="modal-section editor-type" id="quantOptions" style="display:none" aria-labelledby="quantTitle">
+      <h3 id="quantTitle">إعدادات الكمية</h3>
+      <div class="modal-label">نوع الهدف</div>
+      <div class="segmented" id="qModeSegmented" tabindex="-1" role="group" aria-label="نوع الهدف" style="margin-bottom:12px;">
+        <button type="button" class="segmented-btn active" data-qmode="atLeast">على الأقل</button>
+        <button type="button" class="segmented-btn" data-qmode="atMost">على الأكثر</button>
+      </div>
+      <div class="modal-label" id="targetLabel">الهدف اليومي</div>
+      <div class="stepper">
+        <button type="button" class="stepper-btn" id="targetMinus">−</button>
+        <div><span class="stepper-value" id="targetValue">8</span> <span class="stepper-unit" id="targetUnit">أكواب</span></div>
+        <button type="button" class="stepper-btn" id="targetPlus">+</button>
+      </div>
+      <label class="modal-label" for="unitInput" style="margin-top:12px;">وحدة القياس</label>
+      <input type="text" class="text-input" id="unitInput" placeholder="مثال: أكواب، صفحات، دقائق">
+      <div class="chip-row" id="unitPresets"></div>
+      <div class="settings-row-inline" id="timerRow" style="margin-top:12px;">
+        <div class="settings-row-text">
+          <div class="modal-label" style="margin:0;">مؤقت</div>
+          <div class="setting-hint">زر بدء وإيقاف يسجّل الدقائق تلقائياً</div>
+        </div>
+        <button type="button" class="reminder-toggle" id="timerToggle" role="switch" aria-checked="false" aria-label="مؤقت"></button>
+      </div>
+      <div id="rampRow">
+        <label class="modal-label" for="rampInput">زيادة الهدف بعد أسبوع ناجح — اختياري</label>
+        <input id="rampInput" aria-describedby="rampHelp" class="text-input" type="number" min="0" max="999" step="1" inputmode="numeric" placeholder="0 = بدون زيادة">
+        <p class="field-hint" id="rampHelp">تزيد الكمية بعد أسبوع ناجح فقط. لا يتغيّر هدف الأيام الماضية.</p>
+      </div>
+    </section>
+    <section class="modal-section editor-type" id="windowOptions" hidden aria-labelledby="windowTitle">
+      <h3 id="windowTitle">وقت النافذة</h3>
+      <label class="modal-label" for="windowFrom">من</label><input id="windowFrom" class="text-input" type="time" value="06:00">
+      <label class="modal-label spaced-label" for="windowTo">إلى</label><input id="windowTo" class="text-input" type="time" value="08:00">
+      <label class="window-reminder"><input id="windowReminder" type="checkbox"> ذكّرني أول النافذة</label>
+      <div class="field-hint">إذا كان وقت النهاية أسبق من وقت البداية، تمتد النافذة إلى اليوم التالي.</div>
+    </section>
+    <details class="modal-advanced" id="advancedOptions">
+    <summary>خيارات العادة العادية المتقدمة</summary>
+    <div class="modal-section" id="checklistOptions">
+      <label class="modal-label" for="checklistInput">بنود القائمة — اختياري</label>
+      <textarea class="text-input" id="checklistInput" rows="3" placeholder="بند في كل سطر، مثال:&#10;الفجر&#10;الظهر"></textarea>
+      <div class="field-hint">يكتمل اليوم عند تحديد جميع البنود. لا يتاح «تسجيل أكثر من مرة» عند إضافة بنود.</div>
+      <p class="field-hint" id="checklistRepeatHint" role="status" hidden></p>
+    </div>
+    <div class="modal-section" id="multiOptions">
+      <div class="settings-row-inline">
+        <div class="settings-row-text">
+          <div class="modal-label" style="margin:0;">تسجيل أكثر من مرة في اليوم</div>
+          <div class="setting-hint">مثلاً: المشي صباحاً والمشي بعد المغرب</div>
+        </div>
+        <button type="button" class="reminder-toggle" id="multiToggle" role="switch" aria-checked="false" aria-label="تسجيل أكثر من مرة في اليوم"></button>
+      </div>
+      <div id="perDayOptions" style="display:none; margin-top:12px;">
+        <div class="modal-label">كم مرة يجب التسجيل لإكمال اليوم؟</div>
+        <div class="stepper">
+          <button type="button" class="stepper-btn" id="perDayMinus">−</button>
+          <div><span class="stepper-value" id="perDayValue">1</span> <span class="stepper-unit">مرة</span></div>
+          <button type="button" class="stepper-btn" id="perDayPlus">+</button>
+        </div>
+        <div class="setting-hint" id="perDayHint"></div>
+      </div>
+    </div>
+    <div class="modal-section" id="energyOptions">
+      <label class="modal-label" for="energyInput">الطاقة المطلوبة</label>
+      <select id="energyInput" aria-describedby="energyHelp" class="text-input"><option value="1">خفيفة ⚡</option><option value="2">متوسطة ⚡⚡</option><option value="3">عالية ⚡⚡⚡</option></select>
+      <div class="field-hint" id="energyHelp">يُحفظ مع إعدادات العادة فقط. لا يغيّر الترتيب أو الحسابات.</div>
+    </div>
+    </details>
+    <details class="modal-advanced" id="reinforceOptions">
+    <summary aria-label="تعزيز العادة"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c-9 0-15 5-15 11 0 3 2 5 5 5 6 0 11-6 10-16ZM4 21l11-11"/></svg><span>تعزيز العادة</span></summary>
+    <div class="modal-section">
+      <label class="modal-label" for="afterSelect">بعد أي عادة؟ — اختياري</label>
+      <select class="text-input" id="afterSelect"><option value="">بدون</option></select>
+      <div class="field-hint">عند إكمال العادة المختارة، يذكّرك التطبيق بهذه العادة. وتظهر بعدها في «التركيز».</div>
+    </div>
+    <div class="modal-section">
+      <label class="modal-label" for="stackInput">متى وأين؟ — اختياري</label>
+      <input type="text" class="text-input" id="stackInput" placeholder="مثال: بعد صلاة الفجر في الغرفة">
+    </div>
+    <div class="modal-section">
+      <label class="modal-label" for="tinyInput">نسخة الدقيقتين — اختياري</label>
+      <input type="text" class="text-input" id="tinyInput" maxlength="120" placeholder="مثال: أفتح الكتاب فقط"><p class="vi-mini-note">المصغّرة تحفظ السلسلة وتُسجّل إنجازاً خفيفاً، لكنها لا تُحسب إكمالاً كاملاً.</p>
+    </div>
+    <div class="modal-section">
+      <label class="modal-label" for="identityInput">أي شخص تريد أن تكون؟ — اختياري</label>
+      <input type="text" class="text-input" id="identityInput" maxlength="120" placeholder="مثال: أنا شخص يقرأ كل يوم">
+    </div>
+    </details>
+    <details class="modal-advanced" id="reminderOptions"><summary>التذكيرات — اختياري</summary>
+    <div class="modal-section">
+      <div class="modal-label">حتى 6 تذكيرات في اليوم</div>
+      <div id="reminderList"></div>
+      <button type="button" class="reminder-add" id="reminderAdd">＋ إضافة تذكير</button>
+      <div id="reminderHint" style="font-size:var(--fs-xs);color:var(--text-2);margin-top:6px;">عند حفظ العادة، سنطلب إذن الإشعارات كي يصلك التذكير.</div>
+    </div>
+    </details>
+    <details id="templatesSection" class="modal-advanced">
+      <summary>قوالب جاهزة</summary>
+      <div class="modal-section chip-row" id="templatesList"></div>
+    </details>
+    <details id="generalOptions" class="modal-advanced">
+    <summary>خيارات عامة</summary>
+    <div class="modal-section">
+      <div class="modal-label">اللون</div>
+      <div class="color-grid" id="colorGrid" role="group" aria-label="لون العادة"></div>
+    </div>
+    <div class="modal-section">
+      <label class="modal-label" for="startDateInput">تاريخ البداية — اختياري</label>
+      <input type="date" class="text-input" id="startDateInput">
+      <div class="field-hint">إذا بدأت العادة من قبل، اختر تاريخ البداية لتتمكن من تسجيل الأيام الماضية.</div>
+    </div>
+    </details>
+    <div class="modal-section" id="deleteSection" style="display:none">
+      <button type="button" class="modal-btn danger" id="editorDelete" style="width:100%; text-align:center; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600;">حذف العادة</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="responseOverlay" role="dialog" aria-modal="true" aria-labelledby="responseTitle">
+  <div class="modal" role="document">
+    <div class="modal-header"><button type="button" class="modal-btn muted" id="responseClose">إغلاق</button><div class="modal-title" id="responseTitle"></div></div>
+    <div class="modal-section" id="responseBody"></div>
+  </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="detailOverlay" role="dialog" aria-modal="true" aria-labelledby="detailName">
+  <div class="modal" role="document">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <button type="button" class="modal-btn muted" id="detailClose">إغلاق</button>
+      <div class="modal-title">تفاصيل العادة</div>
+      <button type="button" class="modal-btn" id="detailEdit">تعديل</button>
+    </div>
+    <div class="detail-hero">
+      <div class="detail-hero-icon" id="detailHeroIcon"></div>
+      <div class="detail-hero-info">
+        <div class="detail-hero-name" id="detailName">—</div>
+        <div class="detail-hero-schedule" id="detailSchedule">—</div>
+        <button type="button" class="detail-pause-btn" id="detailPause">⏸ إيقاف مؤقت</button>
+        <div class="detail-pause-note" id="detailPauseNote"></div>
+      </div>
+    </div>
+    <div class="detail-plan" id="detailPlan" style="display:none"></div>
+    <div class="detail-stats">
+      <div class="stat-box"><div class="stat-value" id="statCurrent" style="color:var(--orange)">0</div><div class="stat-label">السلسلة الحالية</div></div>
+      <div class="stat-box"><div class="stat-value" id="statBest">0</div><div class="stat-label">أطول سلسلة</div></div>
+      <div class="stat-box"><div class="stat-value" id="statStrength" style="color:var(--accent)">0%</div><div class="stat-label">قوة العادة</div></div>
+    </div>
+    <button type="button" id="itemHistoryFromDetail" class="rh-entry" data-item-history="" aria-haspopup="dialog" hidden>
+      <span>سجل وإحصائيات البنود</span><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
+    <div class="heatmap-section">
+      <div class="section-header"><div class="section-title">آخر 3 أشهر</div></div>
+      <div class="heatmap-wrapper">
+        <div class="heatmap-scroll">
+          <div class="month-labels" id="monthLabels"></div>
+          <div class="heatmap-grid" id="heatmap"></div>
+        </div>
+      </div>
+      <div class="heatmap-legend" id="heatmapLegend">
+        <span>أقل</span>
+        <div class="legend-cell" style="background:var(--card-2)"></div>
+        <div class="legend-cell legend-mid" style="opacity:0.25"></div>
+        <div class="legend-cell legend-mid" style="opacity:0.5"></div>
+        <div class="legend-cell legend-mid" style="opacity:0.75"></div>
+        <div class="legend-cell legend-mid" style="opacity:1"></div>
+        <span>أكثر</span>
+      </div>
+    </div>
+    <div class="recent-days">
+      <div class="section-title" style="margin-bottom:8px;">آخر 7 أيام</div>
+      <div id="recentDaysList"></div>
+    </div>
+    <div class="journal-section">
+      <div class="section-title" style="margin-bottom:8px;">ملاحظة اليوم</div>
+      <label class="sr-only" for="journalInput">ملاحظة اليوم</label>
+      <textarea class="journal-input" id="journalInput" placeholder="كيف كان يومك مع هذه العادة؟"></textarea>
+      <div class="journal-history" id="journalHistory"></div>
+    </div>
+    <div class="modal-section">
+      <button type="button" class="modal-btn" id="detailIcs" style="display:none; width:100%; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600; text-align:center; margin-bottom:8px;">📅 أضف التذكيرات لتقويم الهاتف</button>
+      <button type="button" class="modal-btn" id="shareStreakBtn" style="width:100%; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600; text-align:center;">📤 مشاركة صورة السلسلة</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="linkedSessionOverlay" role="dialog" aria-modal="true" aria-labelledby="rtName">
+  <div class="modal" role="document">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <button type="button" class="modal-btn muted" id="rtClose">إيقاف</button>
+      <div class="modal-title" id="rtCount"></div>
+      <span></span>
+    </div>
+    <div class="modal-section rt-body">
+      <div class="rt-name" id="rtName"></div>
+      <div class="rt-tiny" id="rtTiny"></div>
+      <div class="rt-time" id="rtTime" dir="ltr" role="timer" aria-live="off">02:00</div>
+      <button type="button" class="primary-wide" id="rtDone">تم ✓ انتقل إلى العادة التالية</button>
+      <button type="button" class="modal-btn muted rt-skip" id="rtSkip">تخطَّ هذه العادة</button>
+    </div>
+  </div>
+</div>
+<div class="lock-overlay" id="lockOverlay" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <div class="lock-box">
+    <div class="lock-icon" aria-hidden="true">🔒</div>
+    <div class="lock-title" id="lockTitle"></div>
+    <input type="password" class="text-input lock-input" id="lockInput" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="الرقم السري">
+    <div class="lock-msg" id="lockMsg" role="alert"></div>
+    <button type="button" class="primary-wide" id="lockOk">تأكيد</button>
+    <button type="button" class="modal-btn muted" id="lockCancel">إلغاء</button>
+    <button type="button" class="modal-btn muted" id="lockForgot">نسيت الرقم؟</button>
+  </div>
+</div>
+<div class="modal-overlay" id="packsOverlay" role="dialog" aria-modal="true" aria-labelledby="packsTitle">
+  <div class="modal" role="document">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <button type="button" class="modal-btn muted" id="packsClose">إغلاق</button>
+      <div class="modal-title" id="packsTitle">حزم عادات جاهزة</div>
+    </div>
+    <p class="field-hint packs-intro">اختر حزمة لإضافة عاداتها بالترتيب، كل عادة بعد سابقتها. يمكنك تعديل أي عادة أو حذفها لاحقاً.</p>
+    <div class="modal-section" id="packsList"></div>
+  </div>
+</div>
+<div class="modal-overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+  <div class="modal" role="document">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <button type="button" class="modal-btn muted" id="settingsClose">إغلاق</button>
+      <div class="modal-title" id="settingsTitle">الإعدادات</div>
+      <div style="width:50px"></div>
+    </div>
+    <div class="settings-section-title">المظهر</div>
+    <div class="modal-section" style="padding-top:8px">
+      <div class="theme-options" id="themeOptions">
+        <button type="button" class="theme-option selected" data-theme="auto" aria-pressed="true">
+          <span class="theme-swatch" aria-hidden="true" style="background:linear-gradient(135deg, #fff 50%, #000 50%)"></span>
+          <span class="theme-name">تلقائي</span>
+        </button>
+        <button type="button" class="theme-option" data-theme="light" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true" style="background:#fff"></span>
+          <span class="theme-name">فاتح</span>
+        </button>
+        <button type="button" class="theme-option" data-theme="dark" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true" style="background:#1C1C1E"></span>
+          <span class="theme-name">داكن</span>
+        </button>
+        <button type="button" class="theme-option" data-theme="amoled" aria-pressed="false">
+          <span class="theme-swatch" aria-hidden="true" style="background:#000"></span>
+          <span class="theme-name">AMOLED</span>
+        </button>
+      </div>
+    </div>
+    <button type="button" class="settings-row" id="installRow">
+      <span class="settings-row-left">
+        <span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v11m-4-4 4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span>
+        <span><span class="settings-row-label">تثبيت التطبيق</span><span class="field-hint" id="installRowHint"></span></span>
+      </span>
+    </button>
+    <details id="settingsBackup" class="settings-backup">
+      <summary>
+        <span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
+        <span class="backup-summary-copy"><span class="settings-row-label">النسخ الاحتياطي والبيانات</span><span class="field-hint">تصدير واستيراد البيانات واسترجاع النسخ</span></span>
+        <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+      </summary>
+    <button type="button" class="settings-row local-data-action" id="exportRow">
+      <span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M13 4h7v7m0-7-9 9"/></svg></span><span class="settings-row-label">تصدير JSON</span></span>
+      <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+    </button>
+    <button type="button" class="settings-row local-data-action" id="exportCsvRow">
+      <span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 9v11m6-11v11"/></svg></span><span class="settings-row-label">تصدير CSV</span></span>
+      <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+    </button>
+    <button type="button" class="settings-row local-data-action" id="importRow">
+      <span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4m-1-10-8 8m0-6v6h6"/></svg></span><span class="settings-row-label">استيراد JSON</span></span>
+      <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+    </button>
+    <button type="button" class="settings-row local-data-action" id="importLoopRow">
+      <span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4 17v-5h5m10.8 0A8 8 0 0 0 6 6m-1.8 6A8 8 0 0 0 18 18"/></svg></span><span><span class="settings-row-label">استيراد من تطبيق Loop</span><span class="field-hint">اختر ملفي Habits.csv وCheckmarks.csv معاً لاستيراد النوع والتكرار والقيم.</span></span></span>
+      <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+    </button>
+    <button type="button" class="settings-row local-data-action" id="restoreLocalRow">
+      <span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 1 3 6.7M3 5v7h7m2-5v5l3 2"/></svg></span><span class="settings-row-label">استرجاع النسخة الاحتياطية المحلية</span></span>
+      <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+    </button>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+    <input type="file" id="importLoopFile" accept=".json,.csv" multiple style="display:none">
+    <div class="settings-row" id="backupWarn" style="display:none"><div class="field-hint" style="color:var(--orange);font-weight:600;"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 2 20h20L12 3zm0 6v5m0 3h.01"/></svg> لا توجد نسخة خارج هذا الجهاز. ستفقد بيانات عاداتك إذا فقدت الهاتف أو حُذفت بيانات المتصفح.</div></div>
+    <div class="settings-row" id="syncEnableRow" role="button" tabindex="0" style="display:none;cursor:pointer"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 18H6a4 4 0 0 1-.4-8 6.5 6.5 0 0 1 12.4-1 4.5 4.5 0 1 1 1 9h-2M12 21v-9m-3 3 3-3 3 3"/></svg></div><div><span class="settings-row-label">تفعيل النسخ السحابي</span><div class="field-hint">مفتاح جديد ونسخة أولى بخطوة واحدة</div></div></div></div>
+    <p class="field-hint isolate-note">عاداتي برو: عاين البيانات قبل نقلها أو استبدالها.</p>
+      <div id="backupReviewControls"></div>
+    </details>
+    <div class="settings-section-title">الأصوات والاهتزاز</div>
+    <div class="settings-row" id="soundToggleRow">
+      <div class="settings-row-left">
+        <div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9h4l5-4v14l-5-4H3zm13 0a4 4 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/></svg></div>
+        <span class="settings-row-label">أصوات الإكمال</span>
+      </div>
+      <button type="button" class="reminder-toggle on" id="soundToggle" role="switch" aria-checked="true" aria-label="أصوات الإكمال"></button>
+    </div>
+    <div class="settings-row" id="hapticToggleRow">
+      <div class="settings-row-left">
+        <div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 7v10m16-10v10m-9 1h2"/></svg></div>
+        <div><span class="settings-row-label">الاهتزاز</span><div class="field-hint" id="hapticHint" style="display:none">لا يدعم iPhone الاهتزاز من المتصفح.</div></div>
+      </div>
+      <button type="button" class="reminder-toggle on" id="hapticToggle" role="switch" aria-checked="true" aria-label="الاهتزاز"></button>
+    </div>
+    <div class="settings-row" id="riskToggleRow">
+      <div class="settings-row-left">
+        <div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/></svg></div>
+        <div><span class="settings-row-label">تنبيه السلسلة المعرّضة للضياع</span><div class="field-hint">إذا لم تسجّل اليوم عادةً لها سلسلة من 3 أيام أو أكثر، يظهر تنبيه عند فتح التطبيق بعد الساعة 5 مساءً. ويصلك إشعار الساعة 8:30 مساءً إذا كان التطبيق يعمل أو كان مثبّتاً وإشعاراته مفعّلة.</div></div>
+      </div>
+      <button type="button" class="reminder-toggle on" id="riskToggle" role="switch" aria-checked="true" aria-label="تنبيه السلسلة"></button>
+    </div>
+    <button type="button" class="settings-row" id="lockRow" aria-haspopup="dialog">
+      <span class="settings-row-left">
+        <span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></span>
+        <span><span class="settings-row-label">قفل بالرقم السري</span><span class="field-hint" id="lockRowHint"></span></span>
+      </span>
+      <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+    </button>
+    <details class="modal-advanced settings-advanced" id="settingsAdvanced">
+    <summary>متقدم</summary>
+    <button type="button" class="settings-row" id="packsRow">
+      <span class="settings-row-left">
+        <span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7zm0 0 9 4 9-4m-9 4v10M7.5 5l9 4"/></svg></span>
+        <span><span class="settings-row-label">حزم عادات جاهزة</span><span class="field-hint">صباح، دراسة، صحة</span></span>
+      </span>
+      <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+    </button>
+    <div class="settings-section-title">التذكيرات الخلفية</div>
+    <p class="field-hint">على الآيفون، افتح التطبيق من أيقونته في الشاشة الرئيسية واسمح بالإشعارات. تذكيرات «كل عدة أيام» و«أيام الشهر» تعمل فقط والتطبيق مفتوح.</p>
+    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 17h14c-2-2-2-4-2-7a5 5 0 0 0-10 0c0 3 0 5-2 7zm5 3a2 2 0 0 0 4 0"/></svg></div><span class="settings-row-label">الحالة</span></div><span class="settings-row-value" id="pushState">—</span></div>
+    <button type="button" class="settings-row" id="pushEnableRow"><span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></span><span class="settings-row-label">تفعيل التذكيرات</span></span><span class="settings-row-arrow" aria-hidden="true">›</span></button>
+    <button type="button" class="settings-row" id="pushTestRow"><span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8 5 12 7-12 7z"/></svg></span><span class="settings-row-label">إرسال تنبيه تجريبي</span></span><span class="settings-row-arrow" aria-hidden="true">›</span></button>
+    <button type="button" class="settings-row" id="pushDisableRow"><span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></span><span class="settings-row-label">إيقاف التذكيرات الخلفية</span></span><span class="settings-row-arrow" aria-hidden="true">›</span></button>
+    <div hidden>
+    <div class="settings-section-title">المزامنة والنسخ السحابي</div>
+    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="8" cy="9" r="4"/><path d="m11 12 9 9m-3-3 3-3m-6 0 2-2"/></svg></div><span class="settings-row-label">مفتاح المزامنة</span></div></div>
+    <div class="settings-row"><span class="settings-row-value" id="syncKeyShown" dir="ltr" style="word-break:break-all;font-size:12px;">—</span></div>
+    <div class="settings-row" id="syncGenRow"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></div><span class="settings-row-label">إنشاء مفتاح جديد</span></div><span class="settings-row-arrow">›</span></div>
+    <div class="settings-row" id="syncShareRow"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m10 14 4-4m-6 2-2 2a3 3 0 1 0 4 4l2-2m4-4 2-2a3 3 0 1 0-4-4l-2 2"/></svg></div><span class="settings-row-label">مشاركة رابط الإعداد</span></div><span class="settings-row-arrow">›</span></div>
+    <div class="settings-row" id="syncQrRow"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3h6v6H3zm12 0h6v6h-6zM3 15h6v6H3zm12 0h3v3h-3zm3 6h3v-6"/></svg></div><span class="settings-row-label">عرض رمز QR</span></div><span class="settings-row-arrow">›</span></div>
+    <div id="syncQrBox" style="display:none;text-align:center;padding:12px 0"></div>
+    <div class="settings-row" id="syncPasteRow"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="5" width="12" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6m-6 4h6"/></svg></div><span class="settings-row-label">لصق رابط أو مفتاح</span></div><span class="settings-row-arrow">›</span></div>
+    <div class="settings-row" id="syncEnterRow"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m4 0h.1m4 0h.1m4 0h.1M6 13h.1m4 0h.1m4 0h.1m4 0h.1M8 16h8"/></svg></div><span class="settings-row-label">إدخال مفتاح من جهاز آخر</span></div><span class="settings-row-arrow">›</span></div>
+    <div class="settings-row" id="syncShowRow" role="button" tabindex="0"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></div><span class="settings-row-label" id="syncShowLabel">إظهار المفتاح</span></div><span class="settings-row-arrow">›</span></div>
+    <div class="settings-row" id="syncSaveRow" role="button" tabindex="0"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 3h13l3 3v15H4zM8 3v6h8V3m-8 18v-7h8v7"/></svg></div><span class="settings-row-label">حفظ المفتاح كملف</span></div><span class="settings-row-arrow">›</span></div>
+    <div class="settings-row" id="syncCopyRow"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1"/></svg></div><span class="settings-row-label">نسخ المفتاح</span></div><span class="settings-row-arrow">›</span></div>
+    <div class="settings-row" id="syncBackupRow"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></div><span class="settings-row-label">نسخ للسحابة الآن</span></div><span class="settings-row-arrow">›</span></div>
+    <div class="settings-row" id="syncRestoreRow"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></div><span class="settings-row-label">استعادة من السحابة</span></div><span class="settings-row-arrow">›</span></div>
+    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></div><span class="settings-row-label">آخر نسخ</span></div><span class="settings-row-value" id="syncLast">—</span></div>
+    </div>
+    <div class="settings-section-title">إحصائيات</div>
+    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></div><span class="settings-row-label">عدد العادات</span></div><span class="settings-row-value" id="statHabitsCount">0</span></div>
+    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/></svg></div><span class="settings-row-label">إجمالي الإكمالات</span></div><span class="settings-row-value" id="statTotalCompletions">0</span></div>
+    <div class="settings-section-title">حول</div>
+    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg></div><span class="settings-row-label">عاداتي برو</span></div><span class="settings-row-value" id="aboutBuild" dir="ltr">1.0.20</span></div>
+    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></div><span class="settings-row-label">يعمل بدون إنترنت</span></div><span class="settings-row-value" id="offlineState">…</span></div>
+    <div class="settings-section-title">إخفاء أجزاء</div>
+    <div id="hideList"></div>
+    </details>
+  </div>
+</div>
+
+<!-- Action Sheet -->
+<div class="action-sheet" id="dayActionSheet">
+  <div class="action-sheet-group">
+    <button type="button" class="action-sheet-btn" id="actionComplete">✓ إكمال</button>
+    <button type="button" class="action-sheet-btn" id="actionSlip" style="display:none">✗ سجّل زلّة</button>
+    <button type="button" class="action-sheet-btn" id="actionSkip">⏭ تخطي اليوم</button>
+    <button type="button" class="action-sheet-btn" id="actionPause">⏸ إيقاف العادة مؤقتاً</button>
+    <button type="button" class="action-sheet-btn danger" id="actionClear">مسح الحالة</button>
+  </div>
+  <div class="action-sheet-group">
+    <button type="button" class="action-sheet-btn cancel" id="actionCancel">إلغاء</button>
+  </div>
+</div>
+
+<!-- Sort Menu -->
+<div class="sort-menu" id="sortMenu">
+  <div class="sort-menu-title">ترتيب حسب</div>
+  <div class="sort-option selected" data-sort="streak"><span>السلسلة الحالية</span><svg class="sort-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+  <div class="sort-option" data-sort="strength"><span>قوة العادة</span><svg class="sort-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+  <div class="sort-option" data-sort="name"><span>الاسم</span><svg class="sort-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+  <div class="sort-option" data-sort="created"><span>الأحدث</span><svg class="sort-option-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true" style="display:none;">
+  <div class="toast-icon">✓</div>
+  <span id="toastText"></span>
+</div>
+
+<dialog id="itemHistoryDialog" class="rh-dialog" aria-labelledby="itemHistoryTitle itemHistoryName">
+  <div class="rh-header">
+    <div><h2 id="itemHistoryTitle">سجل وإحصائيات البنود</h2><p id="itemHistoryName" dir="auto"></p></div>
+    <button type="button" class="rh-control" id="itemHistoryClose" autofocus>إغلاق</button>
+  </div>
+  <div class="rh-scroll" id="itemHistoryScroll" tabindex="0" role="region" aria-label="إحصائيات وسجل البنود">
+    <fieldset class="rh-period">
+      <legend class="sr-only">فترة سجل الخطوات والإحصائيات</legend>
+      <label><input class="sr-only" type="radio" name="itemPeriod" id="itemPeriodRecent" value="recent" checked><span>آخر ٣٠ يوم</span></label>
+      <label><input class="sr-only" type="radio" name="itemPeriod" value="all"><span>كل الفترة</span></label>
+    </fieldset>
+    <div class="sr-only" role="status" id="itemHistoryPeriodStatus"></div>
+    <section class="rh-section" aria-labelledby="itemAggregateTitle">
+      <div class="rh-aggregate"><h3 id="itemAggregateTitle">أيام اكتملت فيها العادة</h3><bdi id="itemCompletedDays">—</bdi></div>
+    </section>
+    <section class="rh-section" aria-labelledby="itemSummaryTitle">
+      <h3 id="itemSummaryTitle">تسجيلات كل بند</h3>
+      <dl id="itemSummary" class="rh-summary"></dl>
+      <p class="rh-note" id="itemCoverage"></p>
+    </section>
+    <section class="rh-section" aria-labelledby="itemDaysTitle">
+      <h3 id="itemDaysTitle">السجل حسب اليوم</h3>
+      <label class="rh-month" id="itemMonthPick" hidden>
+        <span>شهر السجل</span>
+        <select id="itemHistoryMonth" class="rh-control"></select>
+      </label>
+      <div id="itemHistoryDays"></div>
+    </section>
+  </div>
+</dialog>
+<script src="release-226275629527453fb411-phase1.js"></script>
+<script src="release-226275629527453fb411-sync-client.js"></script>
+<script src="release-226275629527453fb411-app.js"></script>
+<script src="release-226275629527453fb411-qr.js"></script>
+<script src="release-226275629527453fb411-version.js"></script>
+<script src="release-226275629527453fb411-push.js"></script>
+<script src="release-226275629527453fb411-boot.js"></script>
+</body>
+</html>
