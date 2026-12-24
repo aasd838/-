@@ -12,8 +12,10 @@ const browserName=args[0];
 const repo = process.env.HABITS_REPO || path.resolve(__dirname, '../..');
 const v41 = 'b5d5ce431b44c3a5835badb3047a07e065babf80';
 const v22 = '6dce208ab92132a36c1cd3e78dd87dd6d9af826f';
-const {build:latest} = require('./runtime-1.0.23.json');
+const {build:latest} = require('./runtime-1.0.24.json');
 const {build:previous} = require('./runtime-1.0.22.json');
+const v23 = '9e5b1772a0e2fa143c11fcdbfc09c611aaae918d';
+const {build:garden} = require('./runtime-1.0.23.json');
 const entry = ref => Object.fromEntries(['index.html','sw.js'].map(f => [f,execFileSync('git',['-C',repo,'show',`${ref}:${f}`])]));
 const dig = x => createHash('sha256').update(x).digest('hex');
 const ctype = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
@@ -72,7 +74,7 @@ async function test(engine,label) {
     const probe=async page=>page.evaluate(async f=>(await fetch(`./${f}`,{cache:'no-store'})).status,retiredProbe);
     assert.equal(await probe(freshPage),404);
     assert.equal(await freshPage.evaluate(()=>window.__booted),true);
-    console.log(`${label} PASS exact 1.0.23 cold install uses only current immutable URLs; forced older bridge returns 404 without affecting boot`);
+    console.log(`${label} PASS exact 1.0.24 cold install uses only current immutable URLs; forced older bridge returns 404 without affecting boot`);
     await fresh.close();
 
     selected=historical;
@@ -97,7 +99,7 @@ async function test(engine,label) {
     assert.equal(await snapshot(p,legacyKey),before);
     const migrated=JSON.parse(await snapshot(p,currentKey)).habits.find(h=>h.id===fixture.habits[0].id);
     assert.deepEqual(migrated.completions,fixture.habits[0].completions);
-    console.log(`${label} PASS deployed v41 worker precaches legacy URLs, starts offline, then hands off to 1.0.23; explicit local import preserves original bytes and history`);
+    console.log(`${label} PASS deployed v41 worker precaches legacy URLs, starts offline, then hands off to 1.0.24; explicit local import preserves original bytes and history`);
     await old.close();
 
     selected=entry(v22);
@@ -127,8 +129,26 @@ async function test(engine,label) {
     const next=await pageOf(ctx); await next.goto(site); await boot(next,latest); await install(next,latest);
     assert.deepEqual(JSON.parse(await snapshot(next,currentKey)).habits[0].completions,fixture.habits[0].completions);
     assert.deepEqual(errors,[]);
-    console.log(`${label} PASS new tab boots 1.0.23 offline after migration with fixture history present and no page errors`);
+    console.log(`${label} PASS new tab boots 1.0.24 offline after migration with fixture history present and no page errors`);
     await ctx.close();
+    offline=false;
+    selected=entry(v23);
+    const current=await open(), baseline=await pageOf(current);
+    await baseline.goto(site+'fixture.html');
+    await baseline.evaluate(({k,data})=>localStorage.setItem(k,JSON.stringify(data)),{k:currentKey,data:fixture});
+    await baseline.goto(site);await boot(baseline,garden);await install(baseline,garden);
+    const exactBefore=await baseline.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+    selected={};await baseline.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});await install(baseline,latest);
+    assert.equal(await baseline.evaluate(()=>APP_BUILD),garden);
+    assert.equal(await probe(baseline),404);
+    offline=true;
+    const cold=await pageOf(current);await cold.goto(site);await boot(cold,latest);await install(cold,latest);
+    assert.equal(await cold.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),exactBefore);
+    await cold.locator('.nav-item[data-view="garden"]').click();
+    assert.equal(await cold.locator('[data-garden-count]').getAttribute('data-garden-count'),'1');
+    assert.deepEqual(errors,[]);
+    console.log(`${label} PASS exact live 1.0.23 -> 1.0.24 worker takeover -> cold 1.0.24 offline; full persisted bytes and item mark unchanged`);
+    await current.close();
   } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}
 }
 (async()=>{for(const [name,engine] of [['Chrome',chromium],['Firefox',firefox]]) if(!browserName||browserName===name) await test(engine,name);})().catch(e=>{console.error(e);process.exitCode=1;});

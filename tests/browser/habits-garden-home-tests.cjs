@@ -2,7 +2,7 @@
 const {chromium,firefox}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..');
-const {build}=require(path.join(repo,'tests/browser/runtime-1.0.23.json'));
+const {build}=require(path.join(repo,'tests/browser/runtime-1.0.24.json'));
 const K='habitsProductionV2.v3', S=K.replace(/\.v3$/,'.suggestions'), F=K.replace(/\.v3$/,'.flex');
 const D='2026-12-24';
 const dateAt=(d,time)=>Date.parse(`${d}T${time}:00+02:00`);

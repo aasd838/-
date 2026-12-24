@@ -16,7 +16,9 @@ const publishedPins = require('./runtime-1.0.21.json');
 const parent='0de515e0b1bcb91b1f102d6132cbf037440b533d';
 const editorRef='6dce208ab92132a36c1cd3e78dd87dd6d9af826f';
 const editorPins=require('./runtime-1.0.22.json');
-const newPins = require('./runtime-1.0.23.json');
+const gardenRef='9e5b1772a0e2fa143c11fcdbfc09c611aaae918d';
+const gardenPins=require('./runtime-1.0.23.json');
+const newPins = require('./runtime-1.0.24.json');
 const current = newPins.build;
 const activeBaseline = 'release-d02bd2629fece2dc3934';
 const checkpoint = '5fe9b59b55b3b33f28c58fdc637c819543da602d';
@@ -46,14 +48,43 @@ for (const [f,h] of Object.entries(editorPins.sha256)) {
   assert.equal(digest(git('show',`${editorRef}:${f}`)),h,`published 1.0.22 recovery bytes: ${f}`);
   if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.22 asset preserved: ${f}`);
 }
+for (const [f,h] of Object.entries(gardenPins.sha256)) {
+  assert.equal(digest(git('show',`${gardenRef}:${f}`)),h,`published 1.0.23 recovery bytes: ${f}`);
+  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.23 asset preserved: ${f}`);
+}
+for (const [f,h] of Object.entries(gardenPins.sha256)) {
+  assert.equal(digest(git('show',`${gardenRef}:${f}`)),h,`published 1.0.23 recovery bytes: ${f}`);
+  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.23 asset preserved: ${f}`);
+}
+for (const [f,h] of Object.entries(gardenPins.sha256)) {
+  assert.equal(digest(git('show',`${gardenRef}:${f}`)),h,`published 1.0.23 recovery bytes: ${f}`);
+  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.23 asset preserved: ${f}`);
+}
+for (const [f,h] of Object.entries(gardenPins.sha256)) {
+  assert.equal(digest(git('show',`${gardenRef}:${f}`)),h,`published 1.0.23 recovery bytes: ${f}`);
+  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.23 asset preserved: ${f}`);
+}
+for (const [f,h] of Object.entries(gardenPins.sha256)) {
+  assert.equal(digest(git('show',`${gardenRef}:${f}`)),h,`published 1.0.23 recovery bytes: ${f}`);
+  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.23 asset preserved: ${f}`);
+}
+for (const [f,h] of Object.entries(gardenPins.sha256)) {
+  assert.equal(digest(git('show',`${gardenRef}:${f}`)),h,`published 1.0.23 recovery bytes: ${f}`);
+  if (!['index.html','sw.js'].includes(f)) assert.equal(digest(read(f)),h,`published 1.0.23 asset preserved: ${f}`);
+}
+// Compare committed modes, not the runner filesystem's effective permissions.
+const rootModes=new Map(git('ls-tree','-rz','--full-tree',gardenRef).toString().split('\0').filter(Boolean).map(row=>{const [mode,, ,name]=row.match(/^(\d+) (blob) ([a-f0-9]+)\t(.*)$/s).slice(1);return [name,mode];}));
+const currentModes=new Map(git('ls-files','-sz').toString().split('\0').filter(Boolean).map(row=>{const [info,name]=row.split('\t');return [name,info.split(' ')[0]];}));
+for(const [file,mode] of rootModes)assert.equal(currentModes.get(file),mode,`preserved predecessor mode: ${file}`);
+for(const [file,mode] of currentModes)if(!rootModes.has(file))assert.equal(mode,'100644',`new path is a non-executable regular Git blob: ${file}`);
 const sw=read('sw.js').toString();
 const build=sw.match(/^const BUILD = "([^"]+)";/m)[1];
 const assets=JSON.parse(sw.match(/^const PRECACHE = (\[.*?\]);/m)[1]);
 const old=JSON.parse(sw.match(/^for \(const build of (\[.*?\])\)/m)[1]);
-assert.equal(build,current); assert.equal(assets.length,18); assert.equal(old.length,13);
-assert.deepEqual(old.slice(0,4),[editorPins.build,preceding,activeBaseline,previous]);
+assert.equal(build,current); assert.equal(assets.length,18); assert.equal(old.length,14);
+assert.deepEqual(old.slice(0,5),[gardenPins.build,editorPins.build,preceding,activeBaseline,previous]);
 assert.equal(newPins.build,current);
-assert.equal(newPins.version,'1.0.23');
+assert.equal(newPins.version,'1.0.24');
 assert.deepEqual(Object.keys(newPins.sha256).sort(),['index.html','sw.js',...assets.map(f=>`${current}-${f}`)].sort());
 for (const [file,sha] of Object.entries(newPins.sha256)) {
   assert.ok(lstatSync(path.join(root,file)).isFile(),`new pin is not a regular file: ${file}`);
@@ -69,15 +100,15 @@ const previouslyPresent = new Set(preRefs);
 const retirements = preRefs.filter(f=>!refSet.has(f));
 assert.equal(retirements.length,404);
 for(const f of retirements) assert.ok(!present(f),`retired path unexpectedly restored: ${f}`);
-const publishedAssets=[editorPins.build,preceding].flatMap(b=>assets.map(f=>`${b}-${f}`));
+const publishedAssets=[gardenPins.build,editorPins.build,preceding].flatMap(b=>assets.map(f=>`${b}-${f}`));
 const bridge = old.flatMap(b=>assets.map(f=>`${b}-${f}`));
-assert.equal(new Set(bridge).size,234);
-assert.equal(bridge.length,234);
+assert.equal(new Set(bridge).size,252);
+assert.equal(bridge.length,252);
 assert.ok(bridge.every(f=>(previouslyPresent.has(f) || publishedAssets.includes(f))),'bridge references a path outside the exact pre-retirement release');
-assert.deepEqual(bridge.filter(f=>refSet.has(f) || publishedAssets.includes(f)).sort(),[editorPins.build,preceding,activeBaseline,previous].flatMap(b=>assets.map(f=>`${b}-${f}`)).sort(),'retained bridge URL set drifted');
+assert.deepEqual(bridge.filter(f=>refSet.has(f) || publishedAssets.includes(f)).sort(),[gardenPins.build,editorPins.build,preceding,activeBaseline,previous].flatMap(b=>assets.map(f=>`${b}-${f}`)).sort(),'retained bridge URL set drifted');
 const retiredBridge=bridge.filter(f=>!refSet.has(f) && !publishedAssets.includes(f)).sort();
 const explicit=readFileSync(path.join(__dirname,'retired-fallback-urls.txt'),'utf8').trimEnd().split('\n');
 assert.equal(explicit.length,162);
 assert.deepEqual(explicit,retiredBridge,'retired bridge URL list drifted from the exact reviewed 162-path set');
 assert.deepEqual(readdirSync(root).filter(f=>f.startsWith('release-')).sort(),[...expectedRetained,...publishedAssets,...assets.map(f=>`${current}-${f}`)].sort(),'unexpected release footprint');
-console.log('DEFAULT CI PASS: 74 baseline paths byte-exact; 20 new entry/asset hashes; 72 retained bridges, 162 exact retired fallbacks, 404 retired URLs absent; published 1.0.19 through 1.0.22 recovery hashes verified');
+console.log('DEFAULT CI PASS: 92 baseline paths byte-exact; 20 new entry/asset hashes; 90 retained bridges, 162 exact retired fallbacks, 404 retired URLs absent; published 1.0.19 through 1.0.23 recovery hashes verified');

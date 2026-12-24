@@ -2,7 +2,7 @@
 const {chromium,firefox}=require('playwright');
 const assert=require('node:assert/strict'), fs=require('node:fs'), http=require('node:http'), path=require('node:path');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'),output=process.env.HABITS_QA_OUTPUT||path.join(process.cwd(),'qa-output');
-const {build}=require('./runtime-1.0.23.json');
+const {build}=require('./runtime-1.0.24.json');
 const K='habitsProductionV2.v3', F='habitsProductionV2.flex', D='2026-12-24', Y='2026-12-23', U='2026-12-22', Z='2026-11-30';
 const now=new Date(D+'T13:00:00+02:00'), created=Date.parse('2026-11-16T08:30:00+02:00');
 const habit=(id,name,extra={})=>({id,name,hType:'normal',createdAt:created,schedule:{type:'daily'},...extra});
@@ -54,7 +54,7 @@ async function verify(engine,label){
   data.habits.find(h=>h.id==='plain').logs={[U]:[-1,null,'2026-12-22',0,Date.parse(U+'T06:00:00+02:00'),Date.parse(U+'T07:00:00+02:00'),Date.parse('2027-01-01')],[Y]:[-1,-1,null,{}],[Z]:[-1]};
   localStorage.setItem(K,JSON.stringify(data));},{K,raw:core.habits[5],Y,U,Z});
  const originals=await get();await writes();const initialRequests=network.length;
- await nav(p).click();assert.equal(await p.locator('#gardenView .garden-bed').count(),core.habits.length);assert.equal(await p.locator('#gardenView symbol').count(),1);
+ await nav(p).click();assert.equal(await p.locator('#gardenView .garden-bed').count(),core.habits.length);assert.equal(await p.locator('#gardenView .garden-sprite').count(),1);assert.equal(await p.locator('#gardenView symbol').count(),20);assert.equal(await p.locator('#gardenView .garden-tree').first().locator('svg use').count(),1);
  assert.equal(await p.locator('#gardenView .garden-tree').count(),3);assert.deepEqual(await bed(0).locator('.garden-tree-label').allTextContents(),core.habits[0].items.map(i=>i.name));
  assert.deepEqual([await count(0,0),await count(0,1),await count(0,2)],[2,1,0]);assert.match(await text(tree(0,0)),/تم اليوم/);assert.match(await text(tree(0,2)),/ما في تأشير محفوظ للبند/);assert.match(await text(bed(0).locator('.garden-coverage')),/ما قدرنا ننسبها/);
  assert.equal(await bed(0).locator('.garden-tree').count(),3);assert.equal(await bed(1).locator('.garden-tree').count(),0);
@@ -68,7 +68,8 @@ async function verify(engine,label){
  const axd=await editorHistory.ariaSnapshot();assert.match(axd,/dialog "السجل تمرين Mixed A/);assert.match(axd,/button "رجوع للحديقة"/);fs.writeFileSync(path.join(output,`${label}-garden-history-aria.txt`),axd);
  await screenshot('garden-390-history');await p.keyboard.press('Escape');await editorHistory.waitFor({state:'hidden'});await p.waitForFunction(()=>document.activeElement.dataset.gardenItem==='a1');assert.equal(await p.evaluate(()=>document.scrollingElement.scrollTop),scroll);
  await tree(0,1).click();const month=p.locator('#gardenHistoryMonth select');await month.selectOption('2026-11');assert.deepEqual(await p.locator('#gardenHistoryRows time').evaluateAll(n=>n.map(x=>x.dateTime)),[Z]);await p.locator('#gardenHistoryBack').click();
- await open(4);assert.equal(await count(4,0),0);await tree(4,0).click();assert.match(await text(p.locator('#gardenHistoryRows')),/ما في تأشير محفوظ للبند/);await p.locator('#gardenHistoryBack').click();assert.equal(await tree(4,0).evaluate(n=>n===document.activeElement),true);
+ await open(1);assert.equal(await count(1,1),0);assert.match(await text(tree(1,1)),/ما في تأشير محفوظ للبند/);
+ await open(4);assert.equal(await count(4,0),0);assert.match(await text(tree(4,0)),/ما في تأشير محفوظ للبند/);await screenshot('garden-390-zero-unattributed');await tree(4,0).click();assert.match(await text(p.locator('#gardenHistoryRows')),/ما في تأشير محفوظ للبند/);await p.locator('#gardenHistoryBack').click();assert.equal(await tree(4,0).evaluate(n=>n===document.activeElement),true);
  await bed(5).locator('summary').click();await bed(5).locator('.garden-coverage').first().waitFor();assert.equal(await bed(5).locator('[data-garden-tree]').count(),0);assert.match(await text(bed(5)),/معرّف محفوظ واضح/);assert.match(await text(bed(5)),/ما قدرنا ننسبها/);
  assert.match(await text(bed(1).locator('summary')),/توقّف محفوظ/);assert.match(await text(bed(3).locator('summary')),/راحة مخططة/);
  await open(2);assert.equal(await bed(2).locator('.garden-tree').count(),1);const strength=await p.evaluate(()=>HabitsApp.Habits.calculateStrength(HabitsApp.Habits.getById('plain')));assert.match(await text(tree(2,-1)),new RegExp(`قوة العادة: ${strength}%`));

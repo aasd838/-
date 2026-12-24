@@ -1,8 +1,8 @@
-// Rehearse exact 1.0.23 -> exact-serving 1.0.22 -> exact 1.0.23 on a private HTTP server.
+// Rehearse exact 1.0.24 -> exact-serving 1.0.22 -> exact 1.0.23 on a private HTTP server.
 const {chromium,firefox} = require('playwright');
 const assert=require('node:assert/strict'), fs=require('node:fs'), cp=require('node:child_process'), http=require('node:http'), path=require('node:path');
 const repo=process.env.HABITS_REPO||process.cwd();
-const {build:active}=require('./runtime-1.0.23.json'), {build:prior}=require('./runtime-1.0.22.json');
+const {build:active}=require('./runtime-1.0.24.json'), {build:prior}=require('./runtime-1.0.22.json');
 const recovery=process.env.HABITS_RECOVERY_REF||'6dce208ab92132a36c1cd3e78dd87dd6d9af826f';
 const old=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',repo,'show',recovery+':'+x])]));
 const published=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',repo,'show','6dce208ab92132a36c1cd3e78dd87dd6d9af826f:'+x])]));
@@ -38,7 +38,7 @@ async function run(engine,name){
   const choiceOnDisk=()=>p.evaluate(choice=>localStorage.getItem(choice),choice);
   const confirmHaptic=async value=>{await p.locator('#settingsBtn').click();assert.equal(await haptic(),value);await p.keyboard.press('Escape');await p.locator('#settingsOverlay').waitFor({state:'hidden'});};
   const garden=()=>p.locator('.nav-item[data-view="garden"]').click();
-  const switchTo=async oldBuild=>{rollback=oldBuild;const target=oldBuild?prior:active;await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});await ctrl(target);await p.reload();await boot(target,oldBuild?'1.0.22':'1.0.23');};
+  const switchTo=async oldBuild=>{rollback=oldBuild;const target=oldBuild?prior:active;await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});await ctrl(target);await p.reload();await boot(target,oldBuild?'1.0.22':'1.0.24');};
 
   const raw=()=>p.evaluate(({local,id})=>JSON.parse(localStorage.getItem(local)).habits.find(h=>h.id===id).reminders,{local,id:preserved.id});
   const kept=async()=>{
@@ -47,7 +47,7 @@ async function run(engine,name){
    return p.evaluate(id=>{const H=window.HabitsApp.Habits,h=H.getById(id);return {strength:H.calculateStrength(h),streak:H.calculateStreak(h)};},preserved.id);
   };
   await p.goto(url+'fixture.html');await p.evaluate(({local,sync,fixture,key})=>{localStorage.setItem(local,JSON.stringify(fixture));localStorage.setItem(sync,JSON.stringify({key}));},{local,sync,fixture,key});
-  await p.goto(url);await boot(active,'1.0.23');
+  await p.goto(url);await boot(active,'1.0.24');
   await p.locator(`[data-action="open-detail"][data-habit-id="${preserved.id}"]`).first().click();await p.locator('#detailEdit').click();await p.locator('#reminderOptions > summary').click();
   for(const [i,t] of unsorted.entries()){
    if(i)await p.locator('#reminderAdd').click();await p.locator(`.reminder-time[data-idx="${i}"]`).fill(t);
@@ -68,13 +68,13 @@ async function run(engine,name){
   down=true;assert.equal(await p.evaluate(async()=>{try{await fetch('./offline-probe');return false;}catch{return true;}}),true);await p.goto(url);await boot(prior,'1.0.22');await confirmHaptic(true);assert.deepEqual(await kept(),baseline);assert.deepEqual(await state(),oldSnapshot);assert.equal(await choiceOnDisk(),savedPreference);
   down=false;await switchTo(false);await confirmHaptic(false);assert.equal(await choiceOnDisk(),savedPreference);assert.deepEqual(await kept(),baseline);assert.deepEqual(await state(),snapshot);assert.deepEqual(errors,[]);
   console.log(`${name} PASS actual R11 Garden vibration choice is untouched by archived live 1.0.22 boot/save/offline; 1.0.22 temporarily shows its old value, R11 re-upgrade restores the confirmed choice and preserves the unrelated real 1.0.22 theme edit and core/journals`);
-  console.log(`${name} PASS unsorted three-time explicit editor input persists canonical list; exact 1.0.23 -> exact active 1.0.22 online/save -> same build offline/save -> 1.0.23/save retains all reminder times, IDs, raw marks, timestamps, journals, synthetic sync key, streak and strength`);
+  console.log(`${name} PASS unsorted three-time explicit editor input persists canonical list; exact 1.0.24 -> exact active 1.0.22 online/save -> same build offline/save -> 1.0.24/save retains all reminder times, IDs, raw marks, timestamps, journals, synthetic sync key, streak and strength`);
   await p.goto(url+'fixture.html');await p.evaluate(({local,id,unsorted})=>{const core=JSON.parse(localStorage.getItem(local));core.habits.find(h=>h.id===id).reminders=unsorted;localStorage.setItem(local,JSON.stringify(core));},{local,id:preserved.id,unsorted});
-  await p.goto(url);await boot(active,'1.0.23');assert.deepEqual(await raw(),unsorted);await p.evaluate(()=>HabitsApp.Storage.saveNow());assert.deepEqual(await raw(),unsorted);
+  await p.goto(url);await boot(active,'1.0.24');assert.deepEqual(await raw(),unsorted);await p.evaluate(()=>HabitsApp.Storage.saveNow());assert.deepEqual(await raw(),unsorted);
   rollback=true;await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});await ctrl(prior);await p.reload();await boot(prior,'1.0.22');
   assert.deepEqual(await raw(),unsorted);await p.evaluate(()=>HabitsApp.Storage.saveNow());assert.deepEqual(await raw(),unsorted);
-  rollback=false;await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});await ctrl(active);await p.reload();await boot(active,'1.0.23');assert.deepEqual(await raw(),unsorted);snapshot.core.habits.find(h=>h.id===preserved.id).reminders=unsorted;assert.deepEqual(await state(),snapshot);assert.deepEqual(errors,[]);
-  console.log(`${name} PASS separately seeded raw-unsorted fixture: 1.0.23 save preserves raw order; exact 1.0.22 read/save preserves it; re-upgrade stable with journals unchanged`);
+  rollback=false;await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});await ctrl(active);await p.reload();await boot(active,'1.0.24');assert.deepEqual(await raw(),unsorted);snapshot.core.habits.find(h=>h.id===preserved.id).reminders=unsorted;assert.deepEqual(await state(),snapshot);assert.deepEqual(errors,[]);
+  console.log(`${name} PASS separately seeded raw-unsorted fixture: 1.0.24 save preserves raw order; exact 1.0.22 read/save preserves it; re-upgrade stable with journals unchanged`);
 
   // Record the actual production checkpoint immediately before commit. Reopen it under the exact old app
   // without letting the new app's error handler run first. No live production calls or rollback.
