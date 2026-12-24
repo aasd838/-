@@ -20,8 +20,11 @@ ASSETS = (
 PINS = ROOT / 'tests' / '_pins' / 'runtime-1.0.24-garden-stage.json'
 # Editable modules inlined into a served file at their marker line. The release
 # keeps one app.js; only src/ holds the module boundary.
-MODULES = ('garden-stage.js', 'display-counts.js', 'date-labels.js', 'habit-presets.js', 'garden-art.js', 'stats-decision.js', 'stats-board-view.js', 'item-history-view.js')
-MARKER = re.compile(rb'^// @@INLINE:([A-Za-z0-9][A-Za-z0-9_.-]*)@@$', re.M)
+MODULES = ('garden-stage.js', 'display-counts.js', 'date-labels.js', 'habit-presets.js', 'garden-art.js', 'stats-decision.js', 'stats-board-view.js', 'item-history-view.js',
+           'home-habit-card.js', 'achievements-legacy-view.js', 'achievement-tracks-view.js')
+HTML_FRAGMENTS = ('home-shell.html', 'habit-editor-shell.html', 'habit-detail-shell.html')
+JS_MARKER = re.compile(rb'^// @@INLINE:([A-Za-z0-9][A-Za-z0-9_.-]*)@@$', re.M)
+HTML_MARKER = re.compile(rb'^<!-- @@INLINE:([A-Za-z0-9][A-Za-z0-9_.-]*)@@ -->$', re.M)
 
 
 def load(name):
@@ -31,28 +34,29 @@ def load(name):
     return file.read_bytes()
 
 
-def inline(name, data):
+def inline(name, data, marker, allowed):
     """Replace each marker line with that module's source bytes, exactly once."""
     used = set()
 
     def replace(match):
         module = match.group(1).decode('ascii')
+        if module not in allowed:
+            raise ValueError(f'Unknown inline fragment {module} in {name}')
         if module in used:
             raise ValueError(f'Repeated inline marker for {module} in {name}')
         used.add(module)
         return load(module).rstrip(b'\n')
 
-    rendered = MARKER.sub(replace, data)
-    if set(MODULES) - used:
-        raise ValueError('Unused source modules: ' + ', '.join(sorted(set(MODULES) - used)))
-    if used - set(MODULES):
-        raise ValueError('Unknown source modules: ' + ', '.join(sorted(used - set(MODULES))))
+    rendered = marker.sub(replace, data)
+    if set(allowed) - used:
+        raise ValueError(f'Unused inline fragments in {name}: ' + ', '.join(sorted(set(allowed) - used)))
     return rendered
 
 
 def assemble():
     active = {name: load(name) for name in (*ASSETS, WORKER)}
-    active['app.js'] = inline('app.js', active['app.js'])
+    active['app.js'] = inline('app.js', active['app.js'], JS_MARKER, MODULES)
+    active[HTML] = inline(HTML, active[HTML], HTML_MARKER, HTML_FRAGMENTS)
     precache = re.search(rb'^const PRECACHE = (\[.*?\]);$', active[WORKER], re.M)
     if not precache or tuple(json.loads(precache.group(1))) != ASSETS:
         raise ValueError('Worker precache and output assets disagree')

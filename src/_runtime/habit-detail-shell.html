@@ -1,0 +1,61 @@
+<!-- Detail Modal -->
+<div class="modal-overlay" id="detailOverlay" role="dialog" aria-modal="true" aria-labelledby="detailName">
+  <div class="modal" role="document">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <button type="button" class="modal-btn muted" id="detailClose">إغلاق</button>
+      <div class="modal-title">تفاصيل العادة</div>
+      <button type="button" class="modal-btn" id="detailEdit">تعديل</button>
+    </div>
+    <div class="detail-hero">
+      <div class="detail-hero-icon" id="detailHeroIcon"></div>
+      <div class="detail-hero-info">
+        <div class="detail-hero-name" id="detailName">—</div>
+        <div class="detail-hero-schedule" id="detailSchedule">—</div>
+        <button type="button" class="detail-pause-btn" id="detailPause">⏸ إيقاف مؤقت</button>
+        <div class="detail-pause-note" id="detailPauseNote"></div>
+      </div>
+    </div>
+    <div class="detail-plan" id="detailPlan" style="display:none"></div>
+    <div class="detail-stats">
+      <div class="stat-box"><div class="stat-value" id="statCurrent" style="color:var(--orange)">0</div><div class="stat-label">السلسلة الحالية</div></div>
+      <div class="stat-box"><div class="stat-value" id="statBest">0</div><div class="stat-label">أطول سلسلة</div></div>
+      <div class="stat-box"><div class="stat-value" id="statStrength" style="color:var(--accent)">0%</div><div class="stat-label">قوة العادة</div></div>
+    </div>
+    <button type="button" id="itemHistoryFromDetail" class="rh-entry" data-item-history="" aria-haspopup="dialog" hidden>
+      <span>سجل وإحصائيات البنود</span><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
+    <div class="heatmap-section">
+      <div class="section-header"><div class="section-title">آخر 3 أشهر</div></div>
+      <div class="heatmap-wrapper">
+        <div class="heatmap-scroll">
+          <div class="month-labels" id="monthLabels"></div>
+          <div class="heatmap-grid" id="heatmap"></div>
+        </div>
+      </div>
+      <div class="heatmap-legend" id="heatmapLegend">
+        <span>أقل</span>
+        <div class="legend-cell" style="background:var(--card-2)"></div>
+        <div class="legend-cell legend-mid" style="opacity:0.25"></div>
+        <div class="legend-cell legend-mid" style="opacity:0.5"></div>
+        <div class="legend-cell legend-mid" style="opacity:0.75"></div>
+        <div class="legend-cell legend-mid" style="opacity:1"></div>
+        <span>أكثر</span>
+      </div>
+    </div>
+    <div class="recent-days">
+      <div class="section-title" style="margin-bottom:8px;">آخر 7 أيام</div>
+      <div id="recentDaysList"></div>
+    </div>
+    <div class="journal-section">
+      <div class="section-title" style="margin-bottom:8px;">ملاحظة اليوم</div>
+      <label class="sr-only" for="journalInput">ملاحظة اليوم</label>
+      <textarea class="journal-input" id="journalInput" placeholder="كيف كان يومك مع هذه العادة؟"></textarea>
+      <div class="journal-history" id="journalHistory"></div>
+    </div>
+    <div class="modal-section">
+      <button type="button" class="modal-btn" id="detailIcs" style="display:none; width:100%; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600; text-align:center; margin-bottom:8px;">📅 أضف التذكيرات لتقويم الهاتف</button>
+      <button type="button" class="modal-btn" id="shareStreakBtn" style="width:100%; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600; text-align:center;">📤 مشاركة صورة السلسلة</button>
+    </div>
+  </div>
+</div>

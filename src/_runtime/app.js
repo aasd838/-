@@ -4628,35 +4628,7 @@ const UI = {
         ${this.timerHtml(habit)}
       </div>`;
     }
-    return `<div class="${cardClass}" data-vi-type="${habit.hType}" data-habit-id="${habit.id}" style="animation-delay:${index * 0.04}s; --habit-color:${safeColor(habit.color)}">
-      <div class="vi-habit-heading"><div class="habit-card-header" data-action="open-detail" data-habit-id="${habit.id}" role="button" tabindex="0" aria-label="تفاصيل ${escapeHtml(habit.name)}">
-        <div class="habit-icon-circle">${typeIcon}</div>
-        <div class="habit-info">
-          <div class="habit-name">${escapeHtml(habit.name)}</div>
-          <div class="habit-meta">
-            <span>${Habits.scheduleLabel(habit)}</span>
-            ${firstReminder?`<bdi class="vi-time">${escapeHtml(firstReminder)}</bdi>`:''}
-            <span class="habit-meta-dot"></span>
-            <span>قوة ${strength}%</span>
-            ${tagsHtml ? '<span class="habit-meta-dot"></span>' + tagsHtml : ''}
-          </div>
-        </div>
-        <div class="streak-badge ${streakClass}"><svg class="ui-flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg><bdi>${streak.current}</bdi></div>
-      </div>${check}</div>
-      ${this.flexRiskHtml(habit)}${miniAdvice}
-      ${low || prominentMini ? mini : ''}
-      ${quantHtml}
-      ${this.multiRowHtml(habit)}
-      ${this.checklistHtml(habit)}
-      ${this.habitPlanActions(habit)}
-      ${low || prominentMini ? '' : mini}
-      <div class="habit-strength">
-        <div class="strength-track"><div class="strength-fill" style="width:${strength}%; background:${strengthColor};"></div></div>
-        <div class="strength-percent">${strength}%</div>
-      </div>
-      ${this.flexCard(habit)}${this.connectedCounts('card',[habit])}${STABILIZE_OPT_IN && habit.hType==='quant'?StablePolicies.raiseHtml(habit):''}
-      <div class="day-grid">${daysHtml}</div>
-    </div>`;
+// @@INLINE:home-habit-card.js@@
   },
   connectedButton(action,label,attrs='') { return `<button type="button" class="chip plan-chip" data-p4="${action}" ${attrs}>${label}</button>`; },
   connectedCounts(context,list=State.habits) {
@@ -5263,38 +5235,12 @@ const UI = {
     if (TRACKS_OPT_IN) {this.renderAchievementTracks();return;}
     const all = Achievements.getAll();
     const unlocked = all.filter(a => a.unlocked).length;
-    const cards = all.map(a => `
-      <div class="achievement-card ${a.unlocked ? '' : 'locked'}">
-        <div class="achievement-icon">${a.icon}</div>
-        <div class="achievement-title">${a.title}</div>
-        ${a.level ? `<span class="ach-level ach-level-${a.level}">${({ bronze: 'برونزي', silver: 'فضي', gold: 'ذهبي' })[a.level]}</span>` : ''}
-        <div class="achievement-desc">${a.desc}</div>
-        ${(!a.unlocked && a.metric) ? `<div class="ach-progress"><div class="ach-progress-fill" style="width:${Math.round(a.cur / a.goal * 100)}%"></div></div><div class="achievement-desc">${a.cur} / ${a.goal}</div>` : ''}
-      </div>
-    `).join('');
-    // الهدف الجاي (حكم المجلس): أقرب إنجاز مقفول بنسبة تقدّمه — الجهد يتضاعف قرب هدف مرئي
-    const next = all.filter(a => !a.unlocked && a.metric && a.cur > 0).sort((x, y) => (y.cur / y.goal) - (x.cur / x.goal))[0];
-    const nextHtml = next ? `<div class="insight-card" style="padding:16px;"><div class="insight-card-title">الهدف الجاي</div><div style="font-weight:700">${next.icon} ${next.title}</div><div class="achievement-desc">${next.desc}: ${next.cur} / ${next.goal}</div><div class="ach-progress"><div class="ach-progress-fill" style="width:${Math.round(next.cur / next.goal * 100)}%"></div></div></div>` : '';
-    this.el('otherView').innerHTML = `<div class="achievements-container">
-      <div class="insight-card" style="text-align:center; padding:24px;">
-        <div class="insight-hero-number" style="font-size:48px;">${unlocked}/${all.length}</div>
-        <div class="insight-hero-label" style="margin-top:8px;">إنجازات مفتوحة</div>
-      </div>
-      ${nextHtml}
-      <div class="achievements-grid">${cards}</div>
-    </div>`;
+// @@INLINE:achievements-legacy-view.js@@
   },
   renderAchievementTracks() {
     TrustedBadges.check();
     const all=TrustedBadges.getAll(),legacy=TrustedBadges.legacy();
-    const names=['برونزي','فضي','ذهبي','ماسي'];
-    const card=a=>{
-      const upcoming=a.goals.find(n=>!a.reached.includes(n) && !a.retained.includes(n)) || a.goals.at(-1);
-      const chips=a.goals.length>1?`<div class="track-levels">${a.goals.map((n,i)=>`<span class="track-level ${a.reached.includes(n) || a.retained.includes(n)?'earned':''}">${a.id==='streak'?`<span class="vi-medal vi-medal-${i}">${VI_ICONS[i===3?'diamond':'medal']}</span><b>${names[i]}</b><small>${uiCount(n,'day')}</small>`:`${names[i]} <bdi>${n}</bdi>`}</span>`).join('')}</div>`:'';
-      return `<article class="track-badge${a.id==='streak'?' ui-streak-hero':''}" data-track-badge="${a.id}" data-unlocked="${a.unlocked}"><div class="track-title"><h3><span class="vi-badge-icon">${VI_ICONS[({streak:'flame',noTwo:'shield',mini:'clock',wave:'wave',engineer:'steps',volume:'strength'})[a.id]||'medal']}</span>${a.title}</h3>${a.unlocked?'<span>مفتوح</span>':a.cur>0?'<span>قيد التقدّم</span>':''}</div><p>${a.desc}</p>${chips}<p class="track-raw" dir="rtl">${progressOutOf(a.cur, upcoming, trackGoalUnit(upcoming, a.unit))}</p><progress aria-label="تقدّم ${a.title}" value="${Math.min(a.cur,upcoming)}" max="${upcoming}"></progress>${a.retained.some(n=>!a.reached.includes(n))?'<p class="track-kept">المستوى السابق محفوظ؛ العدّ يعرض السجل الحالي.</p>':''}</article>`;
-    };
-    const archived=items=>items.length?`<details class="track-legacy"><summary>إنجازات سابقة محفوظة (${items.length})</summary><ul>${items.map(a=>`<li data-legacy-achievement="${a.id}"><b>${a.title}</b> · مفتوح سابقاً <p>${a.desc}</p></li>`).join('')}</ul></details>`:'';
-    this.el('otherView').innerHTML=`<div class="achievements-container achievement-tracks"><header class="insight-card track-intro"><h2>مسارات الإنجازات</h2><p>تقدّمك من السجل، وإنجازاتك السابقة محفوظة.</p></header>${Object.entries(AchievementTracks).map(([key,title])=>`<section class="achievement-track" data-achievement-track="${key}" aria-labelledby="track-${key}"><h2 id="track-${key}">${title}</h2><div class="track-grid">${all.filter(a=>a.track===key).sort((a,b)=>Number(b.id==='streak')-Number(a.id==='streak')).map(card).join('')}</div>${archived(legacy.filter(a=>a.track===key))}</section>`).join('')}</div>`;
+// @@INLINE:achievement-tracks-view.js@@
   },
   // القيم الافتراضية لنموذج المحرر (مصدر واحد لكل الأماكن)
   defaultDraft() {
