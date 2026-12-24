@@ -1,0 +1,26 @@
+{
+  "build": "release-8e1ca678e2049dff8ca8",
+  "version": "1.0.23",
+  "sha256": {
+    "index.html": "e773702207bc5b5639e9c5071dce764b738af042ea3974bdf65b8874bc42eca6",
+    "sw.js": "50fc3f9b7faf4e3e0cc0a07055df8de5154dbc7d29fdab83ecc7b868452cdb2b",
+    "release-8e1ca678e2049dff8ca8-phase1.js": "f62e580c46a846da7bb427ee0daaf1418f7ebcb7f292920d0e7f75ce1b2eff86",
+    "release-8e1ca678e2049dff8ca8-styles.css": "adbd2b79aad4991b72d776da07617d70a7a2d30f549b2e4ad4a9d5e12602914e",
+    "release-8e1ca678e2049dff8ca8-qr.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
+    "release-8e1ca678e2049dff8ca8-icon.svg": "b3d9abb64d9060e08c232bf5a39e28e6829e8bc446b4e02e72a1dff210b75dbc",
+    "release-8e1ca678e2049dff8ca8-icon-180.png": "0732bfaef159e893457c8a4cfa4aae7b61415b316efbcfd6421cbde1cbc8077e",
+    "release-8e1ca678e2049dff8ca8-icon-192.png": "13089d4d2f9228192352dd1f23ddbe813d82ecf1aa8bd197bbcd604eceea795a",
+    "release-8e1ca678e2049dff8ca8-icon-512.png": "6928cdb34050b263b6164bee61513fc35f4c0b40f45975428d2ee785a0f08f3a",
+    "release-8e1ca678e2049dff8ca8-shell.html": "e773702207bc5b5639e9c5071dce764b738af042ea3974bdf65b8874bc42eca6",
+    "release-8e1ca678e2049dff8ca8-manifest.webmanifest": "675b9eb13959fcc369d3dfa032b456e840a8491f72921b57452fd71be2ca0359",
+    "release-8e1ca678e2049dff8ca8-sync-client.js": "3589e7d26d35b383b5ab056f5e962d070ad606a894776eaa28fea9be75e27911",
+    "release-8e1ca678e2049dff8ca8-push.js": "5fb31da8f98c03109e9afa67ae5b7c05cc47ace52624ce2ebca9badc452c4b22",
+    "release-8e1ca678e2049dff8ca8-app.js": "f2ec016baa604e6d5c76624d7e77c758150bde34f7b658bd00758b87122c74ef",
+    "release-8e1ca678e2049dff8ca8-version.js": "403815923cee32541f77d73dc7ad4fbe5f6cda239b1fdec5e50d17df14b5f3a2",
+    "release-8e1ca678e2049dff8ca8-boot.js": "bdc89149afa2e932260076c4d6128376fc4a3ae05eb8c48d96a981f51263491e",
+    "release-8e1ca678e2049dff8ca8-plex-arabic-400.woff2": "74112e1b7bf2e2c547989a4e947a60cba6cd1f9156e0065670134636e717199d",
+    "release-8e1ca678e2049dff8ca8-plex-arabic-600.woff2": "869b2acd0a9660607a2025f0fe1c640110bf23d33417509328f07722922b8063",
+    "release-8e1ca678e2049dff8ca8-plex-arabic-700.woff2": "db6650a05969c144ab5ab9bb6c3beca6ca4dbb3537bb5f2311c878dd293875b4",
+    "release-8e1ca678e2049dff8ca8-plex-OFL.txt": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+  }
+}

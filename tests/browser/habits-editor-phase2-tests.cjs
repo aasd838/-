@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {createHash}=require('node:crypto');
 const {chromium,firefox}=require('playwright');
-const {build}=require('./runtime-1.0.22.json');
+const {build}=require('./runtime-1.0.23.json');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'), out=process.env.HABITS_QA_OUTPUT||path.join(process.cwd(),'qa-output');
 fs.mkdirSync(out,{recursive:true});
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
@@ -103,7 +103,7 @@ async function run(engine,label){
   const exported=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));assert.deepEqual(exported,expectSnapshot);assert.deepEqual(await snapshot(),expectSnapshot);assert.deepEqual(await readState(),expectName);await p.locator('#settingsClose').click();
   log('actual exported JSON retains the raw three-entry order and matches the expected full ReleaseData core and journals; export lastExport omitted from no-write evidence');
   const draft=()=>p.evaluate(k=>localStorage.getItem(k),draftKey);
-  // Same shape 1.0.21 wrote when it flushed an untouched, open editor on unload.
+  // Same shape 1.0.22 wrote when it flushed an untouched, open editor on unload.
   const openBaseline=async id=>{await edit(id);const draft=await p.evaluate(()=>({editingId:HabitsApp.State.editingHabitId,form:structuredClone(HabitsApp.UI._editorBase),ts:Date.now()}));await p.locator('#editorCancel').click();return draft;};
   const sameLegacy=await openBaseline('anchor-live');await p.goto(url+'fixture.html');
   await p.evaluate(({draftKey,sameLegacy})=>localStorage.setItem(draftKey,JSON.stringify(sameLegacy)),{draftKey,sameLegacy});

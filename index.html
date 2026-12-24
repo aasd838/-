@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-afd3afb033ec4e334c95">
+<html lang="ar" dir="rtl" data-release-build="release-8e1ca678e2049dff8ca8">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء عادات ثابتة">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-afd3afb033ec4e334c95-manifest.webmanifest">
-<link rel="icon" href="release-afd3afb033ec4e334c95-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-afd3afb033ec4e334c95-icon-180.png">
-<link rel="stylesheet" href="release-afd3afb033ec4e334c95-styles.css">
+<link rel="manifest" href="release-8e1ca678e2049dff8ca8-manifest.webmanifest">
+<link rel="icon" href="release-8e1ca678e2049dff8ca8-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-8e1ca678e2049dff8ca8-icon-180.png">
+<link rel="stylesheet" href="release-8e1ca678e2049dff8ca8-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -104,7 +104,7 @@
     <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
     <span>إحصائيات</span>
   </button>
-  <button type="button" class="nav-item" data-view="garden" role="tab" aria-selected="false" aria-label="حديقة السلاسل">
+  <button type="button" class="nav-item" data-view="garden" role="tab" aria-selected="false" aria-label="الحديقة">
     <svg viewBox="0 0 24 24"><path d="M12 22V8"/><path d="M12 8c0-3 2-5 5-5s5 2 5 5-2 5-5 5h-5z"/><path d="M12 8c0-3-2-5-5-5S2 5 2 8s2 5 5 5h5z"/></svg>
     <span>الحديقة</span>
   </button>
@@ -611,6 +611,18 @@
   <span id="toastText"></span>
 </div>
 
+<dialog id="gardenHistory" class="rh-dialog" aria-labelledby="gardenHistoryTitle gardenHistoryName">
+  <div class="rh-header">
+    <div><h2 id="gardenHistoryTitle">السجل</h2><p id="gardenHistoryName" dir="auto"></p></div>
+    <button type="button" class="rh-control" id="gardenHistoryBack" autofocus>رجوع للحديقة</button>
+  </div>
+  <div class="rh-scroll" id="gardenHistoryScroll" tabindex="0" role="region" aria-label="التسجيلات المحفوظة">
+    <p id="gardenHistorySummary"></p>
+    <label id="gardenHistoryMonth" hidden><select aria-label="شهر السجل" class="rh-control"></select></label>
+    <div id="gardenHistoryRows"></div>
+  </div>
+</dialog>
+
 <dialog id="itemHistoryDialog" class="rh-dialog" aria-labelledby="itemHistoryTitle itemHistoryName">
   <div class="rh-header">
     <div><h2 id="itemHistoryTitle">سجل وإحصائيات البنود</h2><p id="itemHistoryName" dir="auto"></p></div>
@@ -641,12 +653,12 @@
     </section>
   </div>
 </dialog>
-<script src="release-afd3afb033ec4e334c95-phase1.js"></script>
-<script src="release-afd3afb033ec4e334c95-sync-client.js"></script>
-<script src="release-afd3afb033ec4e334c95-app.js"></script>
-<script src="release-afd3afb033ec4e334c95-qr.js"></script>
-<script src="release-afd3afb033ec4e334c95-version.js"></script>
-<script src="release-afd3afb033ec4e334c95-push.js"></script>
-<script src="release-afd3afb033ec4e334c95-boot.js"></script>
+<script src="release-8e1ca678e2049dff8ca8-phase1.js"></script>
+<script src="release-8e1ca678e2049dff8ca8-sync-client.js"></script>
+<script src="release-8e1ca678e2049dff8ca8-app.js"></script>
+<script src="release-8e1ca678e2049dff8ca8-qr.js"></script>
+<script src="release-8e1ca678e2049dff8ca8-version.js"></script>
+<script src="release-8e1ca678e2049dff8ca8-push.js"></script>
+<script src="release-8e1ca678e2049dff8ca8-boot.js"></script>
 </body>
 </html>

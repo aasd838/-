@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node check-runtime.cjs && node habits-items-browser-tests.cjs && node habits-linking-push-tests.cjs && node habits-installed-clients-tests.cjs && node habits-exact-recovery-tests.cjs && node habits-stats-decision-tests.cjs && node habits-editor-phase2-tests.cjs"
+    "test": "node check-runtime.cjs && node habits-items-browser-tests.cjs && node habits-linking-push-tests.cjs && node habits-installed-clients-tests.cjs && node habits-exact-recovery-tests.cjs && node habits-stats-decision-tests.cjs && node habits-editor-phase2-tests.cjs && node habits-garden-phase3-tests.cjs && node habits-garden-exit-tests.cjs && node habits-garden-home-tests.cjs && node habits-garden-settings-tests.cjs"
   },
   "devDependencies": {
     "jsqr": "1.4.0",
