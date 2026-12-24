@@ -5,7 +5,7 @@ const {readFileSync} = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '../..');
-const {build} = require('../browser/runtime-1.0.24-about.json');
+const {build} = require('../browser/runtime-1.0.24-garden-stage.json');
 const runtime = readFileSync(path.join(root, `${build}-app.js`), 'utf8');
 
 // Load the exact art block shipped by the packager. Deliberately supply no

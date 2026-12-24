@@ -3474,16 +3474,17 @@ const Analytics = {
 
 // Art-only: assignment v1 is fixed to these four slots. A later art set must
 // not change the mapping for existing bed IDs. Nothing here is persisted.
+// @@INLINE:garden-stage.js@@
 const GardenArt = {
-  stages:[0,1,7,21,45,90],
-  labels:['بذرة','نبتة','شتلة','شجرة يافعة','شجرة مكتملة','شجرة ظل'],
+  stages:GardenStage.thresholds,
+  labels:GardenStage.labels,
   species:['نخلة','سنط','سدر','تبلدي'],
   speciesV1(id) {
     let h=2166136261;
     for (const c of id) h=Math.imul(h^c.charCodeAt(0),16777619);
     return h&3;
   },
-  stage(n) {return this.stages.findLastIndex(min=>min<=n);},
+  stage(n) {return GardenStage.index(n);},
   soil:'<path class="garden-soil" d="M8 61q16-6 36-6t36 6m-57 4h42"/>',
   // All silhouettes share a virtual 88 by 70 box and sit on the same soil.
   // Canopy shapes are distinct without colour; size, root and branch count

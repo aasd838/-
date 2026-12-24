@@ -17,7 +17,11 @@ ASSETS = (
     'plex-arabic-400.woff2', 'plex-arabic-600.woff2',
     'plex-arabic-700.woff2', 'plex-OFL.txt',
 )
-PINS = ROOT / 'tests' / 'browser' / 'runtime-1.0.24-about.json'
+PINS = ROOT / 'tests' / 'browser' / 'runtime-1.0.24-garden-stage.json'
+# Editable modules inlined into a served file at their marker line. The release
+# keeps one app.js; only src/ holds the module boundary.
+MODULES = ('garden-stage.js',)
+MARKER = re.compile(rb'^// @@INLINE:([A-Za-z0-9][A-Za-z0-9_.-]*)@@$', re.M)
 
 
 def load(name):
@@ -27,8 +31,28 @@ def load(name):
     return file.read_bytes()
 
 
+def inline(name, data):
+    """Replace each marker line with that module's source bytes, exactly once."""
+    used = set()
+
+    def replace(match):
+        module = match.group(1).decode('ascii')
+        if module in used:
+            raise ValueError(f'Repeated inline marker for {module} in {name}')
+        used.add(module)
+        return load(module).rstrip(b'\n')
+
+    rendered = MARKER.sub(replace, data)
+    if set(MODULES) - used:
+        raise ValueError('Unused source modules: ' + ', '.join(sorted(set(MODULES) - used)))
+    if used - set(MODULES):
+        raise ValueError('Unknown source modules: ' + ', '.join(sorted(used - set(MODULES))))
+    return rendered
+
+
 def assemble():
     active = {name: load(name) for name in (*ASSETS, WORKER)}
+    active['app.js'] = inline('app.js', active['app.js'])
     precache = re.search(rb'^const PRECACHE = (\[.*?\]);$', active[WORKER], re.M)
     if not precache or tuple(json.loads(precache.group(1))) != ASSETS:
         raise ValueError('Worker precache and output assets disagree')

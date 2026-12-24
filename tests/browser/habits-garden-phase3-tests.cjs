@@ -2,7 +2,7 @@
 const {chromium,firefox}=require('playwright');
 const assert=require('node:assert/strict'), fs=require('node:fs'), http=require('node:http'), path=require('node:path');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'),output=process.env.HABITS_QA_OUTPUT||path.join(process.cwd(),'qa-output');
-const {build}=require('./runtime-1.0.24-about.json');
+const {build}=require('./runtime-1.0.24-garden-stage.json');
 const K='habitsProductionV2.v3', F='habitsProductionV2.flex', D='2026-12-24', Y='2026-12-23', U='2026-12-22', Z='2026-11-30';
 const now=new Date(D+'T13:00:00+02:00'), created=Date.parse('2026-11-16T08:30:00+02:00');
 const habit=(id,name,extra={})=>({id,name,hType:'normal',createdAt:created,schedule:{type:'daily'},...extra});

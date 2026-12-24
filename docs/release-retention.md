@@ -24,6 +24,12 @@ Recover only if separately authorized. Prepare a direct child of the actual live
 
 Rehearse online recovery, offline restart and re-upgrade with synthetic fixtures before approval. Verify the actual worker and asset hashes again after any authorized deployment. Don't ask a user to clear site data for an ordinary update.
 
+## 1.0.24 architecture pilot: Garden stage extraction
+
+Candidate `release-e3a6bab934d417cdddbd` moves the Garden growth-stage rule out of `app.js` into `src/_runtime/garden-stage.js`. `_build/build.py` inlines that module at its `// @@INLINE:garden-stage.js@@` marker, so the release still ships one `app.js` and the Pages path inventory does not change. `GardenArt.stage(n)`, `GardenArt.stages` and `GardenArt.labels` keep their previous values and thresholds 0/1/7/21/45/90; no caller, markup, storage, sync or loader code changed, and Garden activation stays null.
+
+The assembled release differs from `release-27fed63e8b8a5f669171` only in the inlined module, the three delegating lines in `GardenArt`, and the previous-build bridge entry in `sw.js`. Every other asset is byte-identical apart from the build-id substitution. The 1.0.24 About release stays hosted and becomes a bridged build (18 immutable assets); the 162 retired fallback URLs stay absent and no retired path returns. Runtime pins are in [`runtime-1.0.24-garden-stage.json`](../tests/browser/runtime-1.0.24-garden-stage.json). These claims describe the candidate checkout, not a published deployment.
+
 ## 1.0.21 candidate checkpoint
 
 The read-only, counts-only stats panel uses 18 new immutable assets under `release-226275629527453fb411`. The 1.0.21 worker also bridges 198 older URLs: 36 byte-exact files from 1.0.20 and 1.0.19 remain hosted, and the same 162 retired fallback URLs are still absent. None of the 404 retired paths is restored. These claims describe the candidate checkout, not a published deployment. The [runtime pins](../tests/browser/runtime-1.0.21.json) cover both stable entries and all 18 new assets; CI also checks the published bytes of both older footprints. Add deployment details to the release ledger only after an authorized publication is verified.
