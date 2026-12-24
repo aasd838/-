@@ -175,7 +175,17 @@ async function run(engine,label){
   },tag);
 
   await b.bringToFront();await b.clock.setFixedTime(nearMidnight);await restore(b,old,{flex:{rows:{'old-freeze':{mode:'auto'}}}});
-  a=await make();await a.clock.install({time:new Date(+nearMidnight-60000)});await a.clock.pauseAt(nearMidnight);await a.goto(url);await boot(a);
+  // Firefox's automation-driven tab close can lose the unload witness. This
+  // one case uses a script-opened sibling and its normal browser Window.close()
+  // path. It must really close and produce the same trusted server receipt.
+  const openerClose=headless&&label==='Firefox';
+  if (openerClose) {
+   const opened=context.waitForEvent('page');
+   await b.evaluate(href=>{window.qaCloseTarget=window.open(href,'qa-close-target');if(!window.qaCloseTarget)throw Error('could not open witness tab');},url+'fixture');
+   a=await opened;
+   a.on('pageerror',e=>errors.push(e.message));a.setDefaultTimeout(8000);await a.clock.setFixedTime(now);
+  } else a=await make();
+  await a.clock.install({time:new Date(+nearMidnight-60000)});await a.clock.pauseAt(nearMidnight);await a.goto(url);await boot(a);
   await a.clock.runFor(1000);await a.bringToFront();await view(a);
   assert.equal(await a.evaluate(()=>!!HabitsApp.TrustedBadges.read()?.receipts?.['start:1']),true);
   assert.equal(await a.evaluate(()=>HabitsApp.Habits.getById('old-dependent').after),'old-progress');
@@ -306,7 +316,13 @@ async function run(engine,label){
   const expectedClose=expectTrace(closeTag);
   let closeTrace;
   try{
-   [closeTrace]=await Promise.all([expectedClose.receipt,a.waitForEvent('close'),a.close({runBeforeUnload:true})]);
+   const closed=a.waitForEvent('close');
+   const act=openerClose?b.evaluate(()=>{
+    const sibling=window.qaCloseTarget;
+    if(!sibling||sibling.closed)throw Error('expected Firefox witness window to be open');
+    sibling.close();
+   }):a.close({runBeforeUnload:true});
+   [closeTrace]=await Promise.all([expectedClose.receipt,closed,act]);
    if(!closeTrace){
     const browserEvent=await b.evaluate(()=>window.closeDiagnostic.event);
     const {requests,aborted,rejected,accepted}=expectedClose.state;
