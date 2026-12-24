@@ -1,7 +1,7 @@
 'use strict';
 const {chromium,firefox}=require('playwright');
 const assert=require('node:assert/strict'), fs=require('node:fs'), http=require('node:http'), path=require('node:path');
-const {createHash}=require('node:crypto');
+const {createHash,randomUUID}=require('node:crypto');
 const {execFileSync,spawn}=require('node:child_process');
 const {once}=require('node:events'), os=require('node:os');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..');
@@ -12,9 +12,32 @@ const seed={schemaVersion:6,habits:[{id:'exit-witness',name:'قبل الاختب
 const types={'.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
 const digest=s=>createHash('sha256').update(s).digest('hex');
 async function run(engine,label){
- const traceReports=[];
- const srv=http.createServer((q,r)=>{const name=new URL(q.url,'http://localhost').pathname.slice(3)||'index.html';
- if(name==='exit-trace'&&q.method==='POST'){let raw='';q.setEncoding('utf8');q.on('data',part=>{raw+=part;});q.on('end',()=>{try{traceReports.push(JSON.parse(raw));r.writeHead(204).end();}catch(_){r.writeHead(400).end();}});return;}
+ const traces=new Map();
+ // Register before close. The server's receipt, not the browser's queued
+ // result from sendBeacon, is the authoritative witness.
+ const expectTrace=tag=>{
+  assert.ok(!traces.has(tag),'duplicate expected close tag');
+  let finish;
+  const receipt=new Promise(resolve=>{finish=resolve;});
+  const witness={receipt,finish,requests:0,rejected:0};traces.set(tag,witness);
+  const timer=setTimeout(()=>finish(null),8000);
+  return {receipt,state:witness,cancel:()=>{clearTimeout(timer);traces.delete(tag);}};
+ };
+ const isTrace=(body,tag)=>body && body.tag===tag && typeof body.trusted==='boolean' &&
+  Array.isArray(body.ops) && body.ops.every(row=>Array.isArray(row) && row.length===2 &&
+   ['setItem','removeItem','clear'].includes(row[0]) && (typeof row[1]==='string' || row[1]===null)) &&
+  Array.isArray(body.visibility) && body.visibility.every(row=>row && typeof row.hidden==='boolean' && typeof row.trusted==='boolean') &&
+  typeof body.raw==='string' && Array.isArray(JSON.parse(body.raw));
+ const srv=http.createServer((q,r)=>{const requestUrl=new URL(q.url,'http://localhost'),name=requestUrl.pathname.slice(3)||'index.html';
+ if(name==='exit-trace'&&q.method==='POST'){
+  const tag=requestUrl.searchParams.get('tag'),witness=traces.get(tag);if(!witness)return r.writeHead(404).end();
+  witness.requests++;
+  let raw='';q.setEncoding('utf8');q.on('data',part=>{if(raw.length<=256000)raw+=part;});
+  q.on('end',()=>{let report;try{report=JSON.parse(raw);if(!isTrace(report,tag))throw Error('invalid close trace');}
+   catch(_){witness.rejected++;r.writeHead(400).end();return;}
+   r.writeHead(204).end();witness.finish(report);
+  });return;
+ }
  if(!/^[a-zA-Z0-9_.-]+$/.test(name))return r.writeHead(404).end();if(name==='fixture')return r.writeHead(200,{'content-type':'text/html'}).end('<!doctype html><title>Fixture</title>');const p=path.join(repo,name);return fs.existsSync(p)?r.writeHead(200,{'content-type':types[path.extname(p)]||'text/plain','cache-control':'no-store'}).end(fs.readFileSync(p)):r.writeHead(404).end();});
  await new Promise(ok=>srv.listen(0,'127.0.0.1',ok));const url=`http://127.0.0.1:${srv.address().port}/-/`;
  const options={locale:'ar',timezoneId:'Africa/Khartoum',viewport:{width:390,height:900}};
@@ -30,7 +53,9 @@ async function run(engine,label){
    browser=await engine.connectOverCDP(endpoint,{noDefaults:true});context=browser.contexts()[0];
   }
   const errors=[];
-  await context.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+  // Abort foreign URLs without pausing the same-origin unload beacon in
+  // Playwright's interception while the sending tab is being destroyed.
+  await context.route(requestUrl=>!requestUrl.href.startsWith(url),r=>r.abort());
   await context.addInitScript(()=>{window.exitEvents=[];document.addEventListener('visibilitychange', e=>exitEvents.push({kind:'visibility',hidden:document.hidden,trusted:e.isTrusted}));window.addEventListener('pagehide',e=>exitEvents.push({kind:'pagehide',trusted:e.isTrusted}));});
   const make=async()=>{const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(8000);await p.clock.setFixedTime(now);return p;};
   let a=!headless?context.pages()[0]:await make(), b=await make();
@@ -126,7 +151,19 @@ async function run(engine,label){
    window.traceGarden={ops:[],visibility:[]};const w=window.traceGarden;
    document.addEventListener('visibilitychange',e=>w.visibility.push({hidden:document.hidden,trusted:e.isTrusted}));
    for(const name of ['setItem','removeItem','clear']){const original=Storage.prototype[name];Storage.prototype[name]=function(...args){w.ops.push([name,args[0]]);return original.apply(this,args);};}
-   window.addEventListener('pagehide',e=>navigator.sendBeacon('./exit-trace',JSON.stringify({tag,trusted:e.isTrusted,...w,raw:JSON.stringify(Object.entries(localStorage).sort(([a],[b])=>a.localeCompare(b)))})));
+   if(!tag)return;
+   const channel=new BroadcastChannel(tag);
+   window.addEventListener('pagehide',e=>{
+    let queued=null;
+    try{
+     const endpoint=new URL('./exit-trace',location.href);endpoint.searchParams.set('tag',tag);
+     queued=navigator.sendBeacon(endpoint,JSON.stringify({tag,trusted:e.isTrusted,...w,raw:JSON.stringify(Object.entries(localStorage).sort(([a],[b])=>a.localeCompare(b)))}));
+    }finally{
+     // Diagnostic only: the surviving same-origin tab may confirm pagehide
+     // ran even when the network receipt never reaches the test server.
+     channel.postMessage({trusted:e.isTrusted,queued});
+    }
+   });
   },tag);
 
   await b.bringToFront();await b.clock.setFixedTime(nearMidnight);await restore(b,old,{flex:{rows:{'old-freeze':{mode:'auto'}}}});
@@ -242,14 +279,26 @@ async function run(engine,label){
   await a.bringToFront();assert.equal(await a.evaluate(()=>HabitsApp.Storage.matchesAppliedCore()),true);
   await a.locator('.nav-item[data-view="home"]').click();await a.locator('#gardenReload').waitFor();
   assert.equal(await a.evaluate(()=>HabitsApp.State.currentView),'garden');
-  await recordWrites(a,'clean-stale-garden');
+  const closeTag=`clean-stale-garden-${randomUUID()}`;
+  await b.evaluate(tag=>{
+   const channel=new BroadcastChannel(tag);window.closeDiagnostic={event:null,channel};
+   channel.onmessage=e=>{window.closeDiagnostic.event=e.data;};
+  },closeTag);
+  await recordWrites(a,closeTag);
   if(headless){await visibilityFixture(a,true);await visibilityFixture(a,false);}else{await swapNative();await swapNative();}
   const cleanTrace=await a.evaluate(()=>structuredClone(window.traceGarden));
   assert.deepEqual(cleanTrace.ops,[]);assert.ok(cleanTrace.visibility.some(e=>e.hidden&&(headless||e.trusted)));
   assert.ok(cleanTrace.visibility.some(e=>!e.hidden&&(headless||e.trusted)));assert.equal(await exact(b),prefChange);
-  await Promise.all([a.waitForEvent('close'),a.close({runBeforeUnload:true})]);
-  for(let i=0;i<40&&!traceReports.length;i++)await new Promise(resolve=>setTimeout(resolve,50));
-  const closeTrace=traceReports.find(x=>x.tag==='clean-stale-garden');assert.ok(closeTrace,'no pagehide close trace');assert.equal(closeTrace.trusted,true);
+  const expectedClose=expectTrace(closeTag);
+  let closeTrace;
+  try{
+   [closeTrace]=await Promise.all([expectedClose.receipt,a.waitForEvent('close'),a.close({runBeforeUnload:true})]);
+   if(!closeTrace){
+    const browserEvent=await b.evaluate(()=>window.closeDiagnostic.event);
+    assert.fail(`no acknowledged pagehide close trace: sibling event=${JSON.stringify(browserEvent)}, requests=${expectedClose.state.requests}, rejected=${expectedClose.state.rejected}`);
+   }
+  }finally{expectedClose.cancel();await b.evaluate(()=>window.closeDiagnostic.channel.close());}
+  assert.equal(closeTrace.trusted,true);
   assert.deepEqual(closeTrace.ops,[]);assert.equal(closeTrace.raw,prefChange);assert.equal(await exact(b),prefChange);
   console.log(`${label} PASS untouched stale Garden with prefs-only divergence blocks Home, records ZERO storage writes on ${headless?'simulated hide/return':'trusted native hide/return'} and actual close, and preserves exact core/four journals/all preference sources; operations ${JSON.stringify(closeTrace.ops)}`);
   a=await make();await a.goto(url);await boot(a);
@@ -264,7 +313,7 @@ async function run(engine,label){
   await a.evaluate(()=>{const native=setTimeout;window.setTimeout=(fn,ms,...args)=>native(fn,ms===150?30000:ms,...args);
    document.getElementById('editorSave').click();document.querySelector('.nav-item[data-view="garden"]').click();});
   assert.equal(await a.evaluate(()=>HabitsApp.Storage._savePending),true);
-  const pendingOld=await exact(b);await recordWrites(a,'real-pending-garden');
+  const pendingOld=await exact(b);await recordWrites(a,null);
   const changeSound=()=>{
    if(!document.getElementById('settingsOverlay').classList.contains('active'))document.getElementById('settingsBtn').click();
    document.getElementById('soundToggle').click();document.getElementById('settingsClose').click();
