@@ -5,7 +5,7 @@ const {createHash,randomUUID}=require('node:crypto');
 const {execFileSync,spawn}=require('node:child_process');
 const {once}=require('node:events'), os=require('node:os');
 const repo=process.env.HABITS_SITE||process.env.HABITS_REPO||path.resolve(__dirname,'../..');
-const {build}=require(path.join(repo,'tests/_pins/runtime-1.0.24-garden-stage.json'));
+const {build}=require('../_pins/runtime-1.0.24-garden-stage.json');
 const headless=process.env.HABITS_HEADFUL_EXIT!=='1';
 const key='habitsProductionV2.v3', now=new Date('2026-12-24T13:00:00+02:00');
 const seed={schemaVersion:6,habits:[{id:'exit-witness',name:'قبل الاختبار',hType:'normal',createdAt:+now-5*864e5,schedule:{type:'daily'},items:[{id:'exit-item',name:'بند محفوظ'}],checks:{'2026-12-23':['exit-item']},completions:{'2026-12-23':'completed'}}],moods:{},reviews:{},unlockedAchievements:[]};
