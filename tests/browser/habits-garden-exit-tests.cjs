@@ -19,7 +19,7 @@ async function run(engine,label){
   assert.ok(!traces.has(tag),'duplicate expected close tag');
   let finish;
   const receipt=new Promise(resolve=>{finish=resolve;});
-  const witness={receipt,finish,requests:0,rejected:0};traces.set(tag,witness);
+  const witness={receipt,finish,requests:0,aborted:0,rejected:0,accepted:0};traces.set(tag,witness);
   const timer=setTimeout(()=>finish(null),8000);
   return {receipt,state:witness,cancel:()=>{clearTimeout(timer);traces.delete(tag);}};
  };
@@ -32,9 +32,11 @@ async function run(engine,label){
  if(name==='exit-trace'&&q.method==='POST'){
   const tag=requestUrl.searchParams.get('tag'),witness=traces.get(tag);if(!witness)return r.writeHead(404).end();
   witness.requests++;
+  q.once('aborted',()=>{witness.aborted++;});
   let raw='';q.setEncoding('utf8');q.on('data',part=>{if(raw.length<=256000)raw+=part;});
   q.on('end',()=>{let report;try{report=JSON.parse(raw);if(!isTrace(report,tag))throw Error('invalid close trace');}
    catch(_){witness.rejected++;r.writeHead(400).end();return;}
+   witness.accepted++;
    r.writeHead(204).end();witness.finish(report);
   });return;
  }
@@ -154,20 +156,36 @@ async function run(engine,label){
    if(!tag)return;
    const channel=new BroadcastChannel(tag);
    window.addEventListener('pagehide',e=>{
-    let queued=null;
+    const diagnostic={tag,trusted:e.isTrusted,queued:null,errorName:null,report:null};
+    console.debug(`${tag}:pagehide-entered:${diagnostic.trusted}`);
     try{
      const endpoint=new URL('./exit-trace',location.href);endpoint.searchParams.set('tag',tag);
-     queued=navigator.sendBeacon(endpoint,JSON.stringify({tag,trusted:e.isTrusted,...w,raw:JSON.stringify(Object.entries(localStorage).sort(([a],[b])=>a.localeCompare(b)))}));
+     diagnostic.report={tag,trusted:e.isTrusted,...w,raw:JSON.stringify(Object.entries(localStorage).sort(([a],[b])=>a.localeCompare(b)))};
+     diagnostic.queued=navigator.sendBeacon(endpoint,JSON.stringify(diagnostic.report));
+    }catch(error){
+     diagnostic.errorName=error?.name||'UnknownError';
+     throw error;
     }finally{
-     // Diagnostic only: the surviving same-origin tab may confirm pagehide
-     // ran even when the network receipt never reaches the test server.
-     channel.postMessage({trusted:e.isTrusted,queued});
+     // This full second-channel report is diagnostic only; it cannot satisfy
+     // the assertion that the server received and validated the close trace.
+     console.debug(`${tag}:pagehide-queued:${diagnostic.queued}:${diagnostic.errorName||'none'}`);
+     channel.postMessage(diagnostic);
     }
    });
   },tag);
 
   await b.bringToFront();await b.clock.setFixedTime(nearMidnight);await restore(b,old,{flex:{rows:{'old-freeze':{mode:'auto'}}}});
-  a=await make();await a.clock.install({time:new Date(+nearMidnight-60000)});await a.clock.pauseAt(nearMidnight);await a.goto(url);await boot(a);
+  // Firefox's automation-driven tab close can lose the unload witness. This
+  // one case uses a script-opened sibling and its normal browser Window.close()
+  // path. It must really close and produce the same trusted server receipt.
+  const openerClose=headless&&label==='Firefox';
+  if (openerClose) {
+   const opened=context.waitForEvent('page');
+   await b.evaluate(href=>{window.qaCloseTarget=window.open(href,'qa-close-target');if(!window.qaCloseTarget)throw Error('could not open witness tab');},url+'fixture');
+   a=await opened;
+   a.on('pageerror',e=>errors.push(e.message));a.setDefaultTimeout(8000);await a.clock.setFixedTime(now);
+  } else a=await make();
+  await a.clock.install({time:new Date(+nearMidnight-60000)});await a.clock.pauseAt(nearMidnight);await a.goto(url);await boot(a);
   await a.clock.runFor(1000);await a.bringToFront();await view(a);
   assert.equal(await a.evaluate(()=>!!HabitsApp.TrustedBadges.read()?.receipts?.['start:1']),true);
   assert.equal(await a.evaluate(()=>HabitsApp.Habits.getById('old-dependent').after),'old-progress');
@@ -280,6 +298,12 @@ async function run(engine,label){
   await a.locator('.nav-item[data-view="home"]').click();await a.locator('#gardenReload').waitFor();
   assert.equal(await a.evaluate(()=>HabitsApp.State.currentView),'garden');
   const closeTag=`clean-stale-garden-${randomUUID()}`;
+  const closeEvents=[];
+  const captureCloseEvent=message=>{
+   const line=message.text();
+   if(line.startsWith(`${closeTag}:pagehide-`))closeEvents.push(line.slice(closeTag.length+1));
+  };
+  a.on('console',captureCloseEvent);
   await b.evaluate(tag=>{
    const channel=new BroadcastChannel(tag);window.closeDiagnostic={event:null,channel};
    channel.onmessage=e=>{window.closeDiagnostic.event=e.data;};
@@ -292,12 +316,30 @@ async function run(engine,label){
   const expectedClose=expectTrace(closeTag);
   let closeTrace;
   try{
-   [closeTrace]=await Promise.all([expectedClose.receipt,a.waitForEvent('close'),a.close({runBeforeUnload:true})]);
+   const closed=a.waitForEvent('close');
+   const act=openerClose?b.evaluate(()=>{
+    const sibling=window.qaCloseTarget;
+    if(!sibling||sibling.closed)throw Error('expected Firefox witness window to be open');
+    sibling.close();
+   }):a.close({runBeforeUnload:true});
+   [closeTrace]=await Promise.all([expectedClose.receipt,closed,act]);
    if(!closeTrace){
     const browserEvent=await b.evaluate(()=>window.closeDiagnostic.event);
-    assert.fail(`no acknowledged pagehide close trace: sibling event=${JSON.stringify(browserEvent)}, requests=${expectedClose.state.requests}, rejected=${expectedClose.state.rejected}`);
+    const {requests,aborted,rejected,accepted}=expectedClose.state;
+    const siblingReport=browserEvent?.report;
+    let siblingValid=false;
+    try{siblingValid=!!isTrace(siblingReport,closeTag);}catch(_){}
+    const entered=closeEvents.some(line=>line.startsWith('pagehide-entered:')) || browserEvent?.tag===closeTag;
+    const queued=browserEvent?.queued ?? (closeEvents.includes('pagehide-queued:true:none')?true:closeEvents.includes('pagehide-queued:false:none')?false:null);
+    const category=rejected?'invalid payload':aborted?'request aborted':requests?'request without valid receipt':
+     queued===true?'queued; no HTTP request':queued===false?'queue refused':entered?'event seen; queue outcome absent or threw':'no pagehide evidence';
+    const diagnostic={category,entered:!!entered,queued,requests,aborted,rejected,accepted,console:closeEvents,
+     sibling:browserEvent?{trusted:browserEvent.trusted,errorName:browserEvent.errorName,fullReportValid:siblingValid,
+      rawMatchesExpected:siblingValid?siblingReport.raw===prefChange:null,opCount:siblingValid?siblingReport.ops.length:null}:null};
+    assert.fail(`no acknowledged pagehide close trace: ${JSON.stringify(diagnostic)}`);
    }
-  }finally{expectedClose.cancel();await b.evaluate(()=>window.closeDiagnostic.channel.close());}
+  }finally{a.off('console',captureCloseEvent);expectedClose.cancel();await b.evaluate(()=>window.closeDiagnostic.channel.close());}
+  assert.ok(expectedClose.state.accepted>=1,'server must have accepted the tagged trace');
   assert.equal(closeTrace.trusted,true);
   assert.deepEqual(closeTrace.ops,[]);assert.equal(closeTrace.raw,prefChange);assert.equal(await exact(b),prefChange);
   console.log(`${label} PASS untouched stale Garden with prefs-only divergence blocks Home, records ZERO storage writes on ${headless?'simulated hide/return':'trusted native hide/return'} and actual close, and preserves exact core/four journals/all preference sources; operations ${JSON.stringify(closeTrace.ops)}`);
@@ -350,9 +392,22 @@ async function run(engine,label){
   // Isolated fixture only: ordinary legacy Home writes are not rewritten by
   // this change, but cannot mark an already stale Core position as current.
   if(headless){
-   await b.evaluate(key=>{const next=JSON.parse(localStorage.getItem(key));next.moods['2026-12-24']=5;localStorage.setItem(key,JSON.stringify(next));},key);
-   const proof=await a.evaluate(()=>{const st=HabitsApp.Storage,before=st.matchesAppliedCore(),write=st.saveNow();return {before,write,after:st.matchesAppliedCore()};});
-   assert.deepEqual(proof,{before:false,write:true,after:false});
+   const bWrite=await b.evaluate(key=>{
+    const before=localStorage.getItem(key),next=JSON.parse(before);
+    next.moods['2026-12-24']=5;
+    const raw=JSON.stringify(next);localStorage.setItem(key,raw);
+    return {changed:raw!==before,raw};
+   },key);
+   assert.equal(bWrite.changed,true,'B must make a real core change for the stale fixture');
+   // Firefox can return from B's evaluate before A observes B's storage.
+   // Observe the exact fixture value in A before testing the fingerprint;
+   // do not require the fingerprint result itself in the wait.
+   await a.waitForFunction(({key,raw})=>localStorage.getItem(key)===raw,{key,raw:bWrite.raw});
+   const proof=await a.evaluate(({key,raw})=>{
+    const st=HabitsApp.Storage,observed=localStorage.getItem(key)===raw,before=st.matchesAppliedCore(),write=st.saveNow();
+    return {observed,before,write,after:st.matchesAppliedCore()};
+   },{key,raw:bWrite.raw});
+   assert.deepEqual(proof,{observed:true,before:false,write:true,after:false});
    console.log(`${label} PASS an inherited stale write outside Garden cannot refresh the applied-core fingerprint (isolated fixture; no general cross-tab edit-policy change)`);
   }
 
