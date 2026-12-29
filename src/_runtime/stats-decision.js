@@ -137,6 +137,10 @@ const StatsDecision = {
         // rest, frozen, off-cadence, or otherwise ineligible habit day.
         if (marks.length || orphans || unassigned || itemMap.size && v==='completed') itemRecords.set(d,{marks,orphans,detailsUnavailable:orphans>0 || unassigned || itemMap.size>0 && v==='completed' && !marks.length});
         const isWindow=h.hType==='window', numeric=h.hType==='quant' && Number.isFinite(v) && v>=0;
+        // A stored amount that is negative or not a number is not a reading. The
+        // day is excluded and named like any other unproven day, never counted
+        // as a miss the way a silent zero would be.
+        const invalidReading=h.hType==='quant' && typeof v==='number' && (!Number.isFinite(v) || v<0);
         const rule=h.hType==='quant'?goalOn(d):null;
         if (numeric && !rule) quantityRecords.set(d,v);
         if (isWindow && ['completed','incomplete','missed','slipped','skipped',false,true].includes(v)) windowRecords.set(d,v);
@@ -175,7 +179,7 @@ const StatsDecision = {
           complete && Number.isFinite(h.prevPartial?.[d]) && h.prevPartial[d]>0 || rescueEntry?.amount>0 && !amountDone(rescueEntry.amount)
         ) || sessions>0 && sessions<h.perDay || marks.length>0 && (!complete || marks.length<itemMap.size);
         const fail=v==='slipped' || v==='incomplete' || v==='missed' || v===false || v==='skipped' || numeric && rule?.mode==='atMost' && !complete;
-        const state=complete?'complete':partial?'partial':mini?'mini':fail?'fail':orphans || unassigned || numeric&&!rule?'unknown':'none';
+        const state=complete?'complete':partial?'partial':mini?'mini':fail?'fail':orphans || unassigned || invalidReading || numeric&&!rule?'unknown':'none';
         const other=[...(complete && partial?['partial']:[]),...((complete || partial) && mini?['mini']:[]),...((complete || partial || mini) && fail && !numeric?['fail']:[])];
         records.set(d,{state,other,unproven:!s,late:(state==='complete'||state==='mini'||state==='partial')&&Habits.isLateRecord(h,d)});
         states.set(d,s?state:'unknown');

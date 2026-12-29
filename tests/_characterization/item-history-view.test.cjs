@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const {resolve}=require('node:path');
 const vm=require('node:vm');
 const root=process.env.HABITS_REPO || resolve(__dirname,'../..');
-const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.28-stats-stage2.json'),'utf8'));
+const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.29-stats-fix.json'),'utf8'));
 const runtime=readFileSync(resolve(root,`${build}-app.js`),'utf8');
 const start=runtime.indexOf('\n  monthLabel(month) {',runtime.indexOf('const ItemHistory = {'))+1;
 const end=runtime.indexOf('\n};',start);

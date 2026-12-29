@@ -5,7 +5,7 @@
 const {chromium,firefox}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'), out=process.env.HABITS_QA_OUTPUT||'/tmp';
-const {build}=require('../_pins/runtime-1.0.28-stats-stage2.json');
+const {build}=require('../_pins/runtime-1.0.29-stats-fix.json');
 const coreKey='habitsProductionV2.v3', pref='habitsProductionV2.', now='2026-12-26T10:00:00Z';
 const day=n=>new Date(Date.parse('2026-12-26T00:00Z')+n*86400000).toISOString().slice(0,10);
 const ar=s=>String(s).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
@@ -382,6 +382,104 @@ async function run(engine,label){
       assert.equal(await win.textContent(),first);
       assert.equal(await p.locator('[data-habit-card="year"] [data-habit-pager="next"]').isDisabled(),true);
       await ctx.close();emit('S18 the window label moves a month back and forward and stops at both bounds');
+    }
+
+    // S19 a reading outside the scale never becomes a non-numeric strength.
+    {
+      const h=habit('negq','سلبية الكمية','2026-12-01',{hType:'quant',unit:'كوب',target:8,qMode:'atLeast',targetEpochs:{'2026-12-01':8}});
+      h.completions[day(-3)]=-5;h.completions[day(-2)]=0;h.completions[day(-1)]=3;
+      const {p,ctx}=await setup({habits:[h],life:{negq:life(h)}});await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
+      const strength=await p.evaluate(()=>{const x=HabitsApp.State.habits.find(y=>y.id==='negq');return HabitsApp.Habits.calculateStrength(x,true);});
+      assert.ok(Number.isFinite(strength),`strength is not finite: ${strength}`);
+      assert.ok(strength>=0&&strength<=100,`strength out of range: ${strength}`);
+      // The negative day scores nothing and the three-reading day still counts,
+      // so the value is the honest weighted figure, never NaN.
+      const card=(await cards(p)).find(c=>c.id==='negq');
+      assert.ok(Number.isFinite(card.strength),'the card must carry a finite strength');
+      await open(p,'negq');
+      const text=await p.locator('[data-habit-card="negq"]').textContent();
+      assert.doesNotMatch(text,/NaN|undefined/);
+      assert.match(text,/القوة/);
+      await ctx.close();emit('S19 a negative reading scores nothing and the strength stays a finite number, never NaN');
+    }
+    // S20 Arabic counts read correctly in the excluded-days line, the gap line and the goal line.
+    {
+      const q=habit('two','يومان','2026-12-01',{hType:'quant',unit:'كوب',target:8,qMode:'atLeast',targetEpochs:{'2026-12-01':8}});
+      q.completions[day(-2)]=8;q.completions[day(-1)]=4;
+      const gap=habit('gap','انقطاع','2026-10-01');
+      for(let n=-40;n<=-21;n++)gap.completions[day(n)]='completed';
+      gap.completions[day(-1)]='completed';
+      const {p,ctx}=await setup({habits:[q,gap],life:{two:life(q),gap:life(gap)}});await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
+      const excl=await p.locator('[data-habit-card="two"] [data-habit-excluded]').textContent();
+      assert.match(excl,/يومان/);
+      assert.doesNotMatch(excl,/٢ يومان|٢ يوم واحد/);
+      await open(p,'gap');
+      const gapText=await p.locator('[data-habit-card="gap"]').textContent();
+      assert.match(gapText,/يومًا/);
+      assert.doesNotMatch(gapText,/٢١ أيام/);
+      const panel=await p.locator('.decision-habits').textContent();
+      assert.doesNotMatch(panel,/و١ أيام|و٢ أيام|١ يوم واحد/);
+      await ctx.close();emit('S20 excluded days, gap and weekly goal use the right Arabic count');
+    }
+    // S21 an import drops only the invalid readings, says how many, and keeps the rest.
+    {
+      const h=habit('impq','كمية مستوردة','2026-11-01',{hType:'quant',unit:'كوب',target:8,qMode:'atLeast',targetEpochs:{'2026-11-01':8}});
+      const {p,ctx}=await setup({habits:[h],life:{impq:life(h)}});
+      const exported=await p.evaluate(async()=>{
+        const orig=URL.createObjectURL;let blob=null;
+        URL.createObjectURL=b=>{blob=b;return orig.call(URL,b);};
+        try{HabitsApp.Storage.exportJSON();}catch(e){return '';}
+        URL.createObjectURL=orig;
+        return blob?await blob.text():'';
+      });
+      assert.ok(exported.length>10,'export produced no file');
+      const file=JSON.parse(exported);
+      file.habits=file.habits.map(x=>x.id==='impq'?{...x,completions:{[day(-3)]:-5,[day(-2)]:0,[day(-1)]:3}}:x);
+      const filePath=path.join(out,'stage2-import-bad-reading.json');
+      fs.writeFileSync(filePath,JSON.stringify(file));
+      await p.locator('#importFile').setInputFiles(filePath);
+      await p.waitForTimeout(1200);
+      const note=p.locator('#p6DroppedReadings');
+      assert.equal(await note.count(),1,'the preview must say how many readings were dropped');
+      assert.equal(await note.getAttribute('data-p6-dropped'),'1');
+      assert.match(await note.textContent(),/قراءة واحدة/);
+      await p.locator('#p6Apply').click();
+      await p.waitForTimeout(1200);
+      const stored=await p.evaluate(()=>{const x=HabitsApp.State.habits.find(y=>y.id==='impq');return {completions:x.completions,target:x.target};});
+      assert.deepEqual(stored.completions,{[day(-2)]:0,[day(-1)]:3});
+      assert.equal(stored.target,8);
+      await ctx.close();emit('S21 an import drops only the negative reading, names the count, and keeps every other record');
+    }
+
+    // S22 a single excluded day is named in words, not as a numeral plus a plural.
+    {
+      const q=habit('one','يوم واحد','2026-12-01',{hType:'quant',unit:'كوب',target:8,qMode:'atLeast',targetEpochs:{'2026-12-01':8}});
+      q.completions[day(-1)]=4;
+      const {p,ctx}=await setup({habits:[q],life:{one:life(q)}});await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
+      const excl=await p.locator('[data-habit-card="one"] [data-habit-excluded]').textContent();
+      assert.match(excl,/يوم واحد خارج الحساب/);
+      assert.doesNotMatch(excl,/١ يومًا/);
+      await ctx.close();emit('S22 one excluded day reads يوم واحد خارج الحساب');
+    }
+    // S23 a stored reading that is not a valid amount is excluded and named, never silent.
+    {
+      const h=habit('bad','قراءة سالبة','2026-12-01',{hType:'quant',unit:'كوب',target:8,qMode:'atLeast',targetEpochs:{'2026-12-01':8}});
+      h.completions[day(-1)]=-5;
+      const {p,ctx}=await setup({habits:[h],life:{bad:life(h)}});await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
+      const card=(await cards(p)).find(c=>c.id==='bad');
+      assert.equal(card.fig.unknown,1,'the invalid reading must be counted as an excluded day');
+      assert.ok(Number.isFinite(card.strength));
+      await open(p,'bad');
+      const text=await p.locator('[data-habit-card="bad"]').textContent();
+      assert.match(text,/يوم واحد خارج الحساب/);
+      assert.doesNotMatch(text,/NaN|undefined/);
+      const stored=await p.evaluate(()=>{const x=HabitsApp.State.habits.find(y=>y.id==='bad');return x.completions;});
+      assert.equal(stored[day(-1)],-5,'the stored reading must not be rewritten');
+      await ctx.close();emit('S23 an invalid reading is excluded, named, and left untouched in storage');
     }
     assert.deepEqual(errors,[]);
   } finally {await browser.close();await new Promise(ok=>srv.close(ok));}
