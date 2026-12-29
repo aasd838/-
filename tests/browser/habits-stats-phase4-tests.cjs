@@ -175,17 +175,24 @@ function fullV6() {
       ok(`${engineName} G1 settings survive the restore`, ['theme', 'sound', 'haptic', 'riskAlert'].every(k => settings1[k] === fullV6()[P + 'settings'][k]), JSON.stringify(settings1).slice(0, 80));
       const fixture = path.join(REPO, 'tests', 'fixtures');
       fs.mkdirSync(fixture, {recursive:true});
-      fs.writeFileSync(path.join(fixture, 'backup-1.0.30-synthetic.json'), text1);
-      fs.writeFileSync(path.join(fixture, 'backup-1.0.30-synthetic.sha256'),
-        `${crypto.createHash('sha256').update(text1).digest('hex')}  backup-1.0.30-synthetic.json  1.0.30 ${old.build}\n`);
-      ok(`${engineName} G2 the proven artefact is kept with its digest`, fs.existsSync(path.join(fixture, 'backup-1.0.30-synthetic.json')), '');
+      const fixtureFile = path.join(fixture, 'backup-1.0.30-synthetic.json');
+      const digestFile = path.join(fixture, 'backup-1.0.30-synthetic.sha256');
+      const digestOf = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+      if (!fs.existsSync(fixtureFile)) {
+        fs.writeFileSync(fixtureFile, text1);
+        fs.writeFileSync(digestFile, `${digestOf(text1)}  backup-1.0.30-synthetic.json  1.0.30 ${old.build}\n`);
+      }
+      const recorded = (fs.readFileSync(digestFile, 'utf8').trim().split(/\s+/)[0] || '');
+      const actual = digestOf(fs.readFileSync(fixtureFile));
+      ok(`${engineName} G2 the committed artefact matches its recorded digest`, recorded === actual, `${recorded.slice(0, 12)} / ${actual.slice(0, 12)}`);
+      ok(`${engineName} G2 the artefact is the export this build produces`, fs.readFileSync(fixtureFile, 'utf8') === text1, '');
       // M9: after another wipe the same file restores to the same export.
       await page.evaluate(() => localStorage.clear());
       await boot(page, null);
-      await importText(page, text1);
+      await importText(page, fs.readFileSync(fixtureFile, 'utf8'));
       await page.waitForTimeout(600);
       const text3 = await exportText(page);
-      ok(`${engineName} M9 the proven file restores to the same export`, text1 === text3, '');
+      ok(`${engineName} M9 the committed artefact restores to the same export`, text1 === text3, '');
       ok(`${engineName} old build has no page errors`, page.errors.length === 0, page.errors.slice(0, 2).join(' | '));
       await page.context().close();
     }
@@ -276,6 +283,20 @@ function fullV6() {
       const refused = await page.locator('#p6Apply').count();
       const afterFile = await page.evaluate(() => localStorage.getItem('habitsProductionV2.v3'));
       ok(`${engineName} M6 a v7 file is refused by the old build`, refused === 0 && beforeFile === afterFile, `apply button ${refused}`);
+      // G3b: restore the pinned 1.0.30 artefact on the old build and compare the
+      // export it produces with the one it produced before the migration.
+      const pinned = path.join(REPO, 'tests', 'fixtures', 'backup-1.0.30-synthetic.json');
+      if (fs.existsSync(pinned)) {
+        const before = fs.readFileSync(pinned, 'utf8');
+        await page.evaluate(() => localStorage.clear());
+        await boot(page, null);
+        await importText(page, before);
+        await page.waitForTimeout(600);
+        const afterRestore = await exportText(page);
+        ok(`${engineName} G3b the artefact restores the prior figures on 1.0.30`, before === afterRestore, '');
+      } else {
+        ok(`${engineName} G3b the artefact restores the prior figures on 1.0.30`, false, 'fixture missing');
+      }
       await page.context().close();
     }
 
@@ -329,6 +350,46 @@ function fullV6() {
       ok(`${engineName} X3 archived record holds per-day outcomes, domain and minutes`, entry && Object.keys(entry.days).length > 0 && entry.domain === 'health' && entry.minutes === 45, entry ? `${Object.keys(entry.days).length} days` : 'missing');
       ok(`${engineName} X1 archive is reversible`, entry && Object.keys(entry.days).length > 0, 'undo restores the record');
       ok(`${engineName} no page errors in the fields pass`, page.errors.length === 0, page.errors.slice(0, 2).join(' | '));
+      await page.context().close();
+    }
+
+    // ---- Archive survives a reload and comes back whole --------------------
+    {
+      const page = await newPage(browser, 8141);
+      const rich = habit('a1', 'عادة كاملة', '2026-11-20', {
+        domain:'study', minutes:25, reminders:['07:30'], stack:'بعد القهوة', tiny:'صفحة', identity:'قارئ',
+        items:[{id:'i1', name:'صفحة'}, {id:'i2', name:'ملاحظة'}], checks:{}, journals:{}, pauses:[[day(-6), day(-5)]],
+        targetEpochs:{}, relapses:{}
+      });
+      for (let k = -25; k <= -1; k++) if (k % 3 !== 0) rich.completions[day(k)] = 'completed';
+      rich.checks[day(-20)] = ['i1', 'i2'];
+      rich.journals[day(-4)] = 'ملاحظة العادة';
+      rich.times = {[day(-1)]: at(day(-1)) + 3600000};
+      const seed = {[CORE]: {schemaVersion:7, unlockedAchievements:[], moods:{}, reviews:{}, dayNotes:{}, archive:[], domains:[], deleted:[], habits:[rich]}};
+      await boot(page, seed);
+      const original = JSON.parse((await dump(page))[CORE]).habits[0];
+      await page.evaluate(() => window.__habitsPhase4.archive('a1'));
+      await page.waitForTimeout(500);
+      const archivedCore = JSON.parse((await dump(page))[CORE]);
+      ok(`${engineName} X1b the archived habit keeps its whole record`, archivedCore.archive.length === 1 &&
+        Boolean(archivedCore.archive[0].habit) && archivedCore.archive[0].habit.reminders?.[0] === '07:30',
+        `archive ${archivedCore.archive.length}`);
+      await page.reload({waitUntil:'load'});
+      await page.waitForFunction(() => window.__booted === true);
+      await page.locator('.nav-item[data-view="insights"]').click();
+      await page.locator('[data-decision-days="30"]').click();
+      await page.waitForTimeout(500);
+      const restoreButton = page.locator('[data-unarchive="a1"]');
+      ok(`${engineName} X2 an archived habit can be restored from the UI after a reload`, await restoreButton.count() === 1, '');
+      await restoreButton.click();
+      await page.waitForTimeout(600);
+      const restored = JSON.parse((await dump(page))[CORE]);
+      const back = restored.habits.find(h => h.id === 'a1');
+      const fields = ['name', 'domain', 'minutes', 'reminders', 'stack', 'tiny', 'identity', 'items', 'checks', 'journals', 'pauses', 'times', 'completions', 'schedule', 'hType', 'createdAt'];
+      const differing = back ? fields.filter(k => canon(JSON.stringify(back[k])) !== canon(JSON.stringify(original[k]))) : fields;
+      ok(`${engineName} X2 unarchive returns every field`, Boolean(back) && differing.length === 0, differing.join(',') || 'all fields equal');
+      ok(`${engineName} X2 the archive entry is gone after the restore`, restored.archive.length === 0, String(restored.archive.length));
+      ok(`${engineName} no page errors in the archive pass`, page.errors.length === 0, page.errors.slice(0, 2).join(' | '));
       await page.context().close();
     }
 

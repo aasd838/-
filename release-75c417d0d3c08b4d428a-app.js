@@ -884,7 +884,8 @@ const HabitArchive = {
       if (rec) for (const [d,r] of rec.records) {const code=this.code(r.state); if (code) days[d]=code;}
     } catch (_) {}
     for (const [d,reason] of Object.entries(h.skipReasons || {})) if (days[d] && Object.hasOwn(SKIP_LABELS, reason)) skips[d]=reason;
-    return {id:h.id, name:String(h.name||'').slice(0,60), domain:this.domain(h.domain), minutes:this.minutes(h.minutes), createdAt:Number(h.createdAt)||0, deletedAt:Date.now(), days, skips};
+    return {id:h.id, name:String(h.name||'').slice(0,60), domain:this.domain(h.domain), minutes:this.minutes(h.minutes), createdAt:Number(h.createdAt)||0, deletedAt:Date.now(), days, skips,
+      habit:structuredClone(h)};
   },
   clean(list) {
     const out=[];
@@ -895,7 +896,8 @@ const HabitArchive = {
       const skips={};
       if (e.skips && typeof e.skips==='object' && !Array.isArray(e.skips)) for (const [d,r] of Object.entries(e.skips)) if (days[d] && Object.hasOwn(SKIP_LABELS,r)) skips[d]=r;
       const keys=Object.keys(days).sort();
-      out.push({id:String(e.id), name:String(e.name||'').slice(0,60), domain:this.domain(e.domain), minutes:this.minutes(e.minutes),
+      const habit=(e.habit && typeof e.habit==='object' && e.habit.id===String(e.id)) ? structuredClone(e.habit) : null;
+      out.push({id:String(e.id), name:String(e.name||'').slice(0,60), domain:this.domain(e.domain), minutes:this.minutes(e.minutes), habit,
         createdAt:Number.isFinite(e.createdAt)?e.createdAt:0, deletedAt:Number.isFinite(e.deletedAt)?e.deletedAt:0,
         days:keys.length>this.dayCap?Object.fromEntries(keys.slice(-this.dayCap).map(d=>[d,days[d]])):days, skips});
     }
@@ -904,12 +906,25 @@ const HabitArchive = {
   has(id) {return State.archive.some(e=>e.id===id);},
   add(h) {
     if (!h || !h.id || this.has(h.id)) return false;
+    // Every archived habit is recorded, even one with no judged day: the name,
+    // the domain and the record itself are what make it recoverable.
     const entry=this.entry(h);
-    if (!Object.keys(entry.days).length) return false;
     State.archive=[...State.archive,entry].slice(-this.cap);
     return true;
   },
   remove(id) {State.archive=State.archive.filter(e=>e.id!==id);},
+  // Bring an archived habit back with every field it had. The day outcomes the
+  // archive read are the habit's own stored maps, so nothing is reconstructed.
+  restore(id) {
+    const entry=State.archive.find(e=>e.id===id);
+    if (!entry || !entry.habit || State.habits.some(h=>h.id===id)) return false;
+    const habit=Storage.normalizeHabit(structuredClone(entry.habit));
+    State.habits.push(habit);
+    State.archive=State.archive.filter(e=>e.id!==id);
+    Habits._invalidateCache();
+    if (!Storage.saveNow()) {State.habits=State.habits.filter(h=>h.id!==id); State.archive.push(entry); Habits._invalidateCache(); return false;}
+    return true;
+  },
   // Sum the archived outcomes inside a range. Same codes as the live model, so
   // a deleted habit's days add up exactly as they did before it was deleted.
   days(from, through) {
@@ -7883,6 +7898,7 @@ const StatsPanel = {
       <h2 class="insight-card-title" id="decisionFieldsTitle">المجالات والوقت</h2>
       <p class="insight-note">المجال يجمع العادات، والوقت محسوب من المدة التي قدّرتها لكل عادة. التوازن بحسب مجال كل عادة الآن.</p>
       ${this.fieldsBalance(f.balance)}
+      ${this.fieldsArchive()}
       ${this.fieldsTime(f.time)}
       ${this.fieldsSkips(f.skips)}
     </section>`;
@@ -7902,8 +7918,21 @@ const StatsPanel = {
     return `<div class="pattern-block" data-field-block="balance"><h3 class="pattern-title">توازن المجالات</h3>
       <ul class="pattern-list">${rows}</ul>
       ${rank}
-      <p class="insight-note" data-field-total>الإجمالي: <bdi>${this.ar(b.total.done)}</bdi> من <bdi>${this.ar(b.total.judged)}</bdi> يومًا محسومًا${b.pct === null ? '' : ` · <bdi>${this.ar(b.pct)}%</bdi>`} · ${this.domainCount(b.rows.length)}${b.total.archived ? `، منها ${this.ar(b.total.archived)} عادة مؤرشفة` : ''}.</p>
+      <p class="insight-note" data-field-total>الإجمالي: <bdi>${this.ar(b.total.done)}</bdi> من <bdi>${this.ar(b.total.judged)}</bdi> يومًا محسومًا${b.pct === null ? '' : ` · <bdi>${this.ar(b.pct)}%</bdi>`} · ${this.domainCount(b.rows.length)}${b.total.archived ? `، منها ${this.ar(b.total.archived)} عادة مؤرشفة في هذه الفترة` : ''}.</p>
       <p class="insight-note">اليوم المحسوم: يوم كان فيه عادة مجدولة في هذا المجال وله نتيجة مسجّلة (كامل أو فائت). بلا تسجيل، وغير المثبت، والراحة والإيقاف والتجميد والإجازة، والأيام المصغّرة والجزئية: خارج المقام. والتوازن بحسب مجال كل عادة الآن.</p>
+    </div>`;
+  },
+  // Archived habits stay recoverable: the record is kept whole, so a restore
+  // after any reload returns every field.
+  fieldsArchive() {
+    if (!State.archive.length) return '';
+    const rows=State.archive.slice().reverse().map(e=>{
+      const days=Object.keys(e.days||{}).length;
+      return `<li data-archived="${escapeAttr(e.id)}"><span>${escapeHtml(e.name)}</span><button type="button" class="chip" data-unarchive="${escapeAttr(e.id)}">استرجاع</button><small>${days?`${this.ar(days)} يومًا محسوبًا في الفترة المختارة`:''}</small></li>`;
+    }).join('');
+    return `<div class="pattern-block" data-field-block="archive"><h3 class="pattern-title">عادات مؤرشفة</h3>
+      <ul class="pattern-list">${rows}</ul>
+      <p class="insight-note">الأرشفة لا تغيّر أي رقم سابق، والاسترجاع يرجع العادة بكل سجلها.</p>
     </div>`;
   },
   fieldsTime(t) {
@@ -8531,6 +8560,12 @@ const Events = {
     this.on('click', '#editorSave', () => UI.saveEditor());
     this.on('click', '#editorBridgePreview', () => UI.previewBridge());
     this.on('click', '#editorBridgeCancel', () => UI.cancelBridge());
+    this.on('click', '[data-unarchive]', function () {
+      const id = this.dataset.unarchive;
+      if (!HabitArchive.restore(id)) {UI.toast('تعذّر الاسترجاع. لم يتغيّر شيء.','error');return;}
+      Notifications.scheduleAll(); UI.render();
+      UI.toast('رجعت العادة بكل سجلها ✓', 'success');
+    });
     this.on('change', '#habitDomainSelect', () => { State.formDraft.domain = UI.el('habitDomainSelect').value || DEFAULT_DOMAIN; });
     this.on('click', '#habitDomainAdd', () => UI.addCustomDomain());
     this.on('click', '#editorPurge', () => {

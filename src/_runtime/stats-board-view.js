@@ -400,6 +400,7 @@
       <h2 class="insight-card-title" id="decisionFieldsTitle">المجالات والوقت</h2>
       <p class="insight-note">المجال يجمع العادات، والوقت محسوب من المدة التي قدّرتها لكل عادة. التوازن بحسب مجال كل عادة الآن.</p>
       ${this.fieldsBalance(f.balance)}
+      ${this.fieldsArchive()}
       ${this.fieldsTime(f.time)}
       ${this.fieldsSkips(f.skips)}
     </section>`;
@@ -419,8 +420,21 @@
     return `<div class="pattern-block" data-field-block="balance"><h3 class="pattern-title">توازن المجالات</h3>
       <ul class="pattern-list">${rows}</ul>
       ${rank}
-      <p class="insight-note" data-field-total>الإجمالي: <bdi>${this.ar(b.total.done)}</bdi> من <bdi>${this.ar(b.total.judged)}</bdi> يومًا محسومًا${b.pct === null ? '' : ` · <bdi>${this.ar(b.pct)}%</bdi>`} · ${this.domainCount(b.rows.length)}${b.total.archived ? `، منها ${this.ar(b.total.archived)} عادة مؤرشفة` : ''}.</p>
+      <p class="insight-note" data-field-total>الإجمالي: <bdi>${this.ar(b.total.done)}</bdi> من <bdi>${this.ar(b.total.judged)}</bdi> يومًا محسومًا${b.pct === null ? '' : ` · <bdi>${this.ar(b.pct)}%</bdi>`} · ${this.domainCount(b.rows.length)}${b.total.archived ? `، منها ${this.ar(b.total.archived)} عادة مؤرشفة في هذه الفترة` : ''}.</p>
       <p class="insight-note">اليوم المحسوم: يوم كان فيه عادة مجدولة في هذا المجال وله نتيجة مسجّلة (كامل أو فائت). بلا تسجيل، وغير المثبت، والراحة والإيقاف والتجميد والإجازة، والأيام المصغّرة والجزئية: خارج المقام. والتوازن بحسب مجال كل عادة الآن.</p>
+    </div>`;
+  },
+  // Archived habits stay recoverable: the record is kept whole, so a restore
+  // after any reload returns every field.
+  fieldsArchive() {
+    if (!State.archive.length) return '';
+    const rows=State.archive.slice().reverse().map(e=>{
+      const days=Object.keys(e.days||{}).length;
+      return `<li data-archived="${escapeAttr(e.id)}"><span>${escapeHtml(e.name)}</span><button type="button" class="chip" data-unarchive="${escapeAttr(e.id)}">استرجاع</button><small>${days?`${this.ar(days)} يومًا محسوبًا في الفترة المختارة`:''}</small></li>`;
+    }).join('');
+    return `<div class="pattern-block" data-field-block="archive"><h3 class="pattern-title">عادات مؤرشفة</h3>
+      <ul class="pattern-list">${rows}</ul>
+      <p class="insight-note">الأرشفة لا تغيّر أي رقم سابق، والاسترجاع يرجع العادة بكل سجلها.</p>
     </div>`;
   },
   fieldsTime(t) {
