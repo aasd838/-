@@ -5,7 +5,7 @@
 const {chromium,firefox}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'), out=process.env.HABITS_QA_OUTPUT||'/tmp';
-const {build}=require('../_pins/runtime-1.0.26-stats-stage1-fix.json');
+const {build}=require('../_pins/runtime-1.0.27-qa-fixes.json');
 const coreKey='habitsProductionV2.v3', pref='habitsProductionV2.', now='2026-12-26T10:00:00Z';
 const day=n=>new Date(Date.parse('2026-12-26T00:00Z')+n*86400000).toISOString().slice(0,10);
 const dow=d=>new Date(d+'T00:00:00Z').getUTCDay();
@@ -303,7 +303,11 @@ async function run(engine,label){
       await p.locator('#decisionHabit').selectOption({index:1});await p.waitForTimeout(200);
       await p.locator('.nav-item[data-view="home"]').click();await p.waitForTimeout(200);
       const after=await storage(p);
-      assert.equal(before,after);
+      // The chosen range is remembered in its own display key; nothing else may
+      // change, and no habit data, journal or setting may be touched.
+      const strip=raw=>JSON.stringify(JSON.parse(raw).filter(([k])=>!k.endsWith('.statsRange')));
+      assert.equal(strip(before),strip(after));
+      assert.ok(JSON.parse(after).some(([k])=>k==='habitsProductionV2.statsRange'),'the range key is the only addition');
       assert.equal(await p.evaluate(()=>window.__saves||0),0);
       assert.equal(requests.filter(f=>!/^[-.\w]+$/.test(f)).length,0);
       await ctx.close();emit('T14,T15 resume opens today\'s habit sheet by keyboard and the whole stats visit writes nothing');
@@ -407,7 +411,7 @@ async function run(engine,label){
       assert.ok(o.adherence.scheduled>0);
       assert.equal(o.adherence.done,20);
       const cov=await p.locator('[data-decision-coverage]').innerText();
-      assert.match(cov,/بلا سجل جدول/);
+      assert.match(cov,/عادتان بلا سجل جدول/);
       assert.doesNotMatch(cov,/تغطية كاملة/,'an assumption is never presented as full coverage');
       assert.match(await p.locator('#metricAdherence .decision-metric-def').textContent(),/بلا سجل جدول محفوظ/);
       const cells=await p.locator('.decision-heat-grid .decision-cell:not(.is-blank)').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')));
@@ -429,6 +433,48 @@ async function run(engine,label){
       assert.match(await p.locator('.decision-heat-legend').innerText(),/قبل البدء/);
       await shot(p,'phase1-t23-unproven-days');
       await ctx.close();emit('T23 unproven days read as غير مثبت in the map and the legend, never as راحة');
+    }
+    // T24 a profile with no habits at all: an empty state, never a grid of rest
+    // cells, and no ratio.
+    {
+      const {p,ctx}=await setup({habits:[],life:{}});await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
+      assert.equal(await p.locator('.decision-heat-grid .decision-cell').count(),0);
+      assert.match(await p.locator('[data-decision-heat-empty]').innerText(),/لا عادات/);
+      assert.match(await p.locator('[data-decision-coverage]').innerText(),/غير كافية/);
+      await p.locator('[data-decision-days="7"]').click();await p.waitForTimeout(200);
+      assert.equal(await p.locator('.decision-heat-grid .decision-cell').count(),0);
+      await shot(p,'phase1-t24-empty-profile');
+      await ctx.close();emit('T24 an empty profile shows an empty day map with لا عادات, no rest cells and no ratio');
+    }
+    // T25 the chosen range is remembered per device, in its own key, and a plain
+    // visit writes nothing: the range is a display preference, not habit data.
+    {
+      const f=F1(),{p,ctx}=await setup(f);
+      const data=()=>p.evaluate(()=>({core:localStorage.getItem('habitsProductionV2.v3'),
+        tracks:localStorage.getItem('habitsProductionV2.achievementEvents'),
+        settings:localStorage.getItem('habitsProductionV2.settings'),
+        range:localStorage.getItem('habitsProductionV2.statsRange')}));
+      const before=await data();
+      await nav(p);await p.waitForTimeout(300);
+      await p.locator('[data-decision-days="7"]').click();await p.waitForTimeout(200);
+      const untouched=await data();
+      assert.deepEqual(untouched,before,'habit data, journals, settings and the range key are untouched by a plain visit');
+      await p.locator('[data-decision-days="90"]').click();await p.waitForTimeout(300);
+      const keys=await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.endsWith('.statsRange')));
+      assert.deepEqual(keys,['habitsProductionV2.statsRange']);
+      const shape=await p.evaluate(()=>{const raw=localStorage.getItem('habitsProductionV2.statsRange');const v=JSON.parse(raw);
+        return {keys:Object.keys(v).sort(),days:v.days,custom:v.custom,raw};});
+      assert.deepEqual(shape.keys,['custom','days'],'the range key holds exactly days and custom');
+      assert.equal(shape.days,90);
+      assert.equal(shape.custom,null);
+      assert.ok(shape.raw.length<80,'the stored value stays small and device-local');
+      await p.reload();await p.waitForTimeout(600);await nav(p);await p.waitForTimeout(500);
+      assert.equal(await p.locator('[data-decision-days="90"]').getAttribute('aria-pressed'),'true');
+      const core=await p.evaluate(()=>localStorage.getItem('habitsProductionV2.v3'));
+      assert.ok(core && !core.includes('statsRange'),'the range never enters the habit data');
+      await shot(p,'phase1-t25-range-memory');
+      await ctx.close();emit('T25 the chosen range survives a reload from its own display key, a visit without a change writes nothing, and habit data never carries it');
     }
     assert.deepEqual(errors,[]);
   }finally{await browser.close();srv.close();}

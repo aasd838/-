@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const {resolve}=require('node:path');
 const vm=require('node:vm');
 const root=process.env.HABITS_REPO || resolve(__dirname,'../..');
-const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.26-stats-stage1-fix.json'),'utf8'));
+const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.27-qa-fixes.json'),'utf8'));
 const runtime=readFileSync(resolve(root,`${build}-app.js`),'utf8');
 const model=runtime.indexOf('\nconst StatsDecision = {')+1;
 const panel=runtime.indexOf('\nconst StatsPanel = {',model)+1;

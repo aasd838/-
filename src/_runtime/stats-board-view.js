@@ -1,4 +1,4 @@
-  date(d,short=false) {return `<bdi dir="ltr">${short?d.slice(5):d}</bdi>`;},
+  date(d,short=false) {return `<bdi dir="ltr">${this.ar(short?d.slice(5):d)}</bdi>`;},
   chart(rows) {
     const groups=[];
     for (const d of rows) {
@@ -69,8 +69,8 @@
   // No proven day at all is not "partial coverage": there is no denominator, so
   // the badge says the data is insufficient instead of implying a ratio exists.
   coverageText(o) {
-    const assumed=o.assumed?`<bdi>${this.ar(o.assumed)}</bdi> عادات بلا سجل جدول محفوظ، استُخدم جدولها الحالي`:'';
-    const partial=`تغطية جزئية: <bdi>${this.ar(o.days-o.unprovenDays)}</bdi> من <bdi>${this.ar(o.days)}</bdi> يومًا مثبتة`;
+    const assumed=o.assumed?`${this.habitCountText(o.assumed)} بلا سجل جدول محفوظ، استُخدم جدولها الحالي`:'';
+    const partial=`تغطية جزئية: <bdi>${this.ar(o.days-o.unprovenDays)}</bdi> من <bdi>${this.ar(o.days)}</bdi> يومًا بجدول مثبت`;
     if (!o.adherence.scheduled) return `البيانات غير كافية: لا أيام مثبتة في الفترة${assumed?' · '+assumed:''}`;
     // A counted assumption is never presented as full coverage.
     if (o.assumed) return `الجدول غير مثبت: ${assumed}${o.proven?'':' · '+partial}`;
@@ -85,6 +85,12 @@
     // A day before every current habit existed is not a rest day either.
     return total && (day.preborn||0)>=total?'before':'rest';
   },
+  habitCountText(n) {
+    if (n===1) return 'عادة واحدة';
+    if (n===2) return 'عادتان';
+    if (n>=3 && n<=10) return `<bdi>${this.ar(n)}</bdi> عادات`;
+    return `<bdi>${this.ar(n)}</bdi> عادة`;
+  },
   stateLabel(state) {
     return state==='complete'?'كامل':state==='partial'?'جزئي':state==='none'?'بلا تسجيل':state==='unknown'?'غير مثبت':state==='before'?'قبل البدء':'يوم راحة';
   },
@@ -96,7 +102,7 @@
     const prevText=prev?` · السابقة <bdi>${this.ar(prev.done)}</bdi> من <bdi>${this.ar(prev.scheduled)}</bdi>`:'';
     const perfect=o.perfect.count?this.metric('metricPerfect','الأيام المثالية',`<bdi>${this.ar(o.perfect.count)}</bdi>`,`أطول تتابع <bdi>${this.ar(o.perfect.bestRun)}</bdi>`,`الأيام المثالية: يوم كان فيه ${this.ar(3)} عادات مجدولة على الأقل وأُنجزت كلها.`) : this.metric('metricPerfect','الأيام المثالية','<span class="decision-na">يحتاج ٣ عادات</span>','','اليوم المثالي يحتاج ثلاث عادات مجدولة على الأقل، حتى لا يُسمّى يوم بعادة واحدة يومًا مثاليًا.');
     return `<div class="decision-metrics">
-      ${this.metric('metricAdherence','نسبة الالتزام',this.pctText(a.pct),`<bdi>${this.ar(a.done)}</bdi> من ${this.scheduledText(a.scheduled)}${a.mini?` · أيام مصغّرة: <bdi>${this.ar(a.mini)}</bdi>`:''}${prevText}${this.deltaText(a.delta)}`,`الأيام المنجزة ÷ الأيام المجدولة. كل عادة مجدولة في يوم تُعد مرة واحدة، وأيام الراحة والإيقاف والتجميد والإجازة خارج المقام. الأيام غير المثبتة تخرج من المقام. اليوم المصغّر يُعدّ على حدة ولا يدخل البسط، وهو نفس حساب نسبة الالتزام في الإنجازات.${o.assumed?` <bdi>${this.ar(o.assumed)}</bdi> عادات بلا سجل جدول محفوظ تُحسب بجدولها الحالي، كما في الرئيسية والإنجازات.`:''}`)}
+      ${this.metric('metricAdherence','نسبة الالتزام',this.pctText(a.pct),`<bdi>${this.ar(a.done)}</bdi> من ${this.scheduledText(a.scheduled)}${a.mini?` · أيام مصغّرة: <bdi>${this.ar(a.mini)}</bdi>`:''}${prevText}${this.deltaText(a.delta)}`,`الأيام المنجزة ÷ الأيام المجدولة. كل عادة مجدولة في يوم تُعد مرة واحدة، وأيام الراحة والإيقاف والتجميد والإجازة خارج المقام. الأيام غير المثبتة تخرج من المقام. اليوم المصغّر يُعدّ على حدة ولا يدخل البسط، وهو نفس حساب نسبة الالتزام في الإنجازات.${o.assumed?` ${this.habitCountText(o.assumed)} بلا سجل جدول محفوظ تُحسب بجدولها الحالي، كما في الرئيسية والإنجازات.`:''}`)}
       ${this.metric('metricScore','متوسط النتيجة اليومية',this.pctText(o.dailyScore),`<bdi>${this.ar(o.scoredDays)}</bdi> يومًا فيه عادة مجدولة`,`متوسط نسبة الإنجاز في الأيام التي كان فيها عادة مجدولة ومثبتة فقط، لا على كل أيام التقويم. الأيام المحايدة لا تدخل المتوسط.`)}
       ${perfect}
       ${this.metric('metricStreak','أطول سلسلة',`<bdi>${this.ar(extra.streak)}</bdi>`,`كما في الرئيسية`,`أطول سلسلة بلغتها أي عادة، بنفس حساب الرئيسية. السلسلة تُعرض مع نسبة الالتزام، لأن كسرها لا يعني أن الفترة فاشلة.`)}
@@ -109,6 +115,9 @@
   },
   heatmap(o) {
     if (!o.rows.length) return '';
+    // With no habits at all there is nothing to rest from: an empty state, never
+    // a grid of rest cells.
+    if (!o.habitCount) return `<section class="decision-heat" aria-labelledby="decisionHeatTitle"><h3 id="decisionHeatTitle" class="decision-sub">خريطة الأيام</h3><p class="decision-heat-empty" data-decision-heat-empty>لا عادات بعد: أضف عادة لتظهر أيامها هنا.</p></section>`;
     const lead=(DateUtils.parse(o.rows[0].d).getDay()+1)%7;
     const cells=Array.from({length:lead},()=>'<span class="decision-cell is-blank" aria-hidden="true"></span>');
     for (const r of o.rows) {
@@ -124,6 +133,7 @@
       <div id="decisionHeatTable" ${this.showTable?'':'hidden'}>${this.showTable?this.heatTable(o):''}</div></section>`;
   },
   heatTable(o) {
+    if (!o.habitCount) return '<p class="decision-heat-empty" data-decision-heat-empty>لا عادات بعد: أضف عادة لتظهر أيامها هنا.</p>';
     return `<table class="decision-table" id="decisionHeatRows"><caption>أيام الفترة، من الأقدم إلى الأحدث</caption><thead><tr><th scope="col">اليوم</th><th scope="col">الحالة</th><th scope="col">مجدول</th><th scope="col">منجز</th></tr></thead><tbody>${o.rows.map(r=>{const day=o.dayOf.get(r.d);const state=this.stateLabel(this.dayState(day,o.habitCount));return `<tr><th scope="row">${this.arDate(r.d)}</th><td>${state}</td><td><bdi>${this.ar(day.scheduled)}</bdi></td><td><bdi>${this.ar(day.done)}</bdi></td></tr>`;}).join('')}</tbody></table>`;
   },
   distribution(o) {

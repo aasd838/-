@@ -2,7 +2,7 @@
 const {chromium,firefox}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'), out=process.env.HABITS_QA_OUTPUT||'/tmp';
-const {build}=require('../_pins/runtime-1.0.26-stats-stage1-fix.json');
+const {build}=require('../_pins/runtime-1.0.27-qa-fixes.json');
 const coreKey='habitsProductionV2.v3', pref='habitsProductionV2.', now='2026-12-26T10:00:00Z';
 const day=n=>new Date(Date.parse('2026-12-26T00:00Z')+n*86400000).toISOString().slice(0,10);
 const daily={type:'daily'}, byWeek={type:'frequency',frequency:3};
@@ -14,6 +14,7 @@ const b=h('مشي',{id:'walk',multi:true,perDay:2,minis:{[day(-2)]:Date.parse(da
 const coverage={reader:pin(a),walk:pin(b)};
 const nav=page=>page.locator('.nav-item[data-view="insights"]').click();
 // The screen renders Arabic-Indic digits; compare the values, not the glyphs.
+const ar=s=>String(s).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const counts=p=>p.locator('[data-decision-count]').allTextContents().then(list=>list.map(t=>t.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))));
 const state=(p,id,d)=>p.evaluate(([i,k])=>HabitsApp.readStatsDecision().byHabit.get(i)?.records.get(k)?.state,[id,d]);
 const waitBuild=p=>p.waitForFunction(b=>window.__booted&&APP_BUILD===b,build);
@@ -93,8 +94,9 @@ async function run(engine,label){
     await p.locator('[data-decision-days="30"]').click();assert.ok([5,6].includes(await p.locator('.decision-column').count()));
     assert.ok(await p.locator('.decision-tick small').count());await shot(p,'stats-390-30');
     await p.locator('[data-decision-numbers]').click();assert.equal(await p.locator('#decisionNumbers tbody tr').count(),30);
-    assert.equal(await p.locator('#decisionNumbers tbody tr:first-child th').textContent(),day(-30));
-    assert.equal(await p.locator('#decisionNumbers tbody tr:last-child th').textContent(),day(-1));
+    // Every date on the statistics screen uses Arabic-Indic digits, this table too.
+    assert.equal(await p.locator('#decisionNumbers tbody tr:first-child th').textContent(),ar(day(-30)));
+    assert.equal(await p.locator('#decisionNumbers tbody tr:last-child th').textContent(),ar(day(-1)));
     await shot(p,'stats-390-30-table');
     assert.equal(await widthOk(p),true);
     assert.equal(await p.locator('[data-decision-numbers]').getAttribute('aria-expanded'),'true');
@@ -134,7 +136,7 @@ async function run(engine,label){
     // A habit saved before the schedule journal existed is counted on its current
     // schedule, the same rule Habits.adherence30() and the home screen use, so the
     // unlogged days are counted here instead of being called unproven.
-    assert.deepEqual(await counts(p),['3','0','2','1','11']);assert.match(await p.locator('[data-decision-coverage]').textContent(),/بلا سجل جدول/);
+    assert.deepEqual(await counts(p),['3','0','2','1','11']);assert.match(await p.locator('[data-decision-coverage]').textContent(),/الجدول غير مثبت/);assert.match(await p.locator('[data-decision-coverage]').textContent(),/بلا سجل جدول/);
     await p.locator('#decisionHabit').selectOption('Legacy');
     assert.deepEqual(await p.locator('.decision-detail li').allTextContents(),['ثاني Z1','أول Aلا تسجيل مؤكد']);
     assert.match(await p.locator('[data-decision-unavailable]').textContent(),/4 من الأيام.*معروف: 3/);
@@ -236,8 +238,8 @@ async function run(engine,label){
     const {p,ctx}=await setup([old,unknown],life);await nav(p);
     assert.deepEqual((await counts(p)).slice(0,4),['2','0','1','1']);
     assert.equal(await state(p,'quant-history',day(-3)),'unknown');
-    await p.locator('#decisionHabit').selectOption('quant-history');assert.deepEqual(await p.locator('.decision-raw li bdi').allTextContents(),[day(-3),'4']);
-    await p.locator('#decisionHabit').selectOption('quant-legacy');assert.deepEqual(await p.locator('.decision-raw li bdi').allTextContents(),[day(-6),'3',day(-2),'0']);
+    await p.locator('#decisionHabit').selectOption('quant-history');assert.deepEqual(await p.locator('.decision-raw li bdi').allTextContents(),[ar(day(-3)),'4']);
+    await p.locator('#decisionHabit').selectOption('quant-legacy');assert.deepEqual(await p.locator('.decision-raw li bdi').allTextContents(),[ar(day(-6)),'3',ar(day(-2)),'0']);
     await ctx.close();emit('historical modes and goals, ambiguous edit day and legacy reads show raw values; no retroactive target or status');
    }
    {
@@ -254,7 +256,7 @@ async function run(engine,label){
     await nav(p);assert.equal(await state(p,'stale-origin',day(-1)),'unknown');
     assert.deepEqual((await counts(p)).slice(0,4),['0','0','0','0']);
     await p.locator('#decisionHabit').selectOption('stale-origin');
-    assert.deepEqual(await p.locator('.decision-raw li bdi').allTextContents(),[day(-1),'2']);
+    assert.deepEqual(await p.locator('.decision-raw li bdi').allTextContents(),[ar(day(-1)),'2']);
     await ctx.close();emit('live edit at 12:00 and replacement at 13:00 keep stale 08:00 recordAt; only raw 2 is shown');
    }
    {
@@ -335,7 +337,7 @@ async function run(engine,label){
       await p.clock.fastForward(45000); // No navigation or manual render after midnight.
       assert.equal(await p.evaluate(d=>HabitsApp.Flex.freezeOn(HabitsApp.Habits.getById('midnight'),d)?.source,day(0)),'auto');
       if(view==='home') assert.notEqual(await p.locator('#headerDate').textContent(),before);
-      else assert.match(await p.locator('.decision-heading').textContent(),new RegExp(day(0)));
+      else assert.match(await p.locator('.decision-heading').textContent(),new RegExp(ar(day(0))));
       await ctx.close();
     }
     emit('independent midnight lifecycle on idle Home and idle Stats refreshes the date and existing auto-freeze without panel entry writes');
