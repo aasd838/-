@@ -7738,32 +7738,68 @@ const StatsPatterns = {
 // Recovery build. A stored payload from a newer version is never overwritten
 // by the ordinary app, which leaves the phone locked and unable to read its
 // own data. This module gives that state a way out without losing anything:
-// the newer payload is copied to its own key first, it can be exported
-// unchanged, and an older backup the user picks can replace it after a
-// confirmation that names what is in the file and what it will replace.
+// the newer payload (core and all four journals) is copied to its own key
+// first, it can be exported unchanged, and an older backup the user picks can
+// replace it after a confirmation that names what is in the file and what it
+// will replace. The copy is never restored silently, and it can be put back or
+// removed from Settings for as long as it exists.
 const Recovery = {
   NEWER_KEY: STORAGE_KEY + '.newer',
+  FORMAT: 'habits-pro-retained-1',
+  BACKUP: 'habits-pro-isolated-backup-1',
   start() {
-    if (!Storage._locked) return;
-    this.keep();
-    this.panel();
+    if (Storage._locked) {
+      this.keep();
+      this.panel();
+    }
+    // A retained copy is offered, never applied: a live core the app can read
+    // always wins over the copy.
+    if (this.retained()) this.row();
+    // The settings sheet is re-rendered as the app runs, so the entry is put
+    // back each time it is opened while the copy still exists.
+    document.addEventListener('click', e => {
+      if (e.target.closest?.('#settingsBtn') && this.retained()) setTimeout(() => this.row(), 60);
+    });
   },
-  keep() {
+  keys() {
+    return {core: STORAGE_KEY, ...ReleaseData.journalKeys()};
+  },
+  // Only a core the app cannot read is worth keeping. A readable live core is
+  // the user's current data and is never replaced by the copy.
+  newer() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw !== null) localStorage.setItem(this.NEWER_KEY, raw);
-    } catch (_) {}
+      if (raw === null) return null;
+      const parsed = JSON.parse(raw);
+      const from = Number(parsed?.schemaVersion) || SCHEMA_VERSION;
+      return from > SCHEMA_VERSION ? parsed : null;
+    } catch (_) {return null;}
   },
-  newerRaw() {
-    try {return localStorage.getItem(this.NEWER_KEY) || localStorage.getItem(STORAGE_KEY);}
-    catch (_) {return null;}
-  },
-  count(raw) {
+  keep() {
+    const core = this.newer();
+    if (!core) return false;
+    const journals = {};
+    for (const [name, key] of Object.entries(ReleaseData.journalKeys())) {
+      const raw = localStorage.getItem(key);
+      if (raw === null) continue;
+      try {journals[name] = JSON.parse(raw);} catch (_) {journals[name] = raw;}
+    }
     try {
-      const p = JSON.parse(raw);
-      const habits = Array.isArray(p?.habits) ? p.habits : (Array.isArray(p?.core?.habits) ? p.core.habits : []);
-      return {habits: habits.length, days: habits.reduce((sum, h) => sum + Object.keys(h?.completions || {}).length, 0)};
-    } catch (_) {return {habits: 0, days: 0};}
+      localStorage.setItem(this.NEWER_KEY, JSON.stringify({format: this.FORMAT, keptAt: new Date().toISOString(), core, journals}));
+      return true;
+    } catch (_) {return false;}
+  },
+  retained() {
+    try {
+      const raw = localStorage.getItem(this.NEWER_KEY);
+      if (raw === null) return null;
+      const held = JSON.parse(raw);
+      return held && held.core && typeof held.core === 'object' ? held : null;
+    } catch (_) {return null;}
+  },
+  count(held) {
+    const habits = Array.isArray(held?.core?.habits) ? held.core.habits : (Array.isArray(held?.habits) ? held.habits : []);
+    return {habits: habits.length, days: habits.reduce((sum, h) => sum + Object.keys(h?.completions || {}).length, 0)};
   },
   version(p) {
     const v = Number(p?.core?.schemaVersion ?? p?.schemaVersion ?? p?.version);
@@ -7772,19 +7808,19 @@ const Recovery = {
   panel() {
     const main = document.getElementById('main-content');
     if (!main || document.getElementById('recoveryPanel')) return;
-    const now = this.count(this.newerRaw());
+    const held = this.retained();
+    const now = this.count(held);
     const box = document.createElement('section');
     box.className = 'panel';
     box.id = 'recoveryPanel';
     box.setAttribute('role', 'region');
     box.setAttribute('aria-label', 'استرجاع البيانات');
     box.innerHTML = `<b>بياناتك من إصدار أحدث</b>
-      <p id="recoveryHeld">على هذا الجهاز ${UI.ar ? UI.ar(now.habits) : now.habits} عادة و${now.days} يوم مسجّل من إصدار أحدث، ولم تُمسّ. هذا إصدار الاسترجاع 1.0.32.</p>
-      <p>يمكنك تصدير بيانات الإصدار الأحدث كما هي للقراءة فقط، أو استعادة نسخة احتياطية أقدم أخذتها من 1.0.30. الاستعادة تحفظ نسخة كاملة من بيانات الإصدار الأحدث على هذا الجهاز قبل أي كتابة.</p>
+      <p id="recoveryHeld">على هذا الجهاز ${now.habits} عادة و${now.days} يوم مسجّل من إصدار أحدث، ولم تُمسّ. هذا إصدار الاسترجاع 1.0.32.</p>
+      <p>يمكنك تصدير بيانات الإصدار الأحدث كما هي للقراءة فقط، أو استعادة نسخة احتياطية أقدم أخذتها من 1.0.30. الاستعادة تحفظ نسخة كاملة من بيانات الإصدار الأحدث — العادات والسجلات الأربعة — على هذا الجهاز قبل أي كتابة.</p>
       <div class="chip-row">
         <button type="button" class="chip" id="recoveryExportNewer">تصدير بيانات الإصدار الأحدث</button>
         <button type="button" class="chip plan-chip" id="recoveryPick">استعادة نسخة أقدم…</button>
-        <button type="button" class="chip" id="recoveryBringNewer">إرجاع بيانات الإصدار الأحدث</button>
       </div>
       <input type="file" id="recoveryFile" accept=".json,application/json" style="display:none">
       <p id="recoveryStatus" role="status"></p>`;
@@ -7792,7 +7828,25 @@ const Recovery = {
     box.querySelector('#recoveryExportNewer').addEventListener('click', () => this.exportNewer());
     box.querySelector('#recoveryPick').addEventListener('click', () => box.querySelector('#recoveryFile').click());
     box.querySelector('#recoveryFile').addEventListener('change', e => this.read(e.target));
-    box.querySelector('#recoveryBringNewer').addEventListener('click', () => this.bringNewer());
+  },
+  // Reachable for as long as the copy exists, including after a restore, so a
+  // restore is never a one-way door.
+  row() {
+    const section = document.getElementById('settingsBackup');
+    if (!section || document.getElementById('recoveryHeldRow')) return;
+    const held = this.retained();
+    if (!held) return;
+    const now = this.count(held);
+    const row = document.createElement('div');
+    row.className = 'settings-row';
+    row.id = 'recoveryHeldRow';
+    row.innerHTML = `<div class="settings-row-left"><div><span class="settings-row-label">نسخة الإصدار الأحدث محفوظة</span><div class="field-hint" id="recoveryHeldNote">${now.habits} عادة و${now.days} يوم مسجّل. يمكنك إرجاعها أو حذفها بعد تصديرها.</div></div></div>
+      <div class="chip-row"><button type="button" class="chip" id="recoveryBringBack">إرجاع بيانات الإصدار الأحدث</button><button type="button" class="chip" id="recoveryForget">حذف النسخة المحفوظة</button></div>`;
+    const anchor = document.getElementById('importRow');
+    if (anchor?.parentNode) anchor.parentNode.insertBefore(row, anchor);
+    else section.append(row);
+    row.querySelector('#recoveryBringBack').addEventListener('click', () => this.bringNewer());
+    row.querySelector('#recoveryForget').addEventListener('click', () => this.forget());
   },
   status(text) {
     const el = document.getElementById('recoveryStatus');
@@ -7808,9 +7862,9 @@ const Recovery = {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   },
   exportNewer() {
-    const raw = this.newerRaw();
-    if (raw === null) {this.status('لا توجد نسخة محفوظة لتصديرها.'); return;}
-    this.download(raw, `habits-newer-${DateUtils.todayStr()}.json`);
+    const held = this.retained();
+    if (!held) {this.status('لا توجد نسخة محفوظة لتصديرها.'); return;}
+    this.download(JSON.stringify({format: this.BACKUP, core: held.core, journals: held.journals || {}}), `habits-newer-${DateUtils.todayStr()}.json`);
     this.status('تم تصدير بيانات الإصدار الأحدث كما هي.');
   },
   async read(input) {
@@ -7832,7 +7886,7 @@ const Recovery = {
     }
   },
   confirm(payload, habits) {
-    const held = this.count(this.newerRaw());
+    const held = this.count(this.retained());
     const days = habits.reduce((sum, h) => sum + Object.keys(h?.completions || {}).length, 0);
     const dialog = document.createElement('dialog');
     dialog.id = 'recoveryConfirm';
@@ -7841,7 +7895,7 @@ const Recovery = {
         <div><dt>في الملف</dt><dd>${habits.length} عادة، ${days} يوم مسجّل</dd></div>
         <div><dt>البيانات الحالية</dt><dd>${held.habits} عادة، ${held.days} يوم مسجّل</dd></div>
       </dl>
-      <p role="alert">الاستعادة تستبدل البيانات المعروضة الآن ببيانات الملف. سنحفظ نسخة كاملة من بيانات الإصدار الأحدث على هذا الجهاز أولاً، ويمكنك تصديرها بعد ذلك.</p>
+      <p role="alert">الاستعادة تستبدل البيانات المعروضة الآن ببيانات الملف. سنحفظ نسخة كاملة من بيانات الإصدار الأحدث — العادات والسجلات الأربعة — على هذا الجهاز أولاً، ويمكنك إرجاعها من الإعدادات بعد ذلك.</p>
       <div class="chip-row"><button type="button" class="chip" id="recoveryCancel">إلغاء</button><button type="button" class="chip plan-chip" id="recoveryGo">استعادة الآن</button></div>
       <p id="recoveryConfirmStatus" role="status"></p>`;
     document.body.append(dialog);
@@ -7874,14 +7928,38 @@ const Recovery = {
     Notifications.scheduleAll();
     UI.render();
     document.getElementById('recoveryPanel')?.remove();
-    UI.toast('تم استرجاع نسختك. بيانات الإصدار الأحدث محفوظة على هذا الجهاز.', 'success');
+    this.row();
+    UI.toast('تم استرجاع نسختك. بيانات الإصدار الأحدث محفوظة ويمكنك إرجاعها من الإعدادات.', 'success');
   },
   bringNewer() {
-    const raw = this.newerRaw();
-    if (raw === null) {this.status('لا توجد نسخة محفوظة للإرجاع.'); return;}
-    localStorage.setItem(STORAGE_KEY, raw);
+    const held = this.retained();
+    if (!held) return;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(held.core));
+    for (const [name, key] of Object.entries(ReleaseData.journalKeys())) {
+      if (held.journals?.[name] !== undefined) localStorage.setItem(key, JSON.stringify(held.journals[name]));
+    }
     Storage._locked = false;
     location.reload();
+  },
+  forget() {
+    const held = this.retained();
+    if (!held) return;
+    const dialog = document.createElement('dialog');
+    dialog.id = 'recoveryForgetConfirm';
+    const now = this.count(held);
+    dialog.innerHTML = `<h2>حذف النسخة المحفوظة</h2>
+      <p role="alert">ستُحذف نسخة الإصدار الأحدث (${now.habits} عادة، ${now.days} يوم مسجّل) من هذا الجهاز نهائيًا. صدّرها أولًا إن كنت تحتاجها.</p>
+      <div class="chip-row"><button type="button" class="chip" id="recoveryForgetCancel">إلغاء</button><button type="button" class="chip plan-chip" id="recoveryForgetGo">حذف</button></div>`;
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.querySelector('#recoveryForgetCancel').addEventListener('click', () => {dialog.close(); dialog.remove();});
+    dialog.querySelector('#recoveryForgetGo').addEventListener('click', () => {
+      try {localStorage.removeItem(this.NEWER_KEY);} catch (_) {}
+      document.getElementById('recoveryHeldRow')?.remove();
+      dialog.close();
+      dialog.remove();
+      UI.toast('حُذفت النسخة المحفوظة.', 'success');
+    });
   }
 };
 const Events = {
@@ -8697,7 +8775,7 @@ window.addEventListener('DOMContentLoaded', function() {
   (function(){ const mq = window.matchMedia('(orientation: landscape) and (max-height: 500px)'); let last = 0; const top = () => Math.max(document.body.scrollTop, window.scrollY, document.scrollingElement ? document.scrollingElement.scrollTop : 0); const on = () => { if (!mq.matches) { document.body.classList.remove('header-hidden'); return; } const y = top(); if (y > 60 && y > last + 4) document.body.classList.add('header-hidden'); else if (y < last - 4 || y <= 60) document.body.classList.remove('header-hidden'); last = y; }; document.addEventListener('scroll', on, {passive:true, capture:true}); mq.addEventListener?.('change', on); document.addEventListener('focusin', e => { if (e.target.closest?.('.header')) document.body.classList.remove('header-hidden'); }); })();
   (function(){ const hd=document.querySelector('.header'); if(!hd) return; const set=()=>document.documentElement.style.setProperty('--header-h', Math.ceil(hd.getBoundingClientRect().height)+8+'px'); set(); if (window.ResizeObserver) new ResizeObserver(set).observe(hd); window.addEventListener('resize', set); })();
   UI.render();
-  if (Storage._locked) Recovery.start();
+  Recovery.start();
   UI.restoreDrafts();
   Notifications.scheduleAll();
   // Only the Phase 6 loopback proof registers a local offline worker.
