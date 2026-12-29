@@ -1012,7 +1012,9 @@ const Storage = {
     const ach = Array.isArray(data.unlockedAchievements)
       ? data.unlockedAchievements.map(id => ACHIEVEMENT_ID_FIX[id] || id)
       : [];
-    return {habits,unlockedAchievements:ach,moods:data.moods,reviews:data.reviews,...(STABILIZE_OPT_IN?{settings:data.settings}:{}),schemaVersion:SCHEMA_VERSION,fromVersion};
+    return {habits,unlockedAchievements:ach,moods:data.moods,reviews:data.reviews,
+      dayNotes:data.dayNotes,archive:data.archive,domains:data.domains,deleted:data.deleted,
+      ...(STABILIZE_OPT_IN?{settings:data.settings}:{}),schemaVersion:SCHEMA_VERSION,fromVersion};
   },
   // بيانات عامة غير مرتبطة بعادة معينة (المزاج والمراجعات): مصدر واحد للحفظ والتصدير والمزامنة
   // بيانات إضافية تُحفظ وتُصدَّر وتتزامن. الإعدادات (الثيم والأصوات) تتبع صاحبها لتلفون جديد. الرقم السري محلي ولا يدخل هنا
@@ -1072,7 +1074,10 @@ const Storage = {
       if (!prev) {map.set(id, next); continue;}
       // The revision decides, not the clock: a device whose clock is behind can
       // still record a restore that beats every marker either side has seen.
-      const newer = rev !== prev.rev ? rev > prev.rev : at !== prev.at ? at > prev.at : revived && !prev.revived;
+      // At equal revisions a restore beats a delete, deterministically: a clock
+      // that runs fast or slow can never win the tie, so the outcome does not
+      // depend on whose device stamped it.
+      const newer = rev !== prev.rev ? rev > prev.rev : (revived && !prev.revived) ? true : (!revived && prev.revived) ? false : at > prev.at;
       if (newer) map.set(id, next);
       else if (rev === prev.rev && at === prev.at && revived && !prev.revived) prev.revived = true;
     }
@@ -1864,7 +1869,15 @@ const Habits = {
   // achievements and the backup files the user already holds are untouched.
   purge(id) {
     const habit=this.getById(id);
-    if (!habit) return false;
+    if (!habit) {
+      // Already archived: the record is the archive entry, so a permanent delete
+      // removes that and leaves the same marker.
+      if (!HabitArchive.has(id)) return false;
+      State.archive=State.archive.filter(e=>e.id!==id);
+      State.deleted=[...Storage.markers(State.deleted).filter(x=>x.id!==id),{id, at:Date.now(), rev:Storage.nextRev(State.deleted)}].slice(-200);
+      if (Storage.saveNow()) {this.purgeJournals(id); return true;}
+      return false;
+    }
     const previous=State.habits, previousArchive=State.archive, previousDeleted=State.deleted;
     State.habits=previous.filter(h=>h.id!==id);
     HabitArchive.remove(id);
@@ -3226,7 +3239,12 @@ const ReleaseData = {
     const v=Number(core.schemaVersion || core.version);
     if (!Number.isInteger(v) || v<1 || v>SCHEMA_VERSION) throw Error('version');
     if ('unlockedAchievements' in core && !Array.isArray(core.unlockedAchievements)) throw Error('achievements');
-    const result={format:this.format,core:{schemaVersion:SCHEMA_VERSION,habits:core.habits,unlockedAchievements:[...new Set((core.unlockedAchievements || []).filter(s=>typeof s==='string').map(s=>ACHIEVEMENT_ID_FIX[s] || s))].sort(),moods:core.moods || {},reviews:core.reviews || {},dayNotes:core.dayNotes || {},archive:core.archive || [],domains:core.domains || [],deleted:core.deleted || [],settings:core.settings || {}},journals:{}};
+    const notes={};
+    if (this.object(core.dayNotes)) for (const [k,v] of Object.entries(core.dayNotes)) {
+      const text=typeof v==='string'?v.trim():'';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && text) notes[k]=text.slice(0,DAY_NOTE_MAX);
+    }
+    const result={format:this.format,core:{schemaVersion:SCHEMA_VERSION,habits:core.habits,unlockedAchievements:[...new Set((core.unlockedAchievements || []).filter(s=>typeof s==='string').map(s=>ACHIEVEMENT_ID_FIX[s] || s))].sort(),moods:core.moods || {},reviews:core.reviews || {},dayNotes:notes,archive:core.archive || [],domains:core.domains || [],deleted:core.deleted || [],settings:core.settings || {}},journals:{}};
     if (![result.core.moods,result.core.reviews,result.core.settings,result.core.dayNotes].every(v=>this.object(v)) || !Array.isArray(result.core.archive) || !Array.isArray(result.core.domains) || !Array.isArray(result.core.deleted)) throw Error('extras');
     if (native && Object.keys(this.journalKeys()).some(k=>!Object.hasOwn(journals,k))) throw Error('journals');
     for (const k of Object.keys(this.journalKeys())) {
@@ -3341,9 +3359,9 @@ const ReleaseData = {
     // A permanent delete is a decision, not a value: an id in either deletion
     // list removes the habit from the merged profile, so a sync can never bring
     // it back, with or without a common ancestor.
-    const markers=this.mergedMarkers(local?.core?.deleted,remote?.core?.deleted);
+    const markers=Storage.mergedMarkers(local?.core?.deleted,remote?.core?.deleted);
     candidate.core.deleted=markers;
-    const gone=this.goneIds(markers);
+    const gone=Storage.goneIds(markers);
     candidate.core.habits=(candidate.core.habits||[]).filter(h=>!gone.includes(h?.id));
     return {candidate,conflicts};
   },
@@ -3475,15 +3493,15 @@ const ReleaseData = {
     // user deliberately restores is not a sync path, so it keeps whatever that
     // file holds.
     if (mode==='sync' || mode==='cloud-read') {
-      const markers=this.mergedMarkers(before.core.deleted,candidate.core.deleted);
+      const markers=Storage.mergedMarkers(before.core.deleted,candidate.core.deleted);
       candidate.core.deleted=markers;
-      const gone=this.goneIds(markers);
+      const gone=Storage.goneIds(markers);
       candidate.core.habits=(candidate.core.habits||[]).filter(h=>!gone.includes(h?.id));
     } else {
       // A file the user deliberately restores is not a sync path: it keeps what
       // the file holds, and the preview names the habits that were permanently
       // deleted after that file was made, because they will come back.
-      const gone=new Set(this.goneIds(before.core.deleted));
+      const gone=new Set(Storage.goneIds(before.core.deleted));
       this.stagedReturned=(candidate.core.habits||[]).filter(h=>gone.has(h.id)).map(h=>h.id);
     }
     if (mode==='migration'||mode==='device-migration') candidate.journals=structuredClone(before.journals);
@@ -3581,7 +3599,6 @@ const ReleaseData = {
           const at=Date.now();
           const revived=stage.returned.map(id=>({id, at, rev:Storage.nextRev(stage.before.core.deleted, stage.candidate.core.deleted), revived:true}));
           stage.candidate.core.deleted=Storage.mergedMarkers(stage.candidate.core.deleted,revived);
-          if (stage.before.core) stage.before.core.deleted=Storage.mergedMarkers(stage.before.core.deleted,revived);
         }
         if(stage.mode==='cloud-read')await window.HabitsReleaseSync.confirmRead(stage.peer,verifyLocal);
         if(stage.oldLocal&&!window.HabitsReleaseSync.sameLocal(stage.oldLocal))throw Error('stale');
@@ -9149,16 +9166,17 @@ window.addEventListener('DOMContentLoaded', function() {
   // test can drive the real function without a live sync key.
   if (window.__habitsPhase4Fixture === true) {
     window.__habitsPhase4 = {
-      snapshot: () => Storage.snapshot(),
-      text: rec => Storage.text(rec),
-      parse: text => Storage.parse(text),
-      apply: (before, next) => Storage.apply(before, next),
-      merge: (local, remote, ancestor) => Storage.merge(local, remote, ancestor),
+      snapshot: () => ReleaseData.snapshot(),
+      text: rec => ReleaseData.text(rec),
+      parse: text => ReleaseData.parse(text),
+      apply: (before, next) => ReleaseData.apply(before, next),
+      merge: (local, remote, ancestor) => ReleaseData.merge(local, remote, ancestor),
       markers: list => Storage.markers(list),
       goneIds: list => Storage.goneIds(list),
       state: () => ({habits: State.habits.map(h => h.id), deleted: State.deleted, archive: State.archive.map(a => a.id), domains: State.domains, dayNotes: State.dayNotes}),
       purge: id => Habits.purge(id),
-      archive: id => Habits.delete(id)
+      archive: id => Habits.delete(id),
+      validateFile: raw => {try {ReleaseData.validate(raw); return 'ok';} catch (e) {return e.message;}}
     };
   }
   window.__booted = true;

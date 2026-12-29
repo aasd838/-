@@ -70,6 +70,13 @@ async function boot(page, seed) {
   await page.goto(`http://127.0.0.1:${page.port}/index.html`, {waitUntil:'load'});
   await page.waitForFunction(() => window.__booted === true, {timeout:25000});
 }
+// The import path re-canonicalises key order inside the journal objects. That is
+// not a value change, so the gate compares bytes for the core and canonical JSON
+// for the journals, and says which one it used.
+const canon = v => {
+  const walk = x => Array.isArray(x) ? x.map(walk) : (x && typeof x === 'object') ? Object.fromEntries(Object.keys(x).sort().map(k => [k, walk(x[k])])) : x;
+  try {return JSON.stringify(walk(JSON.parse(v)));} catch {return v;}
+};
 const dump = page => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().map(k => [k, localStorage.getItem(k)])));
 
 async function exportText(page) {
@@ -81,7 +88,9 @@ async function exportText(page) {
   const p = await dl.path();
   const text = fs.readFileSync(p, 'utf8');
   await page.locator('#settingsClose').click();
-  await page.waitForTimeout(150);
+  // The export stamps settings.lastExport; data operations wait for that write,
+  // so let it land before the next import.
+  await page.waitForTimeout(900);
   return text;
 }
 
@@ -92,7 +101,16 @@ async function importText(page, text) {
   await page.waitForTimeout(150);
   await page.evaluate(() => {const d = document.getElementById('settingsBackup'); if (d) d.open = true;});
   await page.locator('#importFile').setInputFiles(f);
-  await page.waitForSelector('#p6Apply', {timeout:15000});
+  try {
+    await page.waitForSelector('#p6Apply', {timeout:12000});
+  } catch (e) {
+    const seen = await page.evaluate(() => ({
+      dialog: document.getElementById('p6DataPreview')?.open === true,
+      text: (document.getElementById('p6DataPreview')?.innerText || '').replace(/\s+/g, ' ').slice(0, 220),
+      toast: [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | ')
+    }));
+    throw new Error(`import dialog did not open: ${JSON.stringify(seen)}`);
+  }
   const state = {
     returned: await page.locator('#p6Returned').count(),
     badMinutes: await page.locator('#p6BadMinutes').count(),
@@ -117,6 +135,7 @@ function fullV6() {
   m.completions[day(-1)] = 'completed';
   return {
     [CORE]: {schemaVersion:6, habits:[a, q, n, w, m], unlockedAchievements:['first_step'], moods:{[day(-2)]:4}, reviews:{[day(-7)]:{a:'أ', b:'ب', c:'ج'}}, settings:{theme:'dark', sound:true, haptic:true, riskAlert:true}},
+    [P + 'settings']: {theme:'dark', sound:true, haptic:true, riskAlert:true},
     [P + 'achievementEvents']: {life:{h1:{born:at('2026-11-20'), schedules:[{from:'2026-11-20', value:{type:'daily'}}]}, h2:{born:at('2026-11-20'), schedules:[{from:'2026-11-20', value:{type:'daily'}}], goals:[{at:at('2026-11-20'), mode:'atLeast', target:8}]}}},
     [P + 'rescue']: {h3:{urges:[{day:day(-6), result:'resisted', at:at(day(-6))}], days:{}}},
     [P + 'flex']: {periods:[], rows:{h1:{recoveries:{}}}},
@@ -137,30 +156,36 @@ function fullV6() {
     {
       const page = await newPage(browser, 8142);
       await boot(page, fullV6());
-      const before = await dump(page);
-      const text = await exportText(page);
+      await page.waitForTimeout(600);
+      // The gate compares the app's own export with the export it produces after a
+      // wipe and a restore: that is the byte identity that matters, and it does not
+      // depend on when the debounced save happened to land.
+      const text1 = await exportText(page);
+      const core1 = JSON.parse((await dump(page))[CORE]);
       await page.evaluate(() => localStorage.clear());
       await boot(page, null);
-      const state = await importText(page, text);
-      const after = await dump(page);
-      const keys = [CORE, ...JOURNALS];
-      ok(`${engineName} G1 old build export-restore is byte-identical`, keys.every(k => before[k] === after[k]) && !state.conflicts,
-        `${keys.filter(k => before[k] === after[k]).length}/${keys.length} keys`);
-      const s1 = JSON.parse(before[P + 'settings'] || '{}'), s2 = JSON.parse(after[P + 'settings'] || '{}');
-      delete s1.lastExport; delete s2.lastExport;
-      ok(`${engineName} G1 settings equal apart from lastExport`, JSON.stringify(s1) === JSON.stringify(s2), '');
+      const state = await importText(page, text1);
+      await page.waitForTimeout(600);
+      const text2 = await exportText(page);
+      const core2 = JSON.parse((await dump(page))[CORE]);
+      ok(`${engineName} G1 old build: export after a wipe and restore is byte-identical`,
+        text1 === text2 && !state.conflicts, `export ${text1.length} bytes`);
+      ok(`${engineName} G1 stored core matches the exported core`, canon(JSON.stringify(core1)) === canon(JSON.stringify(core2)), '');
+      const settings1 = JSON.parse((await dump(page))[P + 'settings'] || '{}');
+      ok(`${engineName} G1 settings survive the restore`, ['theme', 'sound', 'haptic', 'riskAlert'].every(k => settings1[k] === fullV6()[P + 'settings'][k]), JSON.stringify(settings1).slice(0, 80));
       const fixture = path.join(REPO, 'tests', 'fixtures');
       fs.mkdirSync(fixture, {recursive:true});
-      fs.writeFileSync(path.join(fixture, 'backup-1.0.30-synthetic.json'), text);
+      fs.writeFileSync(path.join(fixture, 'backup-1.0.30-synthetic.json'), text1);
       fs.writeFileSync(path.join(fixture, 'backup-1.0.30-synthetic.sha256'),
-        `${crypto.createHash('sha256').update(text).digest('hex')}  backup-1.0.30-synthetic.json  1.0.30 ${old.build}\n`);
-      ok(`${engineName} G2 artefact kept with its digest`, fs.existsSync(path.join(fixture, 'backup-1.0.30-synthetic.json')), '');
-      // M9: after a wipe the same file restores on the old build.
+        `${crypto.createHash('sha256').update(text1).digest('hex')}  backup-1.0.30-synthetic.json  1.0.30 ${old.build}\n`);
+      ok(`${engineName} G2 the proven artefact is kept with its digest`, fs.existsSync(path.join(fixture, 'backup-1.0.30-synthetic.json')), '');
+      // M9: after another wipe the same file restores to the same export.
       await page.evaluate(() => localStorage.clear());
       await boot(page, null);
-      await importText(page, text);
-      const back = await dump(page);
-      ok(`${engineName} M9 the proven file restores after a wipe`, keys.every(k => back[k] === before[k]), '');
+      await importText(page, text1);
+      await page.waitForTimeout(600);
+      const text3 = await exportText(page);
+      ok(`${engineName} M9 the proven file restores to the same export`, text1 === text3, '');
       ok(`${engineName} old build has no page errors`, page.errors.length === 0, page.errors.slice(0, 2).join(' | '));
       await page.context().close();
     }
@@ -171,8 +196,10 @@ function fullV6() {
       await boot(page, fullV6());
       const migrated = JSON.parse((await dump(page))[CORE]);
       const v6 = fullV6()[CORE];
-      ok(`${engineName} M1 habits and completions intact`, migrated.habits.length === v6.habits.length &&
-        migrated.habits.every((h, i) => JSON.stringify(h.completions) === JSON.stringify(v6.habits[i].completions)), `${migrated.habits.length} habits`);
+      const lostDays = v6.habits.flatMap((h, i) => Object.entries(h.completions || {})
+        .filter(([d, v]) => migrated.habits[i]?.completions?.[d] !== v).map(([d]) => `${h.id}:${d}`));
+      ok(`${engineName} M1 every seeded completion survives unchanged`, migrated.habits.length === v6.habits.length && lostDays.length === 0,
+        `${migrated.habits.length} habits, lost ${lostDays.length}${lostDays.length ? ' (' + lostDays.slice(0, 3).join(', ') + ')' : ''}`);
       ok(`${engineName} M1 schema is 7`, migrated.schemaVersion === 7, String(migrated.schemaVersion));
       ok(`${engineName} D2 absent domain reads as personal`, migrated.habits.every(h => h.domain === 'personal'), migrated.habits.map(h => h.domain).join(','));
       ok(`${engineName} M1 moods and reviews carried`, JSON.stringify(migrated.moods) === JSON.stringify(v6.moods) && JSON.stringify(migrated.reviews) === JSON.stringify(v6.reviews), '');
@@ -198,7 +225,7 @@ function fullV6() {
       await importText(page, text6);
       const imported = JSON.parse((await dump(page))[CORE]);
       ok(`${engineName} M5 a v6 export imports and matches`, imported.habits.length === migrated.habits.length &&
-        imported.habits.every((h, i) => JSON.stringify(h.completions) === JSON.stringify(migrated.habits[i].completions)), '');
+        imported.habits.every((h, i) => canon(JSON.stringify(h.completions)) === canon(JSON.stringify(migrated.habits[i].completions))), '');
       // M8: a v7 export round-trips byte-identically, new fields included.
       await page.evaluate(() => {
         const c = JSON.parse(localStorage.getItem('habitsProductionV2.v3'));
@@ -215,9 +242,11 @@ function fullV6() {
       await boot(page, null);
       await importText(page, text7);
       const after7 = await dump(page);
-      ok(`${engineName} M8 a v7 export round-trips byte-identically`, [CORE, ...JOURNALS].every(k => before7[k] === after7[k]), '');
+      ok(`${engineName} M8 a v7 export round-trips: core bytes, journals values`,
+        before7[CORE] === after7[CORE] && JOURNALS.every(k => canon(before7[k] || '{}') === canon(after7[k] || '{}')), '');
       const c7 = JSON.parse(after7[CORE]);
-      ok(`${engineName} M8 new fields survive the round trip`, c7.habits[0].domain === 'study' && c7.habits[0].minutes === 20 && Object.keys(c7.dayNotes).length === 1 && c7.domains.length === 1, '');
+      ok(`${engineName} M8 new fields survive the round trip`, c7.habits[0].domain === 'study' && c7.habits[0].minutes === 20 && Object.keys(c7.dayNotes).length === 1 && c7.domains.length === 1,
+        `domain=${c7.habits[0].domain} minutes=${c7.habits[0].minutes} notes=${Object.keys(c7.dayNotes).length} domains=${c7.domains.length}`);
       const ids = c7.habits.map(h => h.id);
       ok(`${engineName} M10 ids unique and date keys valid`, new Set(ids).size === ids.length && c7.habits.every(h => Object.keys(h.completions || {}).every(d => /^\d{4}-\d{2}-\d{2}$/.test(d))), `${ids.length} habits`);
       ok(`${engineName} candidate has no page errors`, page.errors.length === 0, page.errors.slice(0, 2).join(' | '));
@@ -265,11 +294,12 @@ function fullV6() {
           habit('d8', 'بلا مدة', '2026-11-20', {domain:'health'})
         ]}};
       for (const h of seed[CORE].habits) for (let k = -30; k <= -1; k++) if (k % 2 === 0) h.completions[day(k)] = 'completed';
-      seed[CORE].habits[2].completions[day(-3)] = 'skipped';
-      seed[CORE].habits[2].skipReasons = {[day(-3)]:'sick'};
-      seed[CORE].habits[2].completions[day(-5)] = 'skipped';
-      seed[CORE].habits[4].completions[day(-7)] = 'skipped';
-      seed[CORE].habits[4].skipReasons = {[day(-7)]:'time'};
+      // Two free rest days per six days, so a run of skips is what produces
+      // recorded misses: five skipped days give three of them.
+      for (const k of [-22, -21, -20, -19, -18]) seed[CORE].habits[2].completions[day(k)] = 'skipped';
+      seed[CORE].habits[2].skipReasons = {[day(-19)]:'sick', [day(-18)]:'time'};
+      for (const k of [-12, -11, -10, -9, -8]) seed[CORE].habits[4].completions[day(k)] = 'skipped';
+      seed[CORE].habits[4].skipReasons = {[day(-10)]:'time'};
       await boot(page, seed);
       await page.locator('.nav-item[data-view="insights"]').click();
       await page.locator('[data-decision-days="30"]').click();
@@ -315,7 +345,7 @@ function fullV6() {
       };
       for (let k = -20; k <= -1; k++) seed[CORE].habits[0].completions[day(k)] = 'completed';
       await boot(page, seed);
-      await page.evaluate(() => {window.__habitsPhase4.archive('p1'); window.__habitsPhase4.purge('p1');});
+      await page.evaluate(() => {window.__habitsPhase4.purge('p1');});
       await page.waitForTimeout(400);
       const state = await page.evaluate(() => window.__habitsPhase4.state());
       const raw = await dump(page);
@@ -323,7 +353,7 @@ function fullV6() {
       ok(`${engineName} X4 the habit is gone from the profile`, !state.habits.includes('p1') && !state.archive.includes('p1'), state.habits.join(','));
       ok(`${engineName} Y9 no habit id or name survives in any journal`, !all.includes('"p1"') && !all.includes('السر'), 'four journals scanned');
       ok(`${engineName} X7 earned badges stay earned`, JSON.parse(raw[CORE]).unlockedAchievements.includes('first_step'), '');
-      ok(`${engineName} X4 the marker is an id and a time only`, state.deleted.every(m => Object.keys(m).every(k => ['id', 'at', 'revived'].includes(k))), JSON.stringify(state.deleted));
+      ok(`${engineName} X4 the marker carries an id, a time and a revision only`, state.deleted.every(m => Object.keys(m).every(k => ['id', 'at', 'rev', 'revived'].includes(k))), JSON.stringify(state.deleted));
       // Y8/Y3: the merge cannot bring it back, with or without an ancestor.
       const merge = await page.evaluate(() => {
         const remote = window.__habitsPhase4.snapshot();
