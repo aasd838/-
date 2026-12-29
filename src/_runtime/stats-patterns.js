@@ -161,15 +161,22 @@ const StatsPatterns = {
       }
     }
     const ready=periods.filter(p=>p.enough);
-    // The long view: the 90 days before the earliest ended period against the
-    // 90 after it, for the same habits, as a direction rather than a cause.
+    // Oldest first, so the list reads in the order it happened and the direction
+    // below always describes the earliest qualifying period.
+    ready.sort((a,b)=>(a.from<b.from?-1:a.from>b.from?1:0));
+    // The long view: the 90 days before the earliest ended period against the 90
+    // after it, for that period's habit, as a direction rather than a cause. With
+    // more than one qualifying period the figure describes the earliest and the
+    // screen names it; the windows are never merged, because two periods close
+    // together would count the same days twice.
     let direction=null;
     if (ready.length) {
       const p=ready[0], habit=model.byHabit.get(p.habit);
       const side=(a,b)=>{let scheduled=0,done=0;for(const d of [...habit.records.keys()]){if(d<a||d>b)continue;const st=habit.records.get(d).state;if(st==='unknown'||st==='rest')continue;scheduled++;if(this.done(st))done++;}return scheduled?{scheduled,done,pct:Math.round(done/scheduled*100)}:{scheduled,done,pct:null};};
       const before90=side(StatsDecision.shift(p.from,-90),StatsDecision.shift(p.from,-1));
       const after90=side(StatsDecision.shift(p.to,1),StatsDecision.shift(p.to,90));
-      if (before90.pct!==null && after90.pct!==null) direction={before:before90,after:after90,delta:after90.pct-before90.pct};
+      if (before90.pct!==null && after90.pct!==null) direction={habit:p.habit,name:p.name,kind:p.kind,from:p.from,to:p.to,ready:ready.length,
+        before:before90,after:after90,delta:after90.pct-before90.pct};
     }
     return {periods,ready:ready.length,enough:ready.length>0,need:this.PAUSE_MIN_SIDE,direction};
   }

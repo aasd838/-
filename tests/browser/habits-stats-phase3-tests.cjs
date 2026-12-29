@@ -126,7 +126,9 @@ async function run(engine,label){
   const block=(p,key)=>p.locator(`[data-pattern-block="${key}"]`).innerText().then(t=>t.replace(/\s+/g,' '));
   const storage=p=>p.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>!/\.statsRange$/.test(k)).sort()));
   const emit=s=>console.log(`${label} PASS ${s}`);
-  const shot=async(p,name)=>{if(label!=='Chromium')return;for(const b of await p.locator('.toast-close').all())await b.click().catch(()=>{});await p.waitForTimeout(100);await p.locator('[data-patterns]').screenshot({path:path.join(out,name+'.png')}).catch(()=>{});};
+  // Toasts sit over the section and arrive a moment after the view opens, so the
+  // dismissal runs twice with a pause between before the picture is taken.
+  const shot=async(p,name)=>{if(label!=='Chromium')return;for(let i=0;i<2;i++){for(const b of await p.locator('.toast-close').all())await b.click().catch(()=>{});await p.waitForTimeout(300);}await p.locator('[data-patterns]').screenshot({path:path.join(out,name+'.png')}).catch(()=>{});};
   try{
     // S1 the three mood buckets with their hand-derived figures.
     {
@@ -266,6 +268,39 @@ async function run(engine,label){
       const atRange=(t.match(/عند نهاية الفترة/g)||[]).length;
       assert.equal(atRange,1,`boundary breaks named ${atRange}`);
       await ctx.close();emit('S14 one range-end break is named once, and four returns carry the average');
+    }
+    // S15 a mood bucket with no recorded days is named as such, never dropped and
+    // never given a percentage: fifteen good days and nothing else.
+    {
+      const a=habit('zm','مزاج','2026-11-26'), moods={};
+      for(let n=-29;n<=-15;n++){const d=day(n);moods[d]=5;a.completions[d]='completed';}
+      const {p,ctx}=await setup({habits:[a],life:{zm:life(a)},moods});await nav(p);
+      const rows=await p.locator('[data-pattern-block="mood"] .pattern-list li').allInnerTexts();
+      assert.equal(rows.length,3,`mood rows ${rows.length}`);
+      const pick=w=>rows.find(t=>t.includes(w))||'';
+      const hard=pick('أيام صعبة'), normal=pick('أيام عادية'), good=pick('أيام جيدة');
+      assert.match(hard,/لا أيام مسجّلة/);assert.doesNotMatch(hard,/%/);
+      assert.match(normal,/لا أيام مسجّلة/);assert.doesNotMatch(normal,/%/);
+      assert.match(good,/١٠٠%/);assert.doesNotMatch(good,/لا أيام مسجّلة/);
+      assert.doesNotMatch(await block(p,'mood'),/NaN|undefined/);
+      await shot(p,'phase3-mood-empty');await ctx.close();emit('S15 a mood bucket with zero days says so and carries no percentage');
+    }
+    // S16 two qualifying ended periods: the 90-day direction names the exact
+    // period it describes and says how many qualify.
+    {
+      const h=habit('pd','إيقافان','2026-06-01',{pauses:[[day(-70),day(-66)],[day(-40),day(-36)]]});
+      const paused=new Set();
+      for(const [s,e] of [[-70,-66],[-40,-36]]) for(let n=s;n<=e;n++) paused.add(day(n));
+      for(let n=-89;n<=-1;n++){const d=day(n);if(!paused.has(d))h.completions[d]='completed';}
+      const {p,ctx}=await setup({habits:[h],life:{pd:life(h)},moods:{}});await nav(p,90);
+      const rows=await p.locator('[data-pattern-block="pauses"] .pattern-list li').allInnerTexts();
+      assert.equal(rows.length,2,`period rows ${rows.length}`);
+      const dir=await p.locator('[data-pattern-direction]').innerText();
+      const range=rows[0].match(/([٠-٩]{4}(?:-[٠-٩]{2}){2}) – ([٠-٩]{4}(?:-[٠-٩]{2}){2})/);
+      assert.ok(range,`period range not found in: ${rows[0]}`);
+      assert.ok(dir.includes(`${range[1]} – ${range[2]}`),`direction does not name the period it describes: ${dir}`);
+      assert.match(dir,/فترتان/);assert.match(dir,/أقدمها/);assert.match(dir,/إيقافان/);assert.match(dir,/%/);
+      await shot(p,'phase3-pauses-two');await ctx.close();emit('S16 with two qualifying periods the direction names the exact period and how many qualify');
     }
     assert.deepEqual(errors,[]);
   } finally {await browser.close();await new Promise(ok=>srv.close(ok));}

@@ -319,6 +319,7 @@
   dayCount(n) {return n===1?'يوم واحد':n===2?'يومان':n<=10?`${this.ar(n)} أيام`:`${this.ar(n)} يومًا`;},
   breakCount(n) {return n===1?'انقطاع واحد':n===2?'انقطاعان':n<=10?`${this.ar(n)} انقطاعات`:`${this.ar(n)} انقطاعًا`;},
   slipCount(n) {return n===1?'زلّة واحدة':n===2?'زلّتان':n<=10?`${this.ar(n)} زلّات`:`${this.ar(n)} زلّة`;},
+  periodCount(n) {return n===1?'فترة واحدة':n===2?'فترتان':n<=10?`${this.ar(n)} فترات`:`${this.ar(n)} فترة`;},
   decimal(n) {return this.ar(String(Math.round(n*10)/10).replace('.','٫'));},
   patternsCard(model) {
     const p=StatsPatterns.all(model);
@@ -338,7 +339,12 @@
   shortfall(text) {return `<p class="pattern-insufficient" data-pattern-insufficient>غير كافية: ${text}</p>`;},
   patternMood(m) {
     if (!m.enough) return this.patternBlock('mood','المزاج والإنجاز',this.shortfall(`أيام المزاج المسجّلة ${this.dayCount(m.days)} فقط، وتحتاج ${this.dayCount(m.need)}.`));
-    const row=(label,b)=>b.days?`<li><span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}%</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`:'';
+    // Every bucket is named, including one with no recorded days: a missing row
+    // reads as if the bucket did not exist, and a percentage there would be a
+    // number with no days behind it.
+    const row=(label,b)=>b.days===0
+      ? `<li data-mood-empty="true"><span>${label}</span><small>لا أيام مسجّلة بهذا المزاج</small></li>`
+      : `<li><span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}%</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`;
     return this.patternBlock('mood','المزاج والإنجاز',`<ul class="pattern-list">
       ${row('أيام صعبة (١–٢)',m.buckets.hard)}
       ${row('أيام عادية (٣)',m.buckets.normal)}
@@ -371,6 +377,9 @@
     if (!p.enough) return this.patternBlock('pauses','أثر التوقف',this.shortfall(`لا فترة منتهية بـ${this.dayCount(p.need)} مجدولة قبلها وبعدها داخل الفترة.`));
     const kinds={pause:'إيقاف مؤقت',freeze:'تجميد',leave:'إجازة'};
     const rows=p.periods.filter(x=>x.enough).map(x=>`<li><span>${escapeHtml(x.name)} · ${kinds[x.kind]||x.kind}</span><bdi>${this.arDate(x.from)} – ${this.arDate(x.to)}</bdi> <small>قبل <bdi>${this.ar(x.before.done)}</bdi> من ${this.ar(x.before.scheduled)} · بعد <bdi>${this.ar(x.after.done)}</bdi> من ${this.ar(x.after.scheduled)}</small></li>`).join('');
-    const dir=p.direction?`<p class="insight-note" data-pattern-direction>الاتجاه في ٩٠ يومًا: <bdi>${this.ar(p.direction.before.pct)}%</bdi> قبل الفترة و<bdi>${this.ar(p.direction.after.pct)}%</bdi> بعدها. وصفي لا سببي.</p>`:'';
+    // The direction describes one period by name, so it can never be read as a
+    // summary of several. When more than one period qualifies, it says how many
+    // and that this is the earliest.
+    const dir=p.direction?`<p class="insight-note" data-pattern-direction>الاتجاه في ٩٠ يومًا حول ${escapeHtml(p.direction.name)} · ${kinds[p.direction.kind]||p.direction.kind} <bdi>${this.arDate(p.direction.from)} – ${this.arDate(p.direction.to)}</bdi>: <bdi>${this.ar(p.direction.before.pct)}%</bdi> قبل الفترة و<bdi>${this.ar(p.direction.after.pct)}%</bdi> بعدها.${p.direction.ready>1?` الفترات المؤهلة ${this.periodCount(p.direction.ready)}، وهذه أقدمها.`:''} وصفي لا سببي.</p>`:'';
     return this.patternBlock('pauses','أثر التوقف',`<ul class="pattern-list">${rows}</ul>${dir}<p class="insight-note">أيام الإيقاف والإجازة محايدة: لا تُحسب إنجازًا ولا إخفاقًا.</p>`);
   },
