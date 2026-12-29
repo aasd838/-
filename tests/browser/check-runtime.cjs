@@ -102,6 +102,7 @@ const build=sw.match(/^const BUILD = "([^"]+)";/m)[1];
 const assets=JSON.parse(sw.match(/^const PRECACHE = (\[.*?\]);/m)[1]);
 const old=JSON.parse(sw.match(/^for \(const build of (\[.*?\])\)/m)[1]);
 assert.equal(build,current); assert.equal(assets.length,18); assert.equal(old.length,24);
+assert.ok(old.includes('release-ca4bcf3c03250900e23b'),'the installed 1.0.30 build stays in the worker bridge');
 assert.deepEqual(old.slice(0,14),[recoveryPins.build,prevActivePins.build,prevPrevPins.build,stage2Pins.build,r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding,activeBaseline]);
 assert.equal(newPins.build,current);
 assert.equal(newPins.version,'1.0.33');
