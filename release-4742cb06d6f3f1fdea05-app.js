@@ -6947,10 +6947,10 @@ const StatsPanel = {
     const ticks=Array.from({length:1+ceiling/step},(_,i)=>ceiling-step*i);
     return `<div class="decision-chart-key">عدد حالات العادات ${this.days===7?'لكل يوم':'لكل فترة'}</div>
       <div class="decision-chart" style="--decision-columns:${groups.length}">
-        <div class="decision-axis" aria-hidden="true">${ticks.map(n=>`<bdi>${n}</bdi>`).join('')}</div>
+        <div class="decision-axis" aria-hidden="true">${ticks.map(n=>`<bdi>${this.ar(n)}</bdi>`).join('')}</div>
         ${groups.map(g=>{
-          const desc=(g.from===g.to?g.from:`${g.from} إلى ${g.to}`)+': '+Object.entries(g.counts).filter(([k])=>k!=='none').map(([k,n])=>`${labels[k]} ${n}`).join('، ');
-          return `<div class="decision-column" role="img" aria-label="${escapeAttr(desc)}"><div class="decision-track" aria-hidden="true">${Object.entries(g.counts).filter(([,n])=>n>0).map(([k,n])=>`<span class="decision-swatch decision-${k}" style="height:${100*n/ceiling}%"></span>`).join('')}</div><div class="decision-tick" aria-hidden="true">${this.date(g.from,true)}${g.from!==g.to?`<br>${this.date(g.to,true)}`:''}${this.days===30 && g.length<7?`<small>${g.length===1?'يوم واحد':g.length===2?'يومان':`<bdi>${g.length}</bdi> أيام`}</small>`:''}</div></div>`;
+          const desc=(g.from===g.to?this.ar(g.from):`${this.ar(g.from)} إلى ${this.ar(g.to)}`)+': '+Object.entries(g.counts).filter(([k])=>k!=='none').map(([k,n])=>`${labels[k]} ${this.ar(n)}`).join('، ');
+          return `<div class="decision-column" role="img" aria-label="${escapeAttr(desc)}"><div class="decision-track" aria-hidden="true">${Object.entries(g.counts).filter(([,n])=>n>0).map(([k,n])=>`<span class="decision-swatch decision-${k}" style="height:${100*n/ceiling}%"></span>`).join('')}</div><div class="decision-tick" aria-hidden="true">${this.date(g.from,true)}${g.from!==g.to?`<br>${this.date(g.to,true)}`:''}${this.days===30 && g.length<7?`<small>${g.length===1?'يوم واحد':g.length===2?'يومان':`<bdi>${this.ar(g.length)}</bdi> أيام`}</small>`:''}</div></div>`;
         }).join('')}
       </div>`;
   },

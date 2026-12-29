@@ -81,7 +81,7 @@ async function run(engine,label){
     assert.equal(await p.locator('#openWeeklyReview').isVisible(),false);
     assert.match(await p.locator('.decision-review-note').textContent(),/المراجعة الأسبوعية في الرئيسية/);
     assert.equal(await p.locator('.decision-column').count(),7);
-    assert.match(await p.locator('.decision-column').first().getAttribute('aria-label'),new RegExp(day(-7)));
+    assert.match(await p.locator('.decision-column').first().getAttribute('aria-label'),new RegExp(ar(day(-7))));
     assert.ok(await p.locator('.decision-column').evaluateAll(els=>els[0].getBoundingClientRect().x>els.at(-1).getBoundingClientRect().x));
     await p.locator('[data-decision-numbers]').click();assert.equal(await p.locator('#decisionNumbers tbody tr').count(),7);
     await p.locator('[data-decision-numbers]').click();
