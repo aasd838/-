@@ -131,7 +131,7 @@ async function run(engine,label){
     assert.equal(await state(logTest.p,'placeholder',day(-5)),'none');
     await logTest.ctx.close();emit('legacy session placeholders do not create partial or timed evidence and undo removes aggregate complete');
     const {p,ctx}=await setup([legacy,l,m],{'at-least':pin(l),'at-most':pin(m)});await nav(p);
-    assert.deepEqual(await counts(p),['3','0','2','1','غير مثبت']);assert.equal(await p.locator('[data-decision-coverage]').count(),0);
+    assert.deepEqual(await counts(p),['3','0','2','1','غير مثبت']);assert.match(await p.locator('[data-decision-coverage]').textContent(),/تغطية جزئية/);
     await p.locator('#decisionHabit').selectOption('Legacy');
     assert.deepEqual(await p.locator('.decision-detail li').allTextContents(),['ثاني Z1','أول Aلا تسجيل مؤكد']);
     assert.match(await p.locator('[data-decision-unavailable]').textContent(),/4 من الأيام.*معروف: 3/);
@@ -176,7 +176,7 @@ async function run(engine,label){
     assert.match(await p.locator('.decision-weekly').textContent(),/سجّلت 1 من هدف 3 أيام/);
     assert.equal(await p.evaluate(()=>[...HabitsApp.readStatsDecision().byHabit.get('weekly').weeks.keys()].includes(HabitsApp.readStatsDecision().today)),false);
     assert.match(await p.locator('.decision-weekly').textContent(),/الأسبوع مفتوح، لا يدخل في الحصيلة؛ الهدف 3 أيام.*أسبوع جزئي/);
-    assert.equal(await p.locator('[data-decision-coverage]').count(),0);
+    assert.match(await p.locator('[data-decision-coverage]').textContent(),/تغطية جزئية/);
     assert.equal(await state(p,'pause',day(-7)),undefined);assert.equal(await state(p,'pause',day(-5)),undefined);assert.equal(await state(p,'pause',day(-4)),undefined);assert.equal(await state(p,'pause',day(-2)),undefined);assert.equal(await state(p,'pause',day(-1)),undefined);
     assert.equal(await state(p,'recover',day(-5)),'complete');assert.equal(await state(p,'recover',day(-4)),'mini');
     await p.locator('#decisionHabit').selectOption('recover');
