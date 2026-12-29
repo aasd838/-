@@ -99,7 +99,10 @@ async function run(browser, name) {
     const recorded = fs.readFileSync(DIGEST, 'utf8').trim().split(/\s+/)[0];
     const digest = require('node:crypto').createHash('sha256').update(pinned).digest('hex');
 
-    ok(`${name} R0 the build under test is the recovery build`, build === 'release-601a1df9320f3123ef3c', build);
+    ok(`${name} R0 the build under test is the recovery build`, build === 'release-92b873fd049c0a73c7b5', build);
+    const sw = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
+    ok(`${name} R0 the worker keeps the 1.0.31 build as a previous cache so an in-flight request still resolves`, /release-75c417d0d3c08b4d428a/.test(sw), '');
+    ok(`${name} R0 the recovery build announces itself, not the current version`, /إصدار استرجاع/.test(fs.readFileSync(path.join(REPO, `${build}-version.js`), 'utf8')), '');
     ok(`${name} R0 the pinned 1.0.30 artefact matches its digest`, recorded === digest, `${recorded.slice(0, 12)}/${digest.slice(0, 12)}`);
 
     await boot(z, {[CORE]: v7});
