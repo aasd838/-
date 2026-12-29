@@ -229,18 +229,22 @@ const StatsDecision = {
   overview(model, previous, options) {
     const names=(options && options.weekdayNames) || [];
     const rows=model.rows, dayOf=new Map();
-    const days=rows.map(r=>{const day={d:r.d,scheduled:0,done:0,unknown:0,neutral:r.neutral||0};dayOf.set(r.d,day);return day;});
+    // A minimized day is a real, recorded effort, but it is not a completed
+    // day: it stays out of the numerator and is counted on its own, exactly as
+    // the achievement ratio (adherence30) has always counted it.
+    const days=rows.map(r=>{const day={d:r.d,scheduled:0,done:0,mini:0,unknown:0,neutral:r.neutral||0};dayOf.set(r.d,day);return day;});
     for (const h of model.byHabit.values()) for (const [d,r] of h.records) {
       const day=dayOf.get(d);
       if (!day) continue;
       if (r.state==='unknown' || r.unproven) {day.unknown++;continue;}
       day.scheduled++;
-      if (r.state==='complete'||r.state==='mini') day.done++;
+      if (r.state==='complete') day.done++;
+      else if (r.state==='mini') day.mini++;
     }
-    const totals={scheduled:0,done:0,neutral:0,unknown:0};
+    const totals={scheduled:0,done:0,mini:0,neutral:0,unknown:0};
     const weekdays=Array.from({length:7},(_,i)=>({weekday:i,scheduled:0,done:0,pct:null}));
     for (const day of days) {
-      totals.scheduled+=day.scheduled;totals.done+=day.done;totals.neutral+=day.neutral;totals.unknown+=day.unknown;
+      totals.scheduled+=day.scheduled;totals.done+=day.done;totals.mini+=day.mini;totals.neutral+=day.neutral;totals.unknown+=day.unknown;
       const w=weekdays[DateUtils.parse(day.d).getDay()];
       w.scheduled+=day.scheduled;w.done+=day.done;
     }
@@ -278,7 +282,7 @@ const StatsDecision = {
     const sentence=this.sentence({scheduled:totals.scheduled,delta,best,perfect:perfectDays.length,names});
     return {from:model.from,to:this.shift(model.end,-1),days:model.days,rows,dayOf,
       counts,total:this.total(counts),unprovenDays,proven:!unprovenDays,
-      adherence:{done:totals.done,scheduled:totals.scheduled,pct:current,delta,prev:before?before.adherence:null},
+      adherence:{done:totals.done,scheduled:totals.scheduled,pct:current,delta,mini:totals.mini,prev:before?before.adherence:null},
       dailyScore:avgDaily,scoredDays:scored.length,perfect:{count:perfectDays.length,bestRun},perfectDays,
       weekdays,best,worst,weeks,neutral:{count:totals.neutral,share:totals.neutral+totals.scheduled?Math.round(totals.neutral/(totals.neutral+totals.scheduled)*100):0},
       gap:bestGap,comeback,sentence,enough};

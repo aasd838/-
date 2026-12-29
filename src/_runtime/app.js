@@ -7190,7 +7190,7 @@ const StatsEngine = {
     const last=o.rows.at(-1), lastDay=last?o.dayOf.get(last.d):null;
     const best=Habits.bestStreakAcross();
     return {from:o.from,to:o.to,days:o.days,rows:o.rows.map(r=>({d:r.d,counts:{...r.counts},neutral:r.neutral})),
-      counts:{...o.counts},adherence:{done:o.adherence.done,scheduled:o.adherence.scheduled,pct:o.adherence.pct,delta:o.adherence.delta,prev:o.adherence.prev?{done:o.adherence.prev.done,scheduled:o.adherence.prev.scheduled,pct:o.adherence.prev.pct}:null},
+      counts:{...o.counts},adherence:{done:o.adherence.done,scheduled:o.adherence.scheduled,mini:o.adherence.mini,pct:o.adherence.pct,delta:o.adherence.delta,prev:o.adherence.prev?{done:o.adherence.prev.done,scheduled:o.adherence.prev.scheduled,mini:o.adherence.prev.mini,pct:o.adherence.prev.pct}:null},
       coverage:{provenDays:o.days-o.unprovenDays,totalDays:o.days,proven:o.proven},
       avgDaily:o.dailyScore,scoredDays:o.scoredDays,perfectDays:o.perfect.count,perfectRun:o.perfect.bestRun,
       bestStreak:best.best,currentStreak:best.current,

@@ -233,8 +233,12 @@ async function run(engine,label){
       const o=await proj(p,{from:day(-5),to:day(-1)});
       const complete=o.counts.complete+o.counts.mini,partial=o.counts.partial+o.counts.fail,none=o.counts.none;
       assert.equal(complete+partial+none,o.counts.complete+o.counts.mini+o.counts.partial+o.counts.fail+o.counts.none);
-      assert.equal(o.adherence.scheduled,complete+o.counts.partial+o.counts.fail+none);
-      assert.equal(o.adherence.done,complete);
+      // Mini days are their own count: they stay out of the numerator, the same
+      // rule the achievement ratio uses.
+      assert.equal(o.adherence.scheduled,o.counts.complete+o.counts.mini+o.counts.partial+o.counts.fail+none);
+      assert.equal(o.adherence.done,o.counts.complete);
+      assert.equal(o.adherence.mini,1);
+      assert.match(await p.locator('#metricAdherence summary').innerText(),/أيام مصغّرة/);
       const dist=await p.locator('.decision-dist-key').innerText();
       assert.match(latin(dist),new RegExp(String(complete)));
       await shot(p,'phase1-f6-states');await ctx.close();emit('T10,T11 F6: five counters 1/0/1/1/2, honesty line, three-way bar sums to the scheduled habit-days');

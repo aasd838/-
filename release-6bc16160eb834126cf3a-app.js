@@ -6781,18 +6781,22 @@ const StatsDecision = {
   overview(model, previous, options) {
     const names=(options && options.weekdayNames) || [];
     const rows=model.rows, dayOf=new Map();
-    const days=rows.map(r=>{const day={d:r.d,scheduled:0,done:0,unknown:0,neutral:r.neutral||0};dayOf.set(r.d,day);return day;});
+    // A minimized day is a real, recorded effort, but it is not a completed
+    // day: it stays out of the numerator and is counted on its own, exactly as
+    // the achievement ratio (adherence30) has always counted it.
+    const days=rows.map(r=>{const day={d:r.d,scheduled:0,done:0,mini:0,unknown:0,neutral:r.neutral||0};dayOf.set(r.d,day);return day;});
     for (const h of model.byHabit.values()) for (const [d,r] of h.records) {
       const day=dayOf.get(d);
       if (!day) continue;
       if (r.state==='unknown' || r.unproven) {day.unknown++;continue;}
       day.scheduled++;
-      if (r.state==='complete'||r.state==='mini') day.done++;
+      if (r.state==='complete') day.done++;
+      else if (r.state==='mini') day.mini++;
     }
-    const totals={scheduled:0,done:0,neutral:0,unknown:0};
+    const totals={scheduled:0,done:0,mini:0,neutral:0,unknown:0};
     const weekdays=Array.from({length:7},(_,i)=>({weekday:i,scheduled:0,done:0,pct:null}));
     for (const day of days) {
-      totals.scheduled+=day.scheduled;totals.done+=day.done;totals.neutral+=day.neutral;totals.unknown+=day.unknown;
+      totals.scheduled+=day.scheduled;totals.done+=day.done;totals.mini+=day.mini;totals.neutral+=day.neutral;totals.unknown+=day.unknown;
       const w=weekdays[DateUtils.parse(day.d).getDay()];
       w.scheduled+=day.scheduled;w.done+=day.done;
     }
@@ -6830,7 +6834,7 @@ const StatsDecision = {
     const sentence=this.sentence({scheduled:totals.scheduled,delta,best,perfect:perfectDays.length,names});
     return {from:model.from,to:this.shift(model.end,-1),days:model.days,rows,dayOf,
       counts,total:this.total(counts),unprovenDays,proven:!unprovenDays,
-      adherence:{done:totals.done,scheduled:totals.scheduled,pct:current,delta,prev:before?before.adherence:null},
+      adherence:{done:totals.done,scheduled:totals.scheduled,pct:current,delta,mini:totals.mini,prev:before?before.adherence:null},
       dailyScore:avgDaily,scoredDays:scored.length,perfect:{count:perfectDays.length,bestRun},perfectDays,
       weekdays,best,worst,weeks,neutral:{count:totals.neutral,share:totals.neutral+totals.scheduled?Math.round(totals.neutral/(totals.neutral+totals.scheduled)*100):0},
       gap:bestGap,comeback,sentence,enough};
@@ -6976,7 +6980,7 @@ const StatsPanel = {
     const prevText=prev?` · السابقة <bdi>${this.ar(prev.done)}</bdi> من <bdi>${this.ar(prev.scheduled)}</bdi>`:'';
     const perfect=o.perfect.count?this.metric('metricPerfect','الأيام المثالية',`<bdi>${this.ar(o.perfect.count)}</bdi>`,`أطول تتابع <bdi>${this.ar(o.perfect.bestRun)}</bdi>`,`الأيام المثالية: يوم كان فيه ${this.ar(3)} عادات مجدولة على الأقل وأُنجزت كلها.`) : this.metric('metricPerfect','الأيام المثالية','<span class="decision-na">يحتاج ٣ عادات</span>','','اليوم المثالي يحتاج ثلاث عادات مجدولة على الأقل، حتى لا يُسمّى يوم بعادة واحدة يومًا مثاليًا.');
     return `<div class="decision-metrics">
-      ${this.metric('metricAdherence','نسبة الالتزام',this.pctText(a.pct),`<bdi>${this.ar(a.done)}</bdi> من ${this.scheduledText(a.scheduled)}${prevText}${this.deltaText(a.delta)}`,'الأيام المنجزة ÷ الأيام المجدولة. كل عادة مجدولة في يوم تُعد مرة واحدة، وأيام الراحة والإيقاف والتجميد والإجازة خارج المقام. الأيام غير المثبتة تخرج من المقام.')}
+      ${this.metric('metricAdherence','نسبة الالتزام',this.pctText(a.pct),`<bdi>${this.ar(a.done)}</bdi> من ${this.scheduledText(a.scheduled)}${a.mini?` · أيام مصغّرة: <bdi>${this.ar(a.mini)}</bdi>`:''}${prevText}${this.deltaText(a.delta)}`,'الأيام المنجزة ÷ الأيام المجدولة. كل عادة مجدولة في يوم تُعد مرة واحدة، وأيام الراحة والإيقاف والتجميد والإجازة خارج المقام. الأيام غير المثبتة تخرج من المقام. اليوم المصغّر يُعدّ على حدة ولا يدخل البسط، وهو نفس حساب نسبة الالتزام في الإنجازات.')}
       ${this.metric('metricScore','متوسط النتيجة اليومية',this.pctText(o.dailyScore),`<bdi>${this.ar(o.scoredDays)}</bdi> يومًا فيه عادة مجدولة`,`متوسط نسبة الإنجاز في الأيام التي كان فيها عادة مجدولة ومثبتة فقط، لا على كل أيام التقويم. الأيام المحايدة لا تدخل المتوسط.`)}
       ${perfect}
       ${this.metric('metricStreak','أطول سلسلة',`<bdi>${this.ar(extra.streak)}</bdi>`,`كما في الرئيسية`,`أطول سلسلة بلغتها أي عادة، بنفس حساب الرئيسية. السلسلة تُعرض مع نسبة الالتزام، لأن كسرها لا يعني أن الفترة فاشلة.`)}
@@ -7833,7 +7837,7 @@ const StatsEngine = {
     const last=o.rows.at(-1), lastDay=last?o.dayOf.get(last.d):null;
     const best=Habits.bestStreakAcross();
     return {from:o.from,to:o.to,days:o.days,rows:o.rows.map(r=>({d:r.d,counts:{...r.counts},neutral:r.neutral})),
-      counts:{...o.counts},adherence:{done:o.adherence.done,scheduled:o.adherence.scheduled,pct:o.adherence.pct,delta:o.adherence.delta,prev:o.adherence.prev?{done:o.adherence.prev.done,scheduled:o.adherence.prev.scheduled,pct:o.adherence.prev.pct}:null},
+      counts:{...o.counts},adherence:{done:o.adherence.done,scheduled:o.adherence.scheduled,mini:o.adherence.mini,pct:o.adherence.pct,delta:o.adherence.delta,prev:o.adherence.prev?{done:o.adherence.prev.done,scheduled:o.adherence.prev.scheduled,mini:o.adherence.prev.mini,pct:o.adherence.prev.pct}:null},
       coverage:{provenDays:o.days-o.unprovenDays,totalDays:o.days,proven:o.proven},
       avgDaily:o.dailyScore,scoredDays:o.scoredDays,perfectDays:o.perfect.count,perfectRun:o.perfect.bestRun,
       bestStreak:best.best,currentStreak:best.current,
