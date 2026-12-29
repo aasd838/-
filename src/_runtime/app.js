@@ -6342,6 +6342,10 @@ const ItemHistory = {
 
 const StatsPanel = {
   days:7, numbers:false, selected:'', cache:null, timer:null, custom:null, showTable:false,
+  // Stage 2: one card per habit. The order is a view choice, the open cards
+  // and the month pager are session state, and the per-habit year vector is
+  // cached so reopening a card never recomputes the whole history.
+  cardSort:'adherence', habitMonths:new Map(), openCards:new Set(), yearCache:new Map(), yearBuilds:0,
   // The chosen range is remembered per device in its own key. It is a display
   // preference, not habit data: it never enters the core, the journals or the
   // settings object, and it is written only when the reader changes the range.
@@ -6371,9 +6375,10 @@ const StatsPanel = {
     if (!this.cache && !this.timer) return;
     clearTimeout(this.timer);this.timer=null;
     this.cache=null;this.days=7;this.numbers=false;this.selected='';this.custom=null;this.showTable=false;
+    this.cardSort='adherence';this.habitMonths.clear();this.openCards.clear();this.yearCache.clear();this.yearBuilds=0;
     this.restoreRange();
   },
-  invalidate() {this.cache=null;},
+  invalidate() {this.cache=null;this.yearCache.clear();},
   refreshCommitted() {
     if (State.currentView==='insights' && this.cache?.raw!==ItemHistory.raw()) this.render();
   },
@@ -6402,10 +6407,31 @@ const StatsPanel = {
     const subjects=State.habits.map(h=>({h,life:TrustedBadges.life(h,tracks),explicit:saved.get(h.id)}));
     return {tracks,flex,connected,rescue,raw,subjects};
   },
+  // The per-habit heatmap needs up to the whole life of one habit. It is built
+  // once per habit per data state, for that habit only, and reused while the
+  // card is open: a later open never recomputes the year.
+  habitYear(id) {
+    const today=DateUtils.format(new Date());
+    const s=this.snapshot(), subject=s.subjects.find(x=>x.h.id===id);
+    if (!subject) return null;
+    const born=DateUtils.format(new Date(subject.h.createdAt));
+    const first=born<=today?born:today;
+    const days=Math.min(3660,Math.round((DateUtils.parse(today)-DateUtils.parse(first))/86400000)+1);
+    const key=id+'|'+today+'|'+days;
+    const hit=this.yearCache.get(key);
+    if (hit) return hit;
+    const base={now:Date.now(),today,days,end:StatsDecision.shift(today,1),includeOpen:true,year:true,subjects:[subject],flex:s.flex||{},connected:s.connected||{},rescue:s.rescue||{}};
+    const model=StatsDecision.build(base);
+    const out={today,byHabit:model.byHabit};
+    this.yearBuilds++;
+    this.yearCache.set(key,out);
+    return out;
+  },
   get(now=new Date()) {
     const today=DateUtils.format(now), range=this.range(today), s=this.snapshot(), c=this.cache;
     if (c && c.model.today===today && c.model.days===range.days && c.model.end===range.end && +now<c.model.next && c.habits===State.habits && c.tracks===s.tracks && c.flex===s.flex && c.connected===s.connected && c.rescue===s.rescue && c.raw===s.raw) return c.model;
     const base={now:+now,today,days:range.days,end:range.end,subjects:s.subjects,flex:s.flex||{},connected:s.connected||{},rescue:s.rescue||{}};
+    this.yearCache.clear();
     const model=StatsDecision.build(base);
     const previous=StatsDecision.build({...base,end:model.from});
     const overview=StatsDecision.overview(model,previous,{weekdayNames:WEEKDAY_LABELS});
@@ -6418,11 +6444,11 @@ const StatsPanel = {
   render() {
     const container=UI.el('otherView'), active=document.activeElement;
     const focus=active?.matches('[data-decision-days]')?`[data-decision-days="${Number(active.dataset.decisionDays)}"]`:active?.matches('[data-decision-numbers]')?'[data-decision-numbers]':active?.matches('#decisionHabit')?'#decisionHabit':active?.matches('[data-decision-table]')?'[data-decision-table]':active?.matches('#decisionFrom')?'#decisionFrom':active?.matches('#decisionTo')?'#decisionTo':active?.matches('[data-decision-resume]')?'[data-decision-resume]':active?.matches('[data-decision-custom]')?'[data-decision-custom]':active?.matches('[data-decision-apply]')?'[data-decision-apply]':null;
-    container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
-    this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-detail-card'));
+    container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
+    this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-habits-slot'),container.querySelector('.decision-detail-card'));
     if (focus) container.querySelector(focus)?.focus({preventScroll:true});
   },
-  paint(summary,weekly,detail) {
+  paint(summary,weekly,habits,detail) {
     const model=this.get(), o=this.cache.overview;
     clearTimeout(this.timer);
     this.timer=setTimeout(()=>{if (State.currentView==='insights') this.render();},Math.max(30,model.next-Date.now()+20));
@@ -6450,6 +6476,7 @@ const StatsPanel = {
       ${confirmed?this.chart(rows):'<p class="decision-empty">لا توجد نتائج مسجّلة في الأيام المغلقة لهذه الفترة.</p>'}
       <button type="button" class="chip decision-numbers" data-decision-numbers aria-expanded="${this.numbers}" aria-controls="decisionDaily">${this.numbers?'أخفِ الأرقام':'عرض الأرقام'}</button><div id="decisionDaily" ${this.numbers?'':'hidden'}>${this.numbers?this.table(rows,o.proven):''}</div>`;
     weekly.innerHTML=this.weekdayCard(o)+this.rhythm(o)+this.weekly(model,from,through);
+    habits.innerHTML=this.habitCards(model);
     const options=[...model.byHabit.values()];
     detail.hidden=!options.length;
     const chosen=options.find(h=>h.id===this.selected);
@@ -6482,6 +6509,20 @@ const Events = {
     });
     this.on('click', '[data-decision-resume]', function () { const id=this.dataset.habitId; if (id && State.habits.some(h=>h.id===id)) UI.openDetail(id); });
     this.on('change', '#decisionHabit', function () { StatsPanel.selected=this.value;StatsPanel.render(); });
+    this.on('click', '[data-habit-sort]', function () { StatsPanel.cardSort=this.dataset.habitSort;StatsPanel.render(); });
+    this.on('click', '[data-habit-month]', function () {
+      const id=this.dataset.habitId, step=Number(this.dataset.habitMonth);
+      const cur=StatsPanel.habitMonths.get(id)||0;
+      StatsPanel.habitMonths.set(id,Math.max(0,cur-step));
+      StatsPanel.render();
+    });
+    this.on('click', '[data-habit-card] > summary', function (event) {
+      event.preventDefault();
+      const id=this.parentElement.dataset.habitCard;
+      if (StatsPanel.openCards.has(id)) StatsPanel.openCards.delete(id); else StatsPanel.openCards.add(id);
+      StatsPanel.render();
+      document.querySelector('[data-habit-card="'+id+'"] > summary')?.focus({preventScroll:true});
+    });
     this.on('input', '#gardenSearch', function () {Garden.query=this.value;Garden.search();});
     this.on('click', '#gardenClear', () => {const field=document.getElementById('gardenSearch');field.value=Garden.query='';field.focus();Garden.search();});
     this.on('click', '#gardenLayout', function () {Garden.list=!Garden.list;this.setAttribute('aria-pressed',String(Garden.list));document.getElementById('gardenBeds').classList.toggle('is-list',Garden.list);});
@@ -7228,7 +7269,7 @@ const StatsEngine = {
 };
 const statsFixture=location.hostname==='127.0.0.1' && window.__habitsStatsFixture===true;
 if (statsFixture) window.StatsEngine=StatsEngine;
-window.HabitsApp = { ...(statsFixture?{readStatsDecision:()=>structuredClone(StatsPanel.get())}:{}), ...(STABILIZE_OPT_IN ? {ReleaseData,StablePolicies,Analytics} : {}), ...(TRACKS_OPT_IN ? {TrustedBadges,LegacyTrackMap} : {}), ...(CONNECT_OPT_IN ? {Connect} : {}), ...(FLEX_OPT_IN ? {Flex} : {}), ...(RESCUE_OPT_IN ? {Rescue} : {}), State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
+window.HabitsApp = { ...(statsFixture?{readStatsDecision:()=>structuredClone(StatsPanel.get()),readStatsCards:()=>structuredClone(StatsPanel.cardData(StatsPanel.get())),readHabitYear:id=>{const y=StatsPanel.habitYear(id),h=y&&y.byHabit.get(id);return h?{born:h.born,today:y.today,states:Object.fromEntries(h.states)}:null;},statsYearBuilds:()=>StatsPanel.yearBuilds}:{}), ...(STABILIZE_OPT_IN ? {ReleaseData,StablePolicies,Analytics} : {}), ...(TRACKS_OPT_IN ? {TrustedBadges,LegacyTrackMap} : {}), ...(CONNECT_OPT_IN ? {Connect} : {}), ...(FLEX_OPT_IN ? {Flex} : {}), ...(RESCUE_OPT_IN ? {Rescue} : {}), State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
 Object.defineProperty(window.HabitsApp, 'isolatedQuantitySlice', {get:()=>QuantitySlice.enabled()?QuantitySlice:undefined});
 
 /* DOMContentLoaded: التهيئة الأولى */

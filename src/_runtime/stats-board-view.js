@@ -161,3 +161,137 @@
     const from=on?this.custom.from:'', to=on?this.custom.to:'';
     return `<div class="decision-custom" ${on?'':'hidden'}><label>من <input type="date" id="decisionFrom" value="${escapeAttr(from)}"></label><label>إلى <input type="date" id="decisionTo" value="${escapeAttr(to)}"></label><button type="button" class="chip" data-decision-apply>تطبيق</button><span class="decision-custom-note" data-decision-custom-note></span></div>`;
   },
+
+  // ---- Stage 2: a card for every habit -----------------------------------
+  // The card summarises the chosen range and, once opened, the last twelve
+  // months. Nothing here writes: every figure is read from a built model.
+  nextMonth(m) {const y=Number(m.slice(0,4)),n=Number(m.slice(5));return n===12?`${y+1}-01`:`${y}-${String(n+1).padStart(2,'0')}`;},
+  monthLabel(m) {return `${MONTHS[Number(m.slice(5))-1]} ${this.ar(m.slice(0,4))}`;},
+  lastLogDay(h) {
+    let last='';
+    for (const k of ['completions','minis','recordAt','checks','logs','journals','relapses']) {
+      const map=h[k];
+      if (!map || typeof map!=='object') continue;
+      for (const d of Object.keys(map)) if (d>last && ItemHistory.validDay(d)) last=d;
+    }
+    return last;
+  },
+  cardData(model) {
+    // One pass per built model: sorting, opening a card and paging months all
+    // reuse it instead of walking every habit again.
+    if (model.cards) return model.cards;
+    const cards=[...model.byHabit.values()].map(h=>{
+      const src=State.habits.find(x=>x.id===h.id);
+      return {id:h.id,name:h.name,type:h.type,hasItems:h.itemMap.size>0,
+        fig:StatsDecision.habitFigures(model,h),
+        strength:src?Habits.calculateStrength(src):null,
+        streak:src?Habits.calculateStreak(src):null,
+        lastLog:src?this.lastLogDay(src):''};
+    });
+    model.cards=cards;
+    return cards;
+  },
+  habitCards(model) {
+    const cards=this.cardData(model);
+    if (!cards.length) return '';
+    const mode=this.cardSort||'adherence', sorted=StatsDecision.orderCards(cards,mode);
+    const today=DateUtils.format(new Date());
+    return `<section class="insight-card decision-habits" aria-labelledby="decisionHabitsTitle">
+      <h2 class="insight-card-title" id="decisionHabitsTitle">كل عادة</h2>
+      <p class="insight-note">القوة والسلسلة والالتزام على الفترة المختارة، وخريطة آخر ١٢ شهرًا داخل البطاقة.</p>
+      <div class="decision-habit-sort" role="group" aria-label="ترتيب العادات">${[['adherence','الالتزام'],['strength','القوة'],['struggle','التعثر']].map(([k,l])=>`<button type="button" data-habit-sort="${k}" aria-pressed="${mode===k}">${l}</button>`).join('')}</div>
+      ${sorted.map(c=>this.statHabit(c,today)).join('')}
+    </section>`;
+  },
+  statHabit(c,today) {
+    const f=c.fig, open=this.openCards&&this.openCards.has(c.id);
+    const silent=c.lastLog?Math.round((DateUtils.parse(today)-DateUtils.parse(c.lastLog))/86400000):null;
+    const neglected=silent!==null && silent>=14;
+    const streak=c.streak||{current:0,best:0};
+    return `<details class="stat-habit" data-habit-card="${escapeAttr(c.id)}"${open?' open':''}>
+      <summary class="stat-habit-summary">
+        <span class="stat-habit-head"><span class="stat-habit-name">${escapeHtml(c.name)}</span><span class="stat-habit-type">${StatsDecision.typeLabel(c.type,c.hasItems)}</span>${neglected?`<span class="stat-habit-badge" data-habit-neglected>مهملة منذ ${this.ar(silent)} يومًا</span>`:''}</span>
+        <span class="stat-habit-row">
+          <span>القوة <bdi>${c.strength===null?'—':this.ar(c.strength)+'%'}</bdi></span>
+          <span>السلسلة <bdi>${this.ar(streak.current)}</bdi> · الأطول <bdi>${this.ar(streak.best)}</bdi></span>
+          <span>الالتزام ${this.pctText(f.pct)}${f.scheduled?` <small>من ${this.scheduledText(f.scheduled)}</small>`:''}</span>
+        </span>
+      </summary>
+      ${open?this.statHabitBody(c):''}
+    </details>`;
+  },
+  statHabitBody(c) {
+    const f=c.fig, year=this.habitYear?this.habitYear(c.id):null;
+    return `<div class="stat-habit-body">
+      ${year?this.habitHeat(c,year):''}
+      <ul class="stat-habit-metrics">
+        <li><span>متوسط الأيام بين التسجيلات</span><bdi>${f.interval===null?'لا يكفي':this.ar(f.interval)}</bdi></li>
+        <li><span>أطول انقطاع</span><bdi>${this.ar(f.gap)} ${f.gap===1?'يوم':'أيام'}</bdi></li>
+        <li><span>تسجيل متأخر بعد ٧٢ ساعة</span><bdi>${f.lateShare===null?'لا تسجيلات':this.ar(f.lateShare)+'%'}</bdi></li>
+      </ul>
+      ${this.statHabitType(f)}
+      ${this.statHabitGoal(f)}
+    </div>`;
+  },
+  statHabitType(f) {
+    const t=f.type;
+    if (!t) return '';
+    if (t.kind==='quant') {
+      if (!t.days) return '<p class="insight-note stat-habit-figures">لا قراءات كمية مسجّلة في الفترة.</p>';
+      const met=t.goalDays?`<bdi>${this.ar(t.met)}</bdi> من <bdi>${this.ar(t.goalDays)}</bdi>`:'الهدف غير مثبت';
+      return `<ul class="stat-habit-figures"><li><span>المجموع</span><bdi>${this.ar(t.sum)}</bdi></li><li><span>المتوسط</span><bdi>${this.ar(t.avg)}</bdi></li><li><span>أعلى قيمة</span><bdi>${this.ar(t.max)}</bdi></li><li><span>أدنى قيمة</span><bdi>${this.ar(t.min)}</bdi></li><li><span>${t.atMost?'أيام تحت الحد':'أيام فوق الهدف'}</span>${met}</li></ul>`;
+    }
+    if (t.kind==='negative') {
+      return `<ul class="stat-habit-figures"><li><span>أيام نظيفة</span><bdi>${this.ar(t.clean)}</bdi></li><li><span>معدل النظافة</span>${this.pctText(t.rate)}</li><li><span>أيام الانزلاق</span><bdi>${this.ar(t.slips)}</bdi></li><li><span>آخر انزلاق</span>${t.lastSlip?this.arDate(t.lastSlip):'لا شيء'}</li></ul>`;
+    }
+    if (t.kind==='items') {
+      if (!t.items.length) return '';
+      const rows=t.items.map(i=>`<li><bdi>${escapeHtml(i.name)}</bdi><bdi>${i.pct===null?'لا أيام مؤهلة':this.ar(i.pct)+'%'}</bdi><small>${this.ar(i.n)} من ${this.ar(t.eligible)}</small></li>`).join('');
+      return `<div class="stat-habit-items"><h4>نسبة كل بند</h4><p class="insight-note">المقام أيام فيها تفاصيل محفوظة فقط${t.unavailable?`، و${this.ar(t.unavailable)} يومًا ناقصة التفاصيل خارج المقام`:''}.</p><ul>${rows}</ul></div>`;
+    }
+    return `<p class="insight-note stat-habit-figures">نافذة زمنية: تسجيلات بتاريخها فقط، بلا نسبة (${this.ar(t.records)} تسجيلًا في الفترة).</p>`;
+  },
+  statHabitGoal(f) {
+    const g=f.goal;
+    if (!g) return '';
+    const closed=g.closed?`أسابيع مغلقة بلغت هدفها: <bdi>${this.ar(g.met)}</bdi> من <bdi>${this.ar(g.closed)}</bdi>.`:'';
+    const open=g.open;
+    if (!open) return `<p class="insight-note stat-habit-goal">${closed}</p>`;
+    if (!Number.isInteger(open.target)) return `<p class="insight-note stat-habit-goal">هدف الأسبوع الحالي غير مثبت. ${closed}</p>`;
+    const pace=open.onTrack===null?'':open.onTrack?'<span class="stat-habit-ontrack is-on">في المسار</span>':'<span class="stat-habit-ontrack is-off">متأخر عن المسار</span>';
+    return `<p class="stat-habit-goal" data-habit-goal>الهدف الأسبوعي <bdi>${this.ar(open.logged)}</bdi> من <bdi>${this.ar(open.target)}</bdi> · متبقٍ <bdi>${this.ar(open.left)}</bdi> و<bdi>${this.ar(Math.max(0,7-open.elapsed))}</bdi> أيام ${pace}</p><p class="insight-note">${closed}</p>`;
+  },
+  habitHeat(c,year) {
+    const h=year.byHabit.get(c.id);
+    if (!h) return '';
+    const today=year.today, born=h.born;
+    const months=[];
+    for (let m=born.slice(0,7);m<=today.slice(0,7);m=this.nextMonth(m)) months.push(m);
+    const maxOff=Math.max(0,months.length-12);
+    const off=Math.max(0,Math.min(this.habitMonths?.get(c.id)||0,maxOff));
+    const endIdx=months.length-1-off, startIdx=Math.max(0,endIdx-11);
+    const labels={complete:'كامل',mini:'مصغّر',partial:'جزئي',fail:'لم يكتمل',none:'بلا تسجيل',rest:'راحة',unknown:'غير مثبت',open:'غير مثبت',preborn:'قبل البدء'};
+    const rows=months.slice(startIdx,endIdx+1).map(m=>{
+      const y=Number(m.slice(0,4)),mo=Number(m.slice(5));
+      const daysInMonth=new Date(y,mo,0).getDate();
+      const lead=(new Date(y,mo-1,1).getDay()+1)%7;
+      const cells=[];
+      for (let i=0;i<lead;i++) cells.push('<span class="decision-cell is-blank" aria-hidden="true"></span>');
+      for (let d=1;d<=daysInMonth;d++) {
+        const day=`${m}-${String(d).padStart(2,'0')}`;
+        if (day>today) {cells.push('<span class="decision-cell is-blank" aria-hidden="true"></span>');continue;}
+        const st=h.states.get(day)||'preborn';
+        const cls=st==='open'||st==='preborn'?'unknown':st;
+        const glyph=st==='complete'?'✓':st==='mini'||st==='partial'?'·':st==='fail'?'×':st==='rest'?'–':st==='open'?'؟':'';
+        cells.push(`<span class="decision-cell decision-cell-${cls}" role="img" aria-label="${this.ar(day)}: ${labels[st]}"><i aria-hidden="true">${glyph}</i></span>`);
+      }
+      return `<div class="stat-habit-month"><span class="stat-habit-month-label">${this.monthLabel(m)}</span><div class="stat-habit-month-grid">${cells.join('')}</div></div>`;
+    }).join('');
+    return `<div class="stat-habit-heat">
+      <div class="stat-habit-heat-head"><span class="decision-sub">آخر ١٢ شهرًا</span>
+        <span class="stat-habit-pager"><button type="button" data-habit-month="-1" data-habit-id="${escapeAttr(c.id)}" aria-label="شهر أقدم"${off>=maxOff?' disabled':''}>‹</button><button type="button" data-habit-month="1" data-habit-id="${escapeAttr(c.id)}" aria-label="شهر أحدث"${off<=0?' disabled':''}>›</button></span>
+      </div>
+      ${rows}
+      <p class="insight-note">النافذة ١٢ شهرًا كحد أقصى، وتنتقل رجعيًا حتى شهر إنشاء العادة.</p>
+    </div>`;
+  },

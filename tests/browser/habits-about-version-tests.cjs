@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {chromium, firefox} = require('playwright');
 const before = require('./runtime-1.0.24.json');
-const after = require('../_pins/runtime-1.0.27-qa-fixes.json');
+const after = require('../_pins/runtime-1.0.28-stats-stage2.json');
 const repo = process.env.HABITS_REPO || path.resolve(__dirname, '../..');
 const output = path.join(process.env.HABITS_QA_OUTPUT || os.tmpdir(), 'about-version');
 const r5 = 'c738aed32082c02a0d7724d68fc42eae4d31b15e';
@@ -136,7 +136,7 @@ async function browserTest(name, engine) {
     const served = await offline.goto(origin);
     assert.ok(served.fromServiceWorker());
     assert.equal(dig(await served.body()),after.sha256[`${after.build}-shell.html`]);
-    await about(offline,after,'1.0.27','offline-shell');
+    await about(offline,after,after.version,'offline-shell');
     assert.equal(await localState(offline),state);
     for (const [file,hash] of Object.entries(after.sha256)) if (file.startsWith(after.build)) assert.equal(await fetchDigest(offline,file),hash,file);
     events.push('In-place takeover preserved open document and prior asset cache; cold profile reopen offline served exact candidate shell and 18/18 pinned cache assets, label 1.0.24');
@@ -157,7 +157,7 @@ async function browserTest(name, engine) {
     await active(offline,after.build);
     phase='offline';
     await offline.reload();
-    await about(offline,after,'1.0.27');
+    await about(offline,after,after.version);
     assert.equal(await localState(offline),state);
     events.push('Re-upgrade passed with candidate label and byte-identical fixture storage');
 
@@ -171,10 +171,10 @@ async function browserTest(name, engine) {
       const rootDocument=await rootPage.goto(origin);
       assert.ok(!rootDocument.fromServiceWorker());
       assert.equal(dig(await rootDocument.body()),after.sha256['index.html']);
-      await about(rootPage,after,'1.0.27','network-root');
+      await about(rootPage,after,after.version,'network-root');
       const metadata = readFileSync(path.join(repo,`${after.build}-version.js`),'utf8');
-      assert.ok(metadata.includes('self.APP_VERSION = "1.0.27";'));
-      await fresh.route(`**/${after.build}-version.js`,r=>r.fulfill({contentType:'text/javascript',body:metadata.replace('self.APP_VERSION = "1.0.27";', 'self.APP_VERSION = "9.8.7";')}));
+      assert.ok(metadata.includes(`self.APP_VERSION = "${after.version}";`));
+      await fresh.route(`**/${after.build}-version.js`,r=>r.fulfill({contentType:'text/javascript',body:metadata.replace(`self.APP_VERSION = "${after.version}";`, 'self.APP_VERSION = "9.8.7";')}));
       await rootPage.reload();
       await about(rootPage,{...after,version:'9.8.7'},'9.8.7');
       events.push('Exact uncached network root and offline shell agree on 1.0.24; a test-only version.js change alone changes the label');
@@ -195,4 +195,4 @@ async function browserTest(name, engine) {
   await browserTest('Chromium',chromium);await browserTest('Firefox',firefox);
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
-// Candidate label for the 1.0.27 release; the 1.0.24 pins stay the predecessor.
+// Candidate label for this release; the 1.0.24 pins stay the predecessor.

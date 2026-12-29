@@ -29,11 +29,13 @@ const StatsDecision = {
   // A closed range ends yesterday. Phase 1 allows 7, 30, 90 or a custom span
   // inside 90 days; anything else falls back to 30 so a bad value never widens
   // the projection silently.
-  span(v) {return Number.isInteger(v) && v>=1 && v<=90 ? v : 30;},
+  // A year vector exists for the per-habit heatmap only: the screen's range
+  // stays inside 90 days, and the wider window is asked for explicitly.
+  span(v, year) {return Number.isInteger(v) && v>=1 && v<=(year?3660:90) ? v : 30;},
   endDay(v,today) {return typeof v==='string' && ItemHistory.validDay(v) ? v : today;},
   build(snapshot) {
     const {now,today,subjects,flex,connected,rescue}=snapshot;
-    const span=this.span(snapshot.days), end=this.endDay(snapshot.end,today), includeOpen=snapshot.includeOpen===true;
+    const span=this.span(snapshot.days,snapshot.year===true), end=this.endDay(snapshot.end,today), includeOpen=snapshot.includeOpen===true;
     const from=this.shift(end,-span);
     const weekStart=d=>DateUtils.format(Habits._weekStart(DateUtils.parse(d)));
     const first=from, openWeek=weekStart(end);
@@ -83,7 +85,7 @@ const StatsDecision = {
         if (Object.hasOwn(h.completions || {},d) || Object.hasOwn(h.minis || {},d) || Object.hasOwn(rr.days || {},d) || urgeDays.has(d) || recovery && !recovery.superseded) {last=d;break;}
       }
       const frozen=neutralNow?'':this.shift(last,30);
-      const itemMap=ItemHistory.itemsOf(explicit || h), itemRecords=new Map(), quantityRecords=new Map(), windowRecords=new Map(), records=new Map(), weeks=new Map(), openWindows=new Set(), urge=new Map();
+      const itemMap=ItemHistory.itemsOf(explicit || h), itemRecords=new Map(), quantityRecords=new Map(), windowRecords=new Map(), records=new Map(), weeks=new Map(), openWindows=new Set(), urge=new Map(), states=new Map(), quant=new Map();
       if (h.hType==='negative') for (const e of rescueUrges) {
         if (!e || e.deleted || e.day<first || e.day>=today) continue;
         if (e.result==='slipped') urge.set(e.day,'slipped');
@@ -140,7 +142,7 @@ const StatsDecision = {
         if (isWindow && ['completed','incomplete','missed','slipped','skipped',false,true].includes(v)) windowRecords.set(d,v);
         const free=v==='skipped' && lastSix<2;
         lastSix+=Number(v==='skipped')-Number(skips.shift());skips.push(v==='skipped');
-        if (d<born) {const pre=byDay.get(d);pre.preborn=(pre.preborn||0)+1;continue;}
+        if (d<born) {const pre=byDay.get(d);pre.preborn=(pre.preborn||0)+1;states.set(d,'preborn');continue;}
         while (ei+1<epochs.length && epochs[ei+1].from<=d) ei++;
         const epoch=epochs[ei];
         const ambiguous=epoch?.from===d && (ei>0 || epoch!==bornEpoch);
@@ -150,8 +152,8 @@ const StatsDecision = {
         // visible habit is currently flexible, keep unassigned days out of
         // both the weekly count and the dated chart rather than guessing.
         const unknownUnit=!s && (h.schedule?.type==='frequency' || epoch?.value.type==='frequency');
-        if (s && !frequency && !Habits.isScheduled({...h,schedule:s},date)) continue;
-        if (free || frozen && d>=frozen || history.freezes?.[d] || h.pauses?.some(([a,b])=>d>=a && (!b || d<=b)) || neutral(d)) {byDay.get(d).neutral++;continue;}
+        if (s && !frequency && !Habits.isScheduled({...h,schedule:s},date)) {states.set(d,'rest');continue;}
+        if (free || frozen && d>=frozen || history.freezes?.[d] || h.pauses?.some(([a,b])=>d>=a && (!b || d<=b)) || neutral(d)) {byDay.get(d).neutral++;states.set(d,'rest');continue;}
         // The editor does not keep historical window epochs. The end of the
         // following local date is a conservative bound, even after an edit.
         // The current window may veto a day; it never proves its old close.
@@ -159,8 +161,9 @@ const StatsDecision = {
         // A day that has not closed cannot be judged, except the current day when
         // the caller asks for it explicitly (the home/stats parity check).
         const openDay=includeOpen && d===openDayTarget;
-        if (closes>now && !openDay) {byDay.get(d).windowUnproven=true;next=Math.min(next,closes);if (frequency) openWindows.add(week);continue;}
+        if (closes>now && !openDay) {byDay.get(d).windowUnproven=true;next=Math.min(next,closes);if (frequency) openWindows.add(week);states.set(d,'open');continue;}
         const amountDone=amount=>rule && (rule.mode==='atMost'?amount<=rule.target:amount>=rule.target);
+        if (numeric) quant.set(d,{v,target:rule?rule.target:null,mode:rule?rule.mode:null,met:rule?amountDone(v):null});
         // -1 is a legacy placeholder, not an observed session or time.
         const sessions=h.hType==='normal' && h.multi && Array.isArray(h.logs?.[d]) ? h.logs[d].filter(t=>Number.isFinite(t) && t>0).length : 0;
         const confirmedAggregate=v==='completed' && !(h.multi && explicit && explicit.completions?.[d]!=='completed' && this.array(h.logs?.[d]).includes(-1) && sessions<h.perDay);
@@ -174,7 +177,8 @@ const StatsDecision = {
         const fail=v==='slipped' || v==='incomplete' || v==='missed' || v===false || v==='skipped' || numeric && rule?.mode==='atMost' && !complete;
         const state=complete?'complete':partial?'partial':mini?'mini':fail?'fail':orphans || unassigned || numeric&&!rule?'unknown':'none';
         const other=[...(complete && partial?['partial']:[]),...((complete || partial) && mini?['mini']:[]),...((complete || partial || mini) && fail && !numeric?['fail']:[])];
-        records.set(d,{state,other,unproven:!s});
+        records.set(d,{state,other,unproven:!s,late:(state==='complete'||state==='mini'||state==='partial')&&Habits.isLateRecord(h,d)});
+        states.set(d,s?state:'unknown');
         const row=byDay.get(d);
         if (!s) row.unproven=true;
         if (isWindow && state==='none') row.windowUnproven=true;
@@ -188,7 +192,7 @@ const StatsDecision = {
       for (const week of openWindows) weeks.delete(week);
       for (const w of weeks.values()) w.target=weekGoal(w.week,w.stop);
       const weeklyNow=(epochs.findLast(e=>e.from<=end)?.value || h.schedule)?.type==='frequency';
-      byHabit.set(id,{id,name:h.name,itemMap,itemRecords,quantityRecords,windowRecords,isWindow:h.hType==='window',plan,records,weeks,open:weeklyNow?{week:openWeek,stop:this.shift(openWeek,6),target:weekGoal(openWeek,end)}:null});
+      byHabit.set(id,{id,name:h.name,type:h.hType,born,itemMap,itemRecords,quantityRecords,windowRecords,isWindow:h.hType==='window',plan,records,weeks,states,quant,open:weeklyNow?{week:openWeek,stop:this.shift(openWeek,6),target:weekGoal(openWeek,end)}:null});
 
     }
     return {today,end,from,days:span,rows,byHabit,next,assumed:assumed.size};
@@ -295,6 +299,95 @@ const StatsDecision = {
       dailyScore:avgDaily,scoredDays:scored.length,perfect:{count:perfectDays.length,bestRun},perfectDays,
       weekdays,best,worst,weeks,neutral:{count:totals.neutral,share:totals.neutral+totals.scheduled?Math.round(totals.neutral/(totals.neutral+totals.scheduled)*100):0},
       gap:bestGap,comeback,sentence,enough};
+  },
+  // ---- Stage 2: per-habit cards -----------------------------------------
+  // A card reads only the model it is given, from the same judged states the
+  // summary counts, so no figure on the card can disagree with the panel.
+  typeLabel(kind,hasItems) {
+    if (kind==='quant') return 'كمية';
+    if (kind==='negative') return 'سلبية';
+    if (kind==='window') return 'نافذة';
+    return hasItems?'بنود':'عادية';
+  },
+  habitFigures(model,h) {
+    let scheduled=0,complete=0,mini=0,partial=0,fail=0,none=0,unknown=0,rest=0,open=0,late=0,logged=0;
+    let gap=0,gapBest=0,lastSlip=null;
+    const loggedDays=[];
+    for (const [d,r] of h.records) {
+      if (r.unproven || r.state==='unknown') {unknown++;continue;}
+      scheduled++;
+      if (r.state==='complete' || r.state==='mini' || r.state==='partial') {
+        if (r.state==='complete') complete++; else if (r.state==='mini') mini++; else partial++;
+        logged++;loggedDays.push(d);gap=0;
+        if (r.late) late++;
+      } else {
+        if (r.state==='fail') {fail++;lastSlip=d;} else none++;
+        gap++;if (gap>gapBest) gapBest=gap;
+      }
+    }
+    for (const st of h.states.values()) {if (st==='rest') rest++;else if (st==='open') open++;}
+    loggedDays.sort();
+    let interval=null;
+    if (loggedDays.length>1) {
+      let sum=0;
+      for (let i=1;i<loggedDays.length;i++) sum+=Math.round((DateUtils.parse(loggedDays[i])-DateUtils.parse(loggedDays[i-1]))/86400000);
+      interval=Math.round(sum/(loggedDays.length-1)*10)/10;
+    }
+    const figures={scheduled,complete,mini,partial,fail,none,unknown,rest,open,logged,
+      pct:scheduled?Math.round(complete/scheduled*100):null,
+      late,lateShare:logged?Math.round(late/logged*100):null,interval,gap:gapBest,lastSlip,
+      lastLog:loggedDays.length?loggedDays.at(-1):null,type:null,goal:null};
+    const kind=h.type;
+    if (kind==='quant') {
+      const rows=[...h.quant.values()], sum=rows.reduce((a,q)=>a+q.v,0), withGoal=rows.filter(q=>q.target!==null);
+      figures.type={kind:'quant',days:rows.length,sum,
+        avg:rows.length?Math.round(sum/rows.length*10)/10:null,
+        max:rows.length?Math.max(...rows.map(q=>q.v)):null,
+        min:rows.length?Math.min(...rows.map(q=>q.v)):null,
+        met:withGoal.filter(q=>q.met).length,goalDays:withGoal.length,atMost:withGoal.some(q=>q.mode==='atMost')};
+    } else if (kind==='negative') {
+      const clean=scheduled-fail;
+      figures.type={kind:'negative',clean,slips:fail,rate:scheduled?Math.round(clean/scheduled*100):null,lastSlip};
+    } else if (h.itemMap.size) {
+      const counts=new Map([...h.itemMap.keys()].map(k=>[k,0]));
+      let eligible=0,unavailable=0,orphans=0;
+      for (const [,v] of h.itemRecords) {
+        if (v.detailsUnavailable) {unavailable++;continue;}
+        eligible++;
+        for (const id of v.marks) if (counts.has(id)) counts.set(id,counts.get(id)+1);
+        orphans+=v.orphans;
+      }
+      figures.type={kind:'items',eligible,unavailable,orphans,
+        items:[...h.itemMap].map(([id,name])=>({id,name,n:counts.get(id),pct:eligible?Math.round(counts.get(id)/eligible*100):null}))};
+    } else if (kind==='window') {
+      figures.type={kind:'window',records:h.windowRecords.size};
+    }
+    // A weekly goal exists only for a habit scheduled by times per week. The
+    // open week is paced against the days already gone, never against a zero.
+    if (h.open || h.weeks.size) {
+      const open=h.open, weeks=[...h.weeks.values()];
+      let onTrack=null,expected=null,elapsed=null,left=null;
+      if (open && Number.isInteger(open.target)) {
+        elapsed=Math.min(7,Math.round((DateUtils.parse(model.today)-DateUtils.parse(open.week))/86400000)+1);
+        expected=Math.floor(open.target*elapsed/7);
+        left=Math.max(0,open.target-open.logged);
+        onTrack=open.logged>=expected;
+      }
+      figures.goal={open:open?{week:open.week,stop:open.stop,logged:open.logged,target:open.target,onTrack,expected,elapsed,left}:null,
+        weeks:weeks.map(w=>({week:w.week,stop:w.stop,logged:w.logged,target:w.target,available:w.available})),
+        met:weeks.filter(w=>Number.isInteger(w.target)&&w.logged>=w.target).length,closed:weeks.length};
+    }
+    return figures;
+  },
+  orderCards(cards,mode) {
+    const list=[...cards];
+    const pct=c=>c.fig.pct===null?-1:c.fig.pct;
+    const strength=c=>typeof c.strength==='number'?c.strength:-1;
+    const struggle=c=>(c.fig.fail+c.fig.none)*1000+c.fig.gap*10+(c.fig.pct===null?0:100-c.fig.pct);
+    if (mode==='strength') list.sort((a,b)=>strength(b)-strength(a)||pct(b)-pct(a)||a.name.localeCompare(b.name,'ar'));
+    else if (mode==='struggle') list.sort((a,b)=>struggle(b)-struggle(a)||a.name.localeCompare(b.name,'ar'));
+    else list.sort((a,b)=>pct(b)-pct(a)||strength(b)-strength(a)||a.name.localeCompare(b.name,'ar'));
+    return list;
   },
   itemCounts(h,from,through) {
     const counts=new Map([...h.itemMap.keys()].map(id=>[id,0]));
