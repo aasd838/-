@@ -6387,7 +6387,6 @@ const ItemHistory = {
 // Bounded, read-only projection of recorded habit-days. A missing historical
 // schedule is never evidence that a day was due. Weekly goals are separate.
 // @@INLINE:stats-decision.js@@
-// @@INLINE:stats-patterns.js@@
 
 const StatsPanel = {
   days:7, numbers:false, selected:'', cache:null, timer:null, custom:null, showTable:false,
@@ -6541,6 +6540,7 @@ const StatsPanel = {
   }
 };
 
+// @@INLINE:stats-patterns.js@@
 const Events = {
   init() {
     StatsPanel.restoreRange();
