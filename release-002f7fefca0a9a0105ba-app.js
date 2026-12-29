@@ -6865,23 +6865,24 @@ const StatsPanel = {
   // preference, not habit data: it never enters the core, the journals or the
   // settings object, and it is written only when the reader changes the range.
   rangeKey: DATA_PREFIX+'.statsRange',
+  // Only the 7/30/90 presets are remembered. A custom span is session-only: it is
+  // never stored, so the key holds one small number and nothing else.
   savedRange() {
     try {
       const v=JSON.parse(localStorage.getItem(this.rangeKey)||'null');
-      const days=[7,30,90].includes(v?.days)?v.days:null;
-      const c=v?.custom;
-      const custom=c && ItemHistory.validDay(c.from) && ItemHistory.validDay(c.to) && c.from<=c.to ? {from:c.from,to:c.to} : null;
-      return days||custom?{days:days||7,custom}:null;
+      const days=Number(v?.days);
+      return [7,30,90].includes(days)?days:null;
     } catch(_) {return null;}
   },
-  restoreRange() {const r=this.savedRange();if(r){this.days=r.days;this.custom=r.custom;}},
+  restoreRange() {const days=this.savedRange();if(days){this.days=days;this.custom=null;}},
   rememberRange() {
     try {
       // The 7-day default is the absence of the key, so re-picking it writes nothing.
-      const isDefault=this.days===7 && !this.custom;
+      // A custom span changes nothing on disk: the remembered preset stays.
+      if (this.custom) return;
       const current=localStorage.getItem(this.rangeKey);
-      if (isDefault) {if (current!==null) localStorage.removeItem(this.rangeKey);return;}
-      const next=JSON.stringify({days:this.days,custom:this.custom||null});
+      if (this.days===7) {if (current!==null) localStorage.removeItem(this.rangeKey);return;}
+      const next=JSON.stringify({days:this.days});
       if (current!==next) localStorage.setItem(this.rangeKey,next);
     } catch(_) {}
   },

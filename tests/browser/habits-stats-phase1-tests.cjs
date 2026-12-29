@@ -464,11 +464,17 @@ async function run(engine,label){
       const keys=await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.endsWith('.statsRange')));
       assert.deepEqual(keys,['habitsProductionV2.statsRange']);
       const shape=await p.evaluate(()=>{const raw=localStorage.getItem('habitsProductionV2.statsRange');const v=JSON.parse(raw);
-        return {keys:Object.keys(v).sort(),days:v.days,custom:v.custom,raw};});
-      assert.deepEqual(shape.keys,['custom','days'],'the range key holds exactly days and custom');
+        return {keys:Object.keys(v).sort(),days:v.days,raw};});
+      assert.deepEqual(shape.keys,['days'],'the range key holds exactly one preset number');
       assert.equal(shape.days,90);
-      assert.equal(shape.custom,null);
-      assert.ok(shape.raw.length<80,'the stored value stays small and device-local');
+      assert.equal(shape.raw,'{"days":90}');
+      // A custom span is session-only and must never be stored.
+      await p.locator('[data-decision-custom]').click();await p.waitForTimeout(200);
+      await p.locator('[data-decision-apply]').click().catch(()=>{});
+      await p.waitForTimeout(200);
+      const afterCustom=await p.evaluate(()=>localStorage.getItem('habitsProductionV2.statsRange'));
+      assert.ok(afterCustom===null||afterCustom==='{"days":90}','a custom span is never stored');
+      assert.ok(!String(afterCustom).includes('custom'),'the key never carries a custom span');
       await p.reload();await p.waitForTimeout(600);await nav(p);await p.waitForTimeout(500);
       assert.equal(await p.locator('[data-decision-days="90"]').getAttribute('aria-pressed'),'true');
       const core=await p.evaluate(()=>localStorage.getItem('habitsProductionV2.v3'));
