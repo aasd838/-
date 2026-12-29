@@ -1169,6 +1169,9 @@ const Storage = {
         } else mapped = this._parseLoopCSVs(list.map(f => f.text));
         if (!mapped.length) throw new Error('لا توجد عادات صالحة');
         // لا نضيف عادة اسمها موجود عندك (أو مكرر داخل الملف)
+        // Loop files can carry a numeric reading too: the same check runs here so
+        // an invalid amount never reaches storage through this path either.
+        const loopDropped = this.dropBadReadings(mapped);
         const seen = new Set(State.habits.map(h => this._nameKey(h.name)));
         const fresh = mapped.filter(m => { const k = this._nameKey(m.name); if (seen.has(k)) return false; seen.add(k); return true; });
         const skipped = mapped.length - fresh.length;
@@ -1186,7 +1189,7 @@ const Storage = {
           State.habits = this.dedupeIds(State.habits.concat(fresh.map(m => Storage.normalizeHabit(m))));
           Storage.saveNow();
         }
-        cb(true, fresh.length, skipped);
+        cb(true, fresh.length, skipped, loopDropped ? `dropped:${loopDropped}` : undefined);
       } catch (err) { cb(false, 0, 'bad'); }
     }).catch(() => cb(false, 0));
   },
@@ -2371,15 +2374,26 @@ const Habits = {
         if (st !== 'rest' && !(st==='pending' && (i===0 || STABILIZE_OPT_IN && habit.hType==='window'))) {
           // المصداقية (حكم المجلس): اليوم المزروع (خُتم متأخراً) لا يكسب قوة في مقياس الإنجاز
           const late = honest && this.isLateRecord(habit, dateStr);
-          let score = 0;
+          let score = 0, unreadable = false;
           if (st === 'done' && !late) score = 1;
           else if (st === 'mini') score = 0.5;
-          else if (!late && dayHabit.hType === 'quant' && dayHabit.qMode !== 'atMost' && typeof status === 'number') score = Math.min(1, status / this.targetOn(habit,dateStr));
+          else if (!late && dayHabit.hType === 'quant' && dayHabit.qMode !== 'atMost' && typeof status === 'number') {
+            // A stored amount that is negative or not a number is not a reading:
+            // the day carries no weight at all, the same way an unproven day does,
+            // so it can neither score nor drag the weighted sum below zero.
+            if (!Number.isFinite(status) || status < 0) unreadable = true;
+            else {
+              const target = this.targetOn(habit,dateStr);
+              score = (Number.isFinite(target) && target > 0) ? Math.max(0, Math.min(1, status / target)) : 0;
+            }
+          }
           else if (!late && dayHabit.hType === 'normal' && dayHabit.multi && dayHabit.perDay > 1) score = Math.min(1, Habits.logCount(dayHabit, dateStr) / dayHabit.perDay);
-          weightedSum += weight * score;
-          totalWeight += weight;
-          weight *= (1 - ALPHA);
-          if (weight < 0.001) break;
+          if (!unreadable) {
+            weightedSum += weight * score;
+            totalWeight += weight;
+            weight *= (1 - ALPHA);
+            if (weight < 0.001) break;
+          }
         }
       }
       cursor = DateUtils.addDays(cursor, -1);
@@ -2387,7 +2401,10 @@ const Habits = {
       if (cursor < created) break;
     }
     if (totalWeight === 0) return 0;
-    return Math.round(Math.pow(weightedSum / totalWeight, 0.7) * 100);
+    const ratio = weightedSum / totalWeight;
+    // A strength that is not a finite number is no strength at all: never NaN.
+    if (!Number.isFinite(ratio)) return 0;
+    return Math.round(Math.pow(Math.max(0, ratio), 0.7) * 100);
   },
   dailyStats() {
     const today = new Date();
@@ -3173,7 +3190,12 @@ const ReleaseData = {
     const {candidate,conflicts}=(mode==='sync'&&incoming)||secondLocal?this.merge(before,incoming,common):{candidate:incoming || before,conflicts:[]};
     if (mode==='migration'||mode==='device-migration') candidate.journals=structuredClone(before.journals);
     const localOpener=document.getElementById(mode==='rollback'?'restoreLocalRow':(['import','migration'].includes(mode)?'importRow':''));
+    // Every restore path (file import, migration, cloud read, sync, rollback)
+    // stages its candidate here, so the reading check belongs here too: only
+    // the incoming copy is cleaned, and only the invalid readings are dropped.
+    const dropped=this.dropBadReadings(candidate);
     this.staged={mode,before,candidate,conflicts,peer,localOpener};
+    if (dropped) this.staged.dropped=dropped;
     const cur=RELEASE_STAGE?this.stageCounts(before):this.summary(before),next=RELEASE_STAGE?this.stageCounts(candidate):this.summary(candidate);
     const labels={habits:'عادات',days:'تواريخ تسجيل',badges:'إنجازات سابقة',moods:'أيام مزاج',reviews:'مراجعات',rescue:'بنود سجل الإنقاذ',flex:'بنود سجل المرونة',connected:'بنود سجل الربط',achievements:'بنود سجل الإنجازات'};
     if (RELEASE_STAGE) labels.notes='ملاحظات العادات';
@@ -3183,11 +3205,29 @@ const ReleaseData = {
     this.dialog.innerHTML=`<h2 id="p6DataTitle"${localOpener?' tabindex="-1" autofocus':''}>${title}</h2><p>${mode==='sync'?(peer?.mode==='legacy'?'الحفظ بعد التأكيد يفعّل المزامنة الجديدة لهذا المفتاح. لن تتمكن الإصدارات القديمة من الكتابة بالمفتاح نفسه بعد ذلك. سنحتفظ بالبيانات القديمة.':'سنضم الأحداث المختلفة. التعارض يوقف الحفظ ولا تستبدل أي نسخة بصمت.'):(mode==='cloud-read'?'تتم الاستعادة على هذا الجهاز فقط. لن تتغيّر النسخة السحابية، وسنحفظ نسخة من بيانات الجهاز الحالية قبل الاستبدال.':'عند الحفظ سنحتفظ بنسخة كاملة من بياناتك الحالية قبل الاستبدال.')}</p><dl>${Object.keys(labels).map(k=>`<div${RELEASE_STAGE?` data-stage-count="${k}"`:''}><dt>${labels[k]}</dt><dd><bdi>${cur[k]} → ${next[k]}</bdi></dd></div>`).join('')}</dl>${changed.length?`<p>ستخرج من العرض الحالي وتبقى في النسخة الاحتياطية: ${changed.map(escapeHtml).join('، ')}</p>`:''}${modified.length?`<p>عادات لها تغييرات: ${modified.map(escapeHtml).join('، ')}</p>`:''}${(mode==='migration'||mode==='device-migration')?'<p>الملف القديم لا يتضمن السجلات الأربعة. ستبقى النسخ المحلية كما هي.</p>':''}${conflicts.length?`<p role="alert" id="p6Conflicts">الدمج موقوف: ${conflicts.length} تعارض. لم تتغيّر أي نسخة.</p><ul>${conflicts.slice(0,8).map(k=>`<li>${escapeHtml(k)}</li>`).join('')}</ul>`:''}<div class="chip-row"><button type="button" class="chip" id="p6Cancel"${localOpener?'':' autofocus'}>إلغاء</button>${conflicts.length?'':'<button type="button" class="chip plan-chip" id="p6Apply">حفظ بعد المعاينة</button>'}</div><p id="p6DataResult" role="status"></p>`;
     this.dialog.querySelector('#p6Cancel').addEventListener('click',()=>this.dialog.close());
     this.dialog.querySelector('#p6Apply')?.addEventListener('click',()=>void this.commitStaged());
+    if (this.staged?.dropped) this.noteDropped(this.staged.dropped);
     if (!this.dialog.open) this.dialog.showModal();
     if (localOpener) {
       this.dialog.querySelector('#p6DataTitle').focus({preventScroll:true});
       this.dialog.scrollTo({top:0,behavior:'instant'});
     }
+  },
+  // A reading that is not a finite, non-negative number is not a reading: a
+  // negative one used to reach the strength arithmetic and turn it into NaN.
+  // Only the imported copy is cleaned, and only the bad readings are dropped,
+  // so a genuine backup of already-stored data still restores; the count is
+  // disclosed in the preview instead of the whole file being refused.
+  dropBadReadings(rec) {
+    let dropped = 0;
+    const list = Array.isArray(rec) ? rec : (rec?.core?.habits || []);
+    list.forEach(h => {
+      if (!h || typeof h.completions !== 'object' || !h.completions) return;
+      Object.keys(h.completions).forEach(d => {
+        const v = h.completions[d];
+        if (typeof v === 'number' && (!Number.isFinite(v) || v < 0)) { delete h.completions[d]; dropped++; }
+      });
+    });
+    return dropped;
   },
   async import(file) {
     if(!Garden.allowData())return;
@@ -3202,6 +3242,14 @@ const ReleaseData = {
     if(!Garden.allowData())return;
     try {const pointer=localStorage.getItem(this.backup);const raw=pointer?.startsWith(this.backup+'.')?localStorage.getItem(pointer):null;if (!raw) throw Error('empty');this.stage('rollback',this.parse(raw));}
     catch (_) {this.message('لم نجد نسخة تراجع كاملة صالحة.');}
+  },
+  noteDropped(n) {
+    this.dialog.querySelector('#p6DroppedReadings')?.remove();
+    const line=document.createElement('p');
+    line.id='p6DroppedReadings';
+    line.dataset.p6Dropped=n;
+    line.textContent=`تجاهلنا ${n===1?'قراءة واحدة':n===2?'قراءتين':`${n} قراءات`} غير صالحة (سلبية أو ليست رقمًا) من الملف. بقية البيانات كما هي.`;
+    this.dialog.querySelector('#p6DataResult')?.before(line);
   },
   async previewSync() {
     if(!Garden.allowData())return;

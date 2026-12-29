@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {createHash}=require('node:crypto');
 const {chromium,firefox}=require('playwright');
-const {build}=require('../_pins/runtime-1.0.28-stats-stage2.json');
+const {build}=require('../_pins/runtime-1.0.29-stats-fix.json');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'), out=process.env.HABITS_QA_OUTPUT||path.join(process.cwd(),'qa-output');
 fs.mkdirSync(out,{recursive:true});
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};

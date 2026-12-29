@@ -1,4 +1,6 @@
   date(d,short=false) {return `<bdi dir="ltr">${this.ar(short?d.slice(5):d)}</bdi>`;},
+  // Arabic counts: 1 singular, 2 dual, 3-10 plural, 11+ singular accusative.
+  dayWord(n) {return n===1?'يوم':n<=10?'أيام':'يومًا';},
   chart(rows) {
     const groups=[];
     for (const d of rows) {
@@ -184,7 +186,7 @@
       const src=State.habits.find(x=>x.id===h.id);
       return {id:h.id,name:h.name,type:h.type,hasItems:h.itemMap.size>0,
         fig:StatsDecision.habitFigures(model,h),
-        strength:src?Habits.calculateStrength(src):null,
+        strength:src?(()=>{const s=Habits.calculateStrength(src);return Number.isFinite(s)?s:null;})():null,
         streak:src?Habits.calculateStreak(src):null,
         lastLog:src?this.lastLogDay(src):''};
     });
@@ -212,13 +214,14 @@
     // data the model cannot classify is never silent: it is counted and named
     // beside the percentage, and when nothing is proven there is no percentage
     // at all, the same rule the panel badge follows.
-    const exDays=f.unknown===1?'يوم واحد خارج الحساب':f.unknown===2?'يومان خارج الحساب':f.unknown>=3&&f.unknown<=10?'أيام خارج الحساب':'يومًا خارج الحساب';
-    const excluded=f.unknown?` <small class="stat-habit-excluded" data-habit-excluded>غير مثبت: <bdi>${this.ar(f.unknown)}</bdi> ${exDays}</small>`:'';
+    const exDays=f.unknown===1?'يوم واحد خارج الحساب':f.unknown===2?'يومان خارج الحساب':f.unknown<=10?'أيام خارج الحساب':'يومًا خارج الحساب';
+    const exNum=f.unknown<=2?'':`<bdi>${this.ar(f.unknown)}</bdi> `;
+    const excluded=f.unknown?` <small class="stat-habit-excluded" data-habit-excluded>غير مثبت: ${exNum}${exDays}</small>`:'';
     return `<details class="stat-habit" data-habit-card="${escapeAttr(c.id)}" data-habit-id="${escapeAttr(c.id)}"${open?' open':''}>
       <summary class="stat-habit-summary">
         <span class="stat-habit-head"><span class="stat-habit-name">${escapeHtml(c.name)}</span><span class="stat-habit-type">${StatsDecision.typeLabel(c.type,c.hasItems)}</span>${neglected?`<span class="stat-habit-badge" data-habit-neglected>مهملة منذ ${this.ar(silent)} يومًا</span>`:''}</span>
         <span class="stat-habit-row">
-          <span>القوة <bdi>${c.strength===null?'—':this.ar(c.strength)+'%'}</bdi></span>
+          <span>القوة <bdi>${(c.strength===null||!Number.isFinite(c.strength))?'—':this.ar(c.strength)+'%'}</bdi></span>
           <span>السلسلة <bdi>${this.ar(streak.current)}</bdi> · الأطول <bdi>${this.ar(streak.best)}</bdi></span>
           <span>الالتزام ${this.pctText(f.pct)}${f.scheduled?` <small>من ${this.scheduledText(f.scheduled)}</small>`:''}${excluded}</span>
         </span>
@@ -232,7 +235,7 @@
       ${year?this.habitHeat(c,year):''}
       <ul class="stat-habit-metrics">
         <li><span>متوسط الأيام بين التسجيلات</span><bdi>${f.interval===null?'لا يكفي':this.ar(f.interval)}</bdi></li>
-        <li><span>أطول انقطاع</span><bdi>${this.ar(f.gap)} ${f.gap===1?'يوم':'أيام'}</bdi></li>
+        <li><span>أطول انقطاع</span><bdi>${f.gap===2?'يومان':`${this.ar(f.gap)} ${f.gap===1?'يوم':f.gap<=10?'أيام':'يومًا'}`}</bdi></li>
         <li><span>تسجيل متأخر بعد ٧٢ ساعة</span><bdi>${f.lateShare===null?'لا تسجيلات':this.ar(f.lateShare)+'%'}</bdi></li>
       </ul>
       ${this.statHabitType(f)}
@@ -271,7 +274,8 @@
     // has and stays silent about what the model could not prove.
     if (!Number.isInteger(open.logged)) return `<p class="stat-habit-goal" data-habit-goal>الهدف الأسبوعي <bdi>${this.ar(open.target)}</bdi> أيام في الأسبوع. ${closed}</p>`;
     const pace=open.onTrack===null?'':open.onTrack?'<span class="stat-habit-ontrack is-on">في المسار</span>':'<span class="stat-habit-ontrack is-off">متأخر عن المسار</span>';
-    return `<p class="stat-habit-goal" data-habit-goal>الهدف الأسبوعي <bdi>${this.ar(open.logged)}</bdi> من <bdi>${this.ar(open.target)}</bdi> · متبقٍ <bdi>${this.ar(open.left)}</bdi> و<bdi>${this.ar(Math.max(0,7-open.elapsed))}</bdi> أيام ${pace}</p><p class="insight-note">${closed}</p>`;
+    const weekLeft=Math.max(0,7-open.elapsed), leftText=weekLeft===2?'<bdi>يومان</bdi>':`<bdi>${this.ar(weekLeft)}</bdi> ${this.dayWord(weekLeft)}`;
+    return `<p class="stat-habit-goal" data-habit-goal>الهدف الأسبوعي <bdi>${this.ar(open.logged)}</bdi> من <bdi>${this.ar(open.target)}</bdi> · متبقٍ <bdi>${this.ar(open.left)}</bdi> و${leftText} ${pace}</p><p class="insight-note">${closed}</p>`;
   },
   habitHeat(c,year) {
     const h=year.byHabit.get(c.id);
