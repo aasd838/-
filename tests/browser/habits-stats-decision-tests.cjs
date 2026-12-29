@@ -13,7 +13,8 @@ const a=h('قراءة 10 pages',{id:'reader',tiny:'أفتح كتاب Atomic Habi
 const b=h('مشي',{id:'walk',multi:true,perDay:2,minis:{[day(-2)]:Date.parse(day(-2)+'T08:00:00Z')},logs:{[day(-6)]:[-1,-1],[day(-5)]:[-1,-1],[day(-3)]:[Date.parse(day(-3)+'T08:00:00Z')]},completions:{[day(-6)]:'completed',[day(-5)]:'completed',[day(-4)]:'incomplete'}});
 const coverage={reader:pin(a),walk:pin(b)};
 const nav=page=>page.locator('.nav-item[data-view="insights"]').click();
-const counts=p=>p.locator('[data-decision-count]').allTextContents();
+// The screen renders Arabic-Indic digits; compare the values, not the glyphs.
+const counts=p=>p.locator('[data-decision-count]').allTextContents().then(list=>list.map(t=>t.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))));
 const state=(p,id,d)=>p.evaluate(([i,k])=>HabitsApp.readStatsDecision().byHabit.get(i)?.records.get(k)?.state,[id,d]);
 const waitBuild=p=>p.waitForFunction(b=>window.__booted&&APP_BUILD===b,build);
 const contents={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
@@ -59,7 +60,10 @@ async function run(engine,label){
     assert.deepEqual(await counts(test.p),['2','0','0','0','8']);
     assert.equal(await test.p.locator('#decisionHabit option[value=retired]').count(),0);
     assert.match(await test.p.locator('.decision-heading').textContent(),/العادات الحالية/);
-    assert.doesNotMatch(await test.p.locator('.decision-summary').textContent(),/التغطية|%|2 \/ 10/);
+    // Phase 1 shows a percentage only over proven days and always with a coverage
+    // badge; the old bare ratio (2 / 10) must still never appear.
+    assert.doesNotMatch(await test.p.locator('.decision-summary').textContent(),/2 \/ 10/);
+    assert.match(await test.p.locator('[data-decision-coverage]').textContent(),/تغطية/);
     await test.ctx.close();emit('empty profile and ten proven opportunities with two completions, no ratios');
    }
    {
@@ -68,7 +72,8 @@ async function run(engine,label){
     const storage=()=>p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
     const old=await storage();const start=requests.length;
     await nav(p);assert.deepEqual(await counts(p),['7','1','1','1','2']);
-    assert.doesNotMatch(await p.locator('.decision-summary').textContent(),/التغطية|كامل من المسجّل|%|7 \/ 10|10 \/ 12/);
+    assert.doesNotMatch(await p.locator('.decision-summary').textContent(),/كامل من المسجّل|7 \/ 10|10 \/ 12/);
+    assert.match(await p.locator('[data-decision-coverage]').textContent(),/تغطية/);
     assert.equal(await p.getByText('أفضل العادات').count(),0);assert.equal(await p.getByText('روابط بين العادات').count(),0);
     assert.equal(await p.locator('.decision-detail').count(),0);
     assert.equal(await p.locator('#otherView .review-input, #otherView [data-p4="open-review-actions"]').count(),0);

@@ -748,9 +748,9 @@ body:has(.modal-overlay.active) #phase1Suggestion { visibility: hidden; }
 #settingsOverlay [hidden] { display:none !important; }
 
 /* Habits Pro: local RTL presentation layer. */
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-c7f61f8335f4f72824b4-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-c7f61f8335f4f72824b4-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-c7f61f8335f4f72824b4-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-4bc0dc1fce6c26aa5f90-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-4bc0dc1fce6c26aa5f90-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-4bc0dc1fce6c26aa5f90-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
 :root{
   --font:'IBM Plex Sans Arabic',system-ui,sans-serif;
   --ui-paper:#f3f5fa;--ui-ink:#14233e;--ui-muted:#405370;--ui-line:#dce3ee;
@@ -1427,6 +1427,7 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .decision-week-bar small {display:block;font-size:.6rem;color:var(--text-2);text-align:center;margin-block-start:3px;overflow:hidden;white-space:nowrap}
 .decision-insight {background:var(--card-2);border-radius:10px;padding:10px 12px;margin:10px 0 0;font-size:.88rem;font-weight:600;line-height:1.6}
 .decision-custom {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;font-size:.8rem;color:var(--text-2)}
+.decision-custom[hidden] {display:none}
 .decision-custom label {display:flex;gap:6px;align-items:center}
 .decision-custom input {font:inherit;min-height:44px;padding:6px 8px;border-radius:8px;border:1px solid var(--ui-line);background:var(--card);color:var(--text)}
 .decision-custom .chip {min-height:44px}

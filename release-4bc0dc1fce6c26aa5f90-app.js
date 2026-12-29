@@ -7052,11 +7052,11 @@ const StatsPanel = {
       <p class="insight-note decision-coverage" data-decision-coverage>${this.coverageText(o)}</p>
       ${this.metrics(o,{streak})}
       ${this.comebackLine(o,resumeId,streak)}
-      <p class="insight-note decision-rule">الأرقام تشمل العادات الحالية.</p>
+      <p class="insight-note decision-current-line">الأرقام تشمل العادات الحالية.</p>
       ${this.heatmap(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
-      <p class="insight-note decision-rule">اليوم يُحسب مرة واحدة: الكامل أولًا، ثم الجزئي، ثم المصغّر. التسجيلات المتزامنة في تفاصيل العادة.</p>
+      <p class="insight-note decision-rule">اليوم يُحسب مرة واحدة: الكامل أولاً، ثم الجزئي، ثم المصغّر. التسجيلات المتزامنة في تفاصيل العادة.</p>
       <p class="insight-note decision-rule">بلا تسجيل: <bdi data-decision-count="none">${noLog}</bdi>. غياب التسجيل ليس إخفاقًا.${missingNote}</p>
       ${this.insightLine(o)}
       ${confirmed?this.chart(rows):'<p class="decision-empty">لا توجد نتائج مسجّلة في الأيام المغلقة لهذه الفترة.</p>'}

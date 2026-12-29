@@ -1427,6 +1427,7 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .decision-week-bar small {display:block;font-size:.6rem;color:var(--text-2);text-align:center;margin-block-start:3px;overflow:hidden;white-space:nowrap}
 .decision-insight {background:var(--card-2);border-radius:10px;padding:10px 12px;margin:10px 0 0;font-size:.88rem;font-weight:600;line-height:1.6}
 .decision-custom {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;font-size:.8rem;color:var(--text-2)}
+.decision-custom[hidden] {display:none}
 .decision-custom label {display:flex;gap:6px;align-items:center}
 .decision-custom input {font:inherit;min-height:44px;padding:6px 8px;border-radius:8px;border:1px solid var(--ui-line);background:var(--card);color:var(--text)}
 .decision-custom .chip {min-height:44px}
