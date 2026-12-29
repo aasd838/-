@@ -1407,6 +1407,9 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .decision-cell-partial {background:#bcdef2}
 .decision-cell-none {background:#e0e5ec;background-image:radial-gradient(circle,#566274 1px,transparent 1.5px);background-size:5px 5px}
 .decision-cell-rest {background:repeating-linear-gradient(135deg,var(--card-2) 0 3px,var(--ui-line) 3px 4px)}
+.decision-cell-unknown {background:var(--card-2);border:1px dashed #56627480}
+.decision-cell-before {background:none;border:1px dotted #aab3c080}
+.decision-cell-unknown i {color:#566274}
 .decision-heat-legend {display:flex;flex-wrap:wrap;gap:10px;font-size:.72rem;color:var(--text-2);margin-block-end:6px}
 .decision-heat-legend span {display:inline-flex;align-items:center;gap:4px}
 .decision-heat-legend .decision-cell {width:14px;height:14px;aspect-ratio:auto}

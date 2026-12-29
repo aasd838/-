@@ -69,8 +69,21 @@
   // No proven day at all is not "partial coverage": there is no denominator, so
   // the badge says the data is insufficient instead of implying a ratio exists.
   coverageText(o) {
-    if (!o.adherence.scheduled) return 'البيانات غير كافية: لا أيام مثبتة في الفترة';
-    return o.proven?'تغطية كاملة':`تغطية جزئية: <bdi>${this.ar(o.days-o.unprovenDays)}</bdi> من <bdi>${this.ar(o.days)}</bdi> يومًا مثبتة`;
+    const assumed=o.assumed?` · <bdi>${this.ar(o.assumed)}</bdi> عادات بلا سجل جدول محفوظ، استُخدم جدولها الحالي`:'';
+    if (!o.adherence.scheduled) return `البيانات غير كافية: لا أيام مثبتة في الفترة${assumed}`;
+    return (o.proven?'تغطية كاملة':`تغطية جزئية: <bdi>${this.ar(o.days-o.unprovenDays)}</bdi> من <bdi>${this.ar(o.days)}</bdi> يومًا مثبتة`)+assumed;
+  },
+  // A day is a rest day only when it was neutral (a pause, leave, freeze or an
+  // explicit rest). A day with no proven schedule is "unproven", never a rest
+  // day: the app cannot claim a rest nobody took.
+  dayState(day,total) {
+    if (day.scheduled) return day.done===day.scheduled?'complete':day.done?'partial':'none';
+    if (day.unknown) return 'unknown';
+    // A day before every current habit existed is not a rest day either.
+    return total && (day.preborn||0)>=total?'before':'rest';
+  },
+  stateLabel(state) {
+    return state==='complete'?'كامل':state==='partial'?'جزئي':state==='none'?'بلا تسجيل':state==='unknown'?'غير مثبت':state==='before'?'قبل البدء':'يوم راحة';
   },
   metric(id,label,value,sub,def) {
     return `<details class="decision-metric" id="${id}"><summary><span class="decision-metric-label">${label}</span><span class="decision-metric-value">${value}</span>${sub?`<span class="decision-metric-sub">${sub}</span>`:''}</summary><p class="decision-metric-def">${def}</p></details>`;
@@ -97,19 +110,18 @@
     const cells=Array.from({length:lead},()=>'<span class="decision-cell is-blank" aria-hidden="true"></span>');
     for (const r of o.rows) {
       const day=o.dayOf.get(r.d);
-      const state=day.scheduled?(day.done===day.scheduled?'complete':day.done?'partial':'none'):'rest';
-      const label=state==='complete'?'كامل':state==='partial'?'جزئي':state==='none'?'بلا تسجيل':'يوم راحة';
-      const glyph=state==='complete'?'✓':state==='partial'?'·':state==='rest'?'–':'';
+      const state=this.dayState(day,o.habitCount), label=this.stateLabel(state);
+      const glyph=state==='complete'?'✓':state==='partial'?'·':state==='rest'?'–':state==='unknown'?'؟':'';
       cells.push(`<span class="decision-cell decision-cell-${state}" role="img" aria-label="${this.ar(r.d)}: ${label}"><i aria-hidden="true">${glyph}</i></span>`);
     }
     return `<section class="decision-heat" aria-labelledby="decisionHeatTitle"><h3 id="decisionHeatTitle" class="decision-sub">خريطة الأيام</h3>
-      <div class="decision-heat-legend" aria-hidden="true"><span><i class="decision-cell decision-cell-complete"></i>كامل</span><span><i class="decision-cell decision-cell-partial"></i>جزئي</span><span><i class="decision-cell decision-cell-none"></i>بلا تسجيل</span><span><i class="decision-cell decision-cell-rest"></i>راحة</span></div>
+      <div class="decision-heat-legend" aria-hidden="true"><span><i class="decision-cell decision-cell-complete"></i>كامل</span><span><i class="decision-cell decision-cell-partial"></i>جزئي</span><span><i class="decision-cell decision-cell-none"></i>بلا تسجيل</span><span><i class="decision-cell decision-cell-unknown"></i>غير مثبت</span><span><i class="decision-cell decision-cell-rest"></i>راحة</span><span><i class="decision-cell decision-cell-before"></i>قبل البدء</span></div>
       <div class="decision-heat-grid">${cells.join('')}</div>
       <button type="button" class="chip decision-table-toggle" data-decision-table aria-expanded="${this.showTable}" aria-controls="decisionHeatTable">${this.showTable?'أخفِ جدول الأيام':'جدول الأيام'}</button>
       <div id="decisionHeatTable" ${this.showTable?'':'hidden'}>${this.showTable?this.heatTable(o):''}</div></section>`;
   },
   heatTable(o) {
-    return `<table class="decision-table" id="decisionHeatRows"><caption>أيام الفترة، من الأقدم إلى الأحدث</caption><thead><tr><th scope="col">اليوم</th><th scope="col">الحالة</th><th scope="col">مجدول</th><th scope="col">منجز</th></tr></thead><tbody>${o.rows.map(r=>{const day=o.dayOf.get(r.d);const state=day.scheduled?(day.done===day.scheduled?'كامل':day.done?'جزئي':'بلا تسجيل'):'راحة';return `<tr><th scope="row">${this.arDate(r.d)}</th><td>${state}</td><td><bdi>${this.ar(day.scheduled)}</bdi></td><td><bdi>${this.ar(day.done)}</bdi></td></tr>`;}).join('')}</tbody></table>`;
+    return `<table class="decision-table" id="decisionHeatRows"><caption>أيام الفترة، من الأقدم إلى الأحدث</caption><thead><tr><th scope="col">اليوم</th><th scope="col">الحالة</th><th scope="col">مجدول</th><th scope="col">منجز</th></tr></thead><tbody>${o.rows.map(r=>{const day=o.dayOf.get(r.d);const state=this.stateLabel(this.dayState(day,o.habitCount));return `<tr><th scope="row">${this.arDate(r.d)}</th><td>${state}</td><td><bdi>${this.ar(day.scheduled)}</bdi></td><td><bdi>${this.ar(day.done)}</bdi></td></tr>`;}).join('')}</tbody></table>`;
   },
   distribution(o) {
     const complete=o.counts.complete+o.counts.mini, partial=o.counts.partial+o.counts.fail, none=o.counts.none;

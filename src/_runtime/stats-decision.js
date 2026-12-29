@@ -42,6 +42,7 @@ const StatsDecision = {
       const date=DateUtils.parse(d);
       days.push({d,date,start:+date,end:+DateUtils.parse(this.shift(d,1)),week:weekStart(d)});
     }
+    const assumed=new Set();
     const rows=days.filter(x=>x.d>=from).map(x=>({...x,counts:this.zero(),unproven:false,windowUnproven:false,neutral:0}));
     const byDay=new Map(rows.map(r=>[r.d,r]));
     const byHabit=new Map();
@@ -53,7 +54,15 @@ const StatsDecision = {
     let next=+DateUtils.parse(this.shift(end,1));
     for (const {h,life,explicit} of subjects) {
       const id=h.id, born=DateUtils.format(new Date(h.createdAt));
-      const epochs=this.epochs(h,life,now), history=flex.rows?.[id] || {}, rr=rescue[id] || {};
+      // A habit saved before the schedule journal existed has no recorded epochs
+      // at all. TrustedBadges.scheduled() and the home screen count such a habit
+      // on its current schedule, so the statistics screen does the same instead
+      // of calling every day a rest day. The screen says so in its coverage line.
+      const journaled=Array.isArray(life.schedules) && life.schedules.length>0;
+      const epochs=journaled?this.epochs(h,life,now):[{from:born,value:h.schedule}];
+      const bornEpoch=journaled?life.schedules?.[0]:epochs[0];
+      if (!journaled) assumed.add(id);
+      const history=flex.rows?.[id] || {}, rr=rescue[id] || {};
       const aa=actions.get(id) || [], rp=(raises.get(id) || []).sort((a,b)=>String(a.from).localeCompare(String(b.from)) || String(a.week).localeCompare(String(b.week))), vac=[...(vacations.get(null) || []),...(vacations.get(id) || [])];
       const applies=(a,d)=>a.start<=d && (!a.end || d<=a.end) && (!a.until || d<=a.until);
       const minis=aa.findLast(a=>a.type==='mini' && applies(a,end))?.value;
@@ -104,7 +113,7 @@ const StatsDecision = {
         const epoch=epochs.findLast(e=>e.from<=start);
         // A date-only edit of the first or a later day leaves a part of
         // that week unverified. A genuine first creation is not an edit.
-        if (epoch?.value.type!=='frequency' || start>through || epoch.from===start && epoch!==life.schedules?.[0] || epochs.some(e=>e.from>start && e.from<=through && this.scheduleKey(e.value)!==this.scheduleKey(epoch.value))) return null;
+        if (epoch?.value.type!=='frequency' || start>through || epoch.from===start && epoch!==bornEpoch || epochs.some(e=>e.from>start && e.from<=through && this.scheduleKey(e.value)!==this.scheduleKey(epoch.value))) return null;
         return epoch.value.frequency;
       };
       const value=d=>h.completions?.[d];
@@ -131,10 +140,10 @@ const StatsDecision = {
         if (isWindow && ['completed','incomplete','missed','slipped','skipped',false,true].includes(v)) windowRecords.set(d,v);
         const free=v==='skipped' && lastSix<2;
         lastSix+=Number(v==='skipped')-Number(skips.shift());skips.push(v==='skipped');
-        if (d<born) continue;
+        if (d<born) {const pre=byDay.get(d);pre.preborn=(pre.preborn||0)+1;continue;}
         while (ei+1<epochs.length && epochs[ei+1].from<=d) ei++;
         const epoch=epochs[ei];
-        const ambiguous=epoch?.from===d && (ei>0 || epoch!==life.schedules?.[0]);
+        const ambiguous=epoch?.from===d && (ei>0 || epoch!==bornEpoch);
         const s=epoch?.from<=d && !ambiguous?epoch.value:null;
         const frequency=s?.type==='frequency';
         // An unknown quota unit cannot earn historical weekly credit. If the
@@ -182,7 +191,7 @@ const StatsDecision = {
       byHabit.set(id,{id,name:h.name,itemMap,itemRecords,quantityRecords,windowRecords,isWindow:h.hType==='window',plan,records,weeks,open:weeklyNow?{week:openWeek,stop:this.shift(openWeek,6),target:weekGoal(openWeek,end)}:null});
 
     }
-    return {today,end,from,days:span,rows,byHabit,next};
+    return {today,end,from,days:span,rows,byHabit,next,assumed:assumed.size};
   },
   period(model,n) {
     const rows=model.rows.slice(-n);
@@ -232,7 +241,7 @@ const StatsDecision = {
     // A minimized day is a real, recorded effort, but it is not a completed
     // day: it stays out of the numerator and is counted on its own, exactly as
     // the achievement ratio (adherence30) has always counted it.
-    const days=rows.map(r=>{const day={d:r.d,scheduled:0,done:0,mini:0,unknown:0,neutral:r.neutral||0};dayOf.set(r.d,day);return day;});
+    const days=rows.map(r=>{const day={d:r.d,scheduled:0,done:0,mini:0,unknown:0,neutral:r.neutral||0,preborn:r.preborn||0};dayOf.set(r.d,day);return day;});
     for (const h of model.byHabit.values()) for (const [d,r] of h.records) {
       const day=dayOf.get(d);
       if (!day) continue;
@@ -281,7 +290,7 @@ const StatsDecision = {
     const worst=best&&lowest.length===1?lowest[0]:null;
     const sentence=this.sentence({scheduled:totals.scheduled,delta,best,perfect:perfectDays.length,names});
     return {from:model.from,to:this.shift(model.end,-1),days:model.days,rows,dayOf,
-      counts,total:this.total(counts),unprovenDays,proven:!unprovenDays,
+      counts,total:this.total(counts),unprovenDays,proven:!unprovenDays,assumed:model.assumed||0,habitCount:model.byHabit.size,
       adherence:{done:totals.done,scheduled:totals.scheduled,pct:current,delta,mini:totals.mini,prev:before?before.adherence:null},
       dailyScore:avgDaily,scoredDays:scored.length,perfect:{count:perfectDays.length,bestRun},perfectDays,
       weekdays,best,worst,weeks,neutral:{count:totals.neutral,share:totals.neutral+totals.scheduled?Math.round(totals.neutral/(totals.neutral+totals.scheduled)*100):0},
