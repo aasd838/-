@@ -362,4 +362,4 @@ async function run(engine,label){
     assert.deepEqual(errors,[]);
   }finally{await browser.close();srv.close();}
 }
-(async()=>{await run(chromium,'Chromium');await run(firefox,'Firefox');})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{for(const [name,engine] of [['Chromium',chromium],['Firefox',firefox]])if(!process.argv[2]||process.argv[2]===name)await run(engine,name);})().catch(e=>{console.error(e);process.exitCode=1;});
