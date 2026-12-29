@@ -119,7 +119,7 @@ const StatsDecision = {
         return epoch.value.frequency;
       };
       const value=d=>h.completions?.[d];
-      let ei=0, skips=Array.from({length:6},(_,i)=>value(this.shift(first,i-6))==='skipped');
+      let ei=0, openLogged=0, skips=Array.from({length:6},(_,i)=>value(this.shift(first,i-6))==='skipped');
       let lastSix=skips.filter(Boolean).length;
       const openDayTarget=this.shift(end,-1);
       for (const {d,date,start,end,week} of days) {
@@ -183,7 +183,10 @@ const StatsDecision = {
         if (!s) row.unproven=true;
         if (isWindow && state==='none') row.windowUnproven=true;
         if (frequency) {
-          if (week>=openWeek) continue;
+          // The open week is counted on its own: it is never judged as a zero, but
+          // its logged days are what the card's pace is measured against.
+          if (week===openWeek) {if (complete || mini) openLogged++;continue;}
+          if (week>openWeek) continue;
           if (!weeks.has(week)) weeks.set(week,{week,stop:this.shift(week,6),available:0,logged:0});
           const w=weeks.get(week);w.available++;
           if (complete || mini) w.logged++;
@@ -192,7 +195,7 @@ const StatsDecision = {
       for (const week of openWindows) weeks.delete(week);
       for (const w of weeks.values()) w.target=weekGoal(w.week,w.stop);
       const weeklyNow=(epochs.findLast(e=>e.from<=end)?.value || h.schedule)?.type==='frequency';
-      byHabit.set(id,{id,name:h.name,type:h.hType,born,itemMap,itemRecords,quantityRecords,windowRecords,isWindow:h.hType==='window',plan,records,weeks,states,quant,open:weeklyNow?{week:openWeek,stop:this.shift(openWeek,6),target:weekGoal(openWeek,end)}:null});
+      byHabit.set(id,{id,name:h.name,type:h.hType,born,itemMap,itemRecords,quantityRecords,windowRecords,isWindow:h.hType==='window',plan,records,weeks,states,quant,open:weeklyNow?{week:openWeek,stop:this.shift(openWeek,6),target:weekGoal(openWeek,end),logged:openLogged}:null});
 
     }
     return {today,end,from,days:span,rows,byHabit,next,assumed:assumed.size};
@@ -346,8 +349,12 @@ const StatsDecision = {
         min:rows.length?Math.min(...rows.map(q=>q.v)):null,
         met:withGoal.filter(q=>q.met).length,goalDays:withGoal.length,atMost:withGoal.some(q=>q.mode==='atMost')};
     } else if (kind==='negative') {
-      const clean=scheduled-fail;
-      figures.type={kind:'negative',clean,slips:fail,rate:scheduled?Math.round(clean/scheduled*100):null,lastSlip};
+      // A day with no record is not a clean day: the rate is taken over the days
+      // that carry a record (a resistance or a slip), and the rest are named.
+      const clean=complete, recorded=clean+fail;
+      figures.type={kind:'negative',clean,recorded,slips:fail,
+        rate:recorded?Math.round(clean/recorded*100):null,
+        unrecorded:Math.max(0,scheduled-recorded),lastSlip};
     } else if (h.itemMap.size) {
       const counts=new Map([...h.itemMap.keys()].map(k=>[k,0]));
       let eligible=0,unavailable=0,orphans=0;
@@ -369,11 +376,13 @@ const StatsDecision = {
       let onTrack=null,expected=null,elapsed=null,left=null;
       if (open && Number.isInteger(open.target)) {
         elapsed=Math.min(7,Math.round((DateUtils.parse(model.today)-DateUtils.parse(open.week))/86400000)+1);
-        expected=Math.floor(open.target*elapsed/7);
-        left=Math.max(0,open.target-open.logged);
-        onTrack=open.logged>=expected;
+        if (Number.isInteger(open.logged)) {
+          expected=Math.floor(open.target*elapsed/7);
+          left=Math.max(0,open.target-open.logged);
+          onTrack=open.logged>=expected;
+        }
       }
-      figures.goal={open:open?{week:open.week,stop:open.stop,logged:open.logged,target:open.target,onTrack,expected,elapsed,left}:null,
+      figures.goal={open:open?{week:open.week,stop:open.stop,logged:Number.isInteger(open.logged)?open.logged:null,target:Number.isInteger(open.target)?open.target:null,onTrack,expected,elapsed,left}:null,
         weeks:weeks.map(w=>({week:w.week,stop:w.stop,logged:w.logged,target:w.target,available:w.available})),
         met:weeks.filter(w=>Number.isInteger(w.target)&&w.logged>=w.target).length,closed:weeks.length};
     }

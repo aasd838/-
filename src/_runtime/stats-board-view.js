@@ -248,7 +248,10 @@
       return `<ul class="stat-habit-figures"><li><span>المجموع</span><bdi>${this.ar(t.sum)}</bdi></li><li><span>المتوسط</span><bdi>${this.ar(t.avg)}</bdi></li><li><span>أعلى قيمة</span><bdi>${this.ar(t.max)}</bdi></li><li><span>أدنى قيمة</span><bdi>${this.ar(t.min)}</bdi></li><li><span>${t.atMost?'أيام تحت الحد':'أيام فوق الهدف'}</span>${met}</li></ul>`;
     }
     if (t.kind==='negative') {
-      return `<ul class="stat-habit-figures"><li><span>أيام نظيفة</span><bdi>${this.ar(t.clean)}</bdi></li><li><span>معدل النظافة</span>${this.pctText(t.rate)}</li><li><span>أيام الانزلاق</span><bdi>${this.ar(t.slips)}</bdi></li><li><span>آخر انزلاق</span>${t.lastSlip?this.arDate(t.lastSlip):'لا شيء'}</li></ul>`;
+      // A day with no record is neither clean nor a slip, so the rate counts only
+      // the days that carry a record and says how many were left out.
+      const note=t.unrecorded?`<p class="insight-note" data-habit-unrecorded>أيام بلا تسجيل: <bdi>${this.ar(t.unrecorded)}</bdi> خارج المعدل. نظيف يعني بلا انزلاق مسجّل.</p>`:'<p class="insight-note">نظيف يعني بلا انزلاق مسجّل، والمعدل من أيام فيها تسجيل فقط.</p>';
+      return `<ul class="stat-habit-figures"><li><span>أيام نظيفة</span><bdi>${this.ar(t.clean)}</bdi></li><li><span>معدل النظافة</span>${this.pctText(t.rate)}</li><li><span>أيام الانزلاق</span><bdi>${this.ar(t.slips)}</bdi></li><li><span>آخر انزلاق</span>${t.lastSlip?this.arDate(t.lastSlip):'لا شيء'}</li></ul>${note}`;
     }
     if (t.kind==='items') {
       if (!t.items.length) return '';
@@ -264,6 +267,9 @@
     const open=g.open;
     if (!open) return `<p class="insight-note stat-habit-goal">${closed}</p>`;
     if (!Number.isInteger(open.target)) return `<p class="insight-note stat-habit-goal">هدف الأسبوع الحالي غير مثبت. ${closed}</p>`;
+    // A missing figure is never printed as a placeholder: the line shows what it
+    // has and stays silent about what the model could not prove.
+    if (!Number.isInteger(open.logged)) return `<p class="stat-habit-goal" data-habit-goal>الهدف الأسبوعي <bdi>${this.ar(open.target)}</bdi> أيام في الأسبوع. ${closed}</p>`;
     const pace=open.onTrack===null?'':open.onTrack?'<span class="stat-habit-ontrack is-on">في المسار</span>':'<span class="stat-habit-ontrack is-off">متأخر عن المسار</span>';
     return `<p class="stat-habit-goal" data-habit-goal>الهدف الأسبوعي <bdi>${this.ar(open.logged)}</bdi> من <bdi>${this.ar(open.target)}</bdi> · متبقٍ <bdi>${this.ar(open.left)}</bdi> و<bdi>${this.ar(Math.max(0,7-open.elapsed))}</bdi> أيام ${pace}</p><p class="insight-note">${closed}</p>`;
   },
@@ -293,9 +299,10 @@
       }
       return `<div class="stat-habit-month"><span class="stat-habit-month-label">${this.monthLabel(m)}</span><div class="stat-habit-month-grid">${cells.join('')}</div></div>`;
     }).join('');
+    const windowLabel=`${this.monthLabel(months[startIdx])} – ${this.monthLabel(months[endIdx])}`;
     return `<div class="stat-habit-heat">
-      <div class="stat-habit-heat-head"><span class="decision-sub">آخر ١٢ شهرًا</span>
-        <span class="stat-habit-pager"><button type="button" data-habit-month="-1" data-habit-id="${escapeAttr(c.id)}" aria-label="شهر أقدم"${off>=maxOff?' disabled':''}>‹</button><button type="button" data-habit-month="1" data-habit-id="${escapeAttr(c.id)}" aria-label="شهر أحدث"${off<=0?' disabled':''}>›</button></span>
+      <div class="stat-habit-heat-head"><span class="decision-sub">آخر ١٢ شهرًا</span><span class="stat-habit-window" data-habit-window>${windowLabel}</span>
+        <span class="stat-habit-pager"><button type="button" data-habit-pager="prev" data-habit-month="-1" data-habit-id="${escapeAttr(c.id)}" aria-label="شهر أقدم"${off>=maxOff?' disabled':''}>‹</button><button type="button" data-habit-pager="next" data-habit-month="1" data-habit-id="${escapeAttr(c.id)}" aria-label="شهر أحدث"${off<=0?' disabled':''}>›</button></span>
       </div>
       ${rows}
       <p class="insight-note">النافذة ١٢ شهرًا كحد أقصى، وتنتقل رجعيًا حتى شهر إنشاء العادة.</p>

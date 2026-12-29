@@ -6671,7 +6671,7 @@ const StatsDecision = {
         return epoch.value.frequency;
       };
       const value=d=>h.completions?.[d];
-      let ei=0, skips=Array.from({length:6},(_,i)=>value(this.shift(first,i-6))==='skipped');
+      let ei=0, openLogged=0, skips=Array.from({length:6},(_,i)=>value(this.shift(first,i-6))==='skipped');
       let lastSix=skips.filter(Boolean).length;
       const openDayTarget=this.shift(end,-1);
       for (const {d,date,start,end,week} of days) {
@@ -6735,7 +6735,10 @@ const StatsDecision = {
         if (!s) row.unproven=true;
         if (isWindow && state==='none') row.windowUnproven=true;
         if (frequency) {
-          if (week>=openWeek) continue;
+          // The open week is counted on its own: it is never judged as a zero, but
+          // its logged days are what the card's pace is measured against.
+          if (week===openWeek) {if (complete || mini) openLogged++;continue;}
+          if (week>openWeek) continue;
           if (!weeks.has(week)) weeks.set(week,{week,stop:this.shift(week,6),available:0,logged:0});
           const w=weeks.get(week);w.available++;
           if (complete || mini) w.logged++;
@@ -6744,7 +6747,7 @@ const StatsDecision = {
       for (const week of openWindows) weeks.delete(week);
       for (const w of weeks.values()) w.target=weekGoal(w.week,w.stop);
       const weeklyNow=(epochs.findLast(e=>e.from<=end)?.value || h.schedule)?.type==='frequency';
-      byHabit.set(id,{id,name:h.name,type:h.hType,born,itemMap,itemRecords,quantityRecords,windowRecords,isWindow:h.hType==='window',plan,records,weeks,states,quant,open:weeklyNow?{week:openWeek,stop:this.shift(openWeek,6),target:weekGoal(openWeek,end)}:null});
+      byHabit.set(id,{id,name:h.name,type:h.hType,born,itemMap,itemRecords,quantityRecords,windowRecords,isWindow:h.hType==='window',plan,records,weeks,states,quant,open:weeklyNow?{week:openWeek,stop:this.shift(openWeek,6),target:weekGoal(openWeek,end),logged:openLogged}:null});
 
     }
     return {today,end,from,days:span,rows,byHabit,next,assumed:assumed.size};
@@ -6898,8 +6901,12 @@ const StatsDecision = {
         min:rows.length?Math.min(...rows.map(q=>q.v)):null,
         met:withGoal.filter(q=>q.met).length,goalDays:withGoal.length,atMost:withGoal.some(q=>q.mode==='atMost')};
     } else if (kind==='negative') {
-      const clean=scheduled-fail;
-      figures.type={kind:'negative',clean,slips:fail,rate:scheduled?Math.round(clean/scheduled*100):null,lastSlip};
+      // A day with no record is not a clean day: the rate is taken over the days
+      // that carry a record (a resistance or a slip), and the rest are named.
+      const clean=complete, recorded=clean+fail;
+      figures.type={kind:'negative',clean,recorded,slips:fail,
+        rate:recorded?Math.round(clean/recorded*100):null,
+        unrecorded:Math.max(0,scheduled-recorded),lastSlip};
     } else if (h.itemMap.size) {
       const counts=new Map([...h.itemMap.keys()].map(k=>[k,0]));
       let eligible=0,unavailable=0,orphans=0;
@@ -6921,11 +6928,13 @@ const StatsDecision = {
       let onTrack=null,expected=null,elapsed=null,left=null;
       if (open && Number.isInteger(open.target)) {
         elapsed=Math.min(7,Math.round((DateUtils.parse(model.today)-DateUtils.parse(open.week))/86400000)+1);
-        expected=Math.floor(open.target*elapsed/7);
-        left=Math.max(0,open.target-open.logged);
-        onTrack=open.logged>=expected;
+        if (Number.isInteger(open.logged)) {
+          expected=Math.floor(open.target*elapsed/7);
+          left=Math.max(0,open.target-open.logged);
+          onTrack=open.logged>=expected;
+        }
       }
-      figures.goal={open:open?{week:open.week,stop:open.stop,logged:open.logged,target:open.target,onTrack,expected,elapsed,left}:null,
+      figures.goal={open:open?{week:open.week,stop:open.stop,logged:Number.isInteger(open.logged)?open.logged:null,target:Number.isInteger(open.target)?open.target:null,onTrack,expected,elapsed,left}:null,
         weeks:weeks.map(w=>({week:w.week,stop:w.stop,logged:w.logged,target:w.target,available:w.available})),
         met:weeks.filter(w=>Number.isInteger(w.target)&&w.logged>=w.target).length,closed:weeks.length};
     }
@@ -7302,7 +7311,10 @@ const StatsPanel = {
       return `<ul class="stat-habit-figures"><li><span>المجموع</span><bdi>${this.ar(t.sum)}</bdi></li><li><span>المتوسط</span><bdi>${this.ar(t.avg)}</bdi></li><li><span>أعلى قيمة</span><bdi>${this.ar(t.max)}</bdi></li><li><span>أدنى قيمة</span><bdi>${this.ar(t.min)}</bdi></li><li><span>${t.atMost?'أيام تحت الحد':'أيام فوق الهدف'}</span>${met}</li></ul>`;
     }
     if (t.kind==='negative') {
-      return `<ul class="stat-habit-figures"><li><span>أيام نظيفة</span><bdi>${this.ar(t.clean)}</bdi></li><li><span>معدل النظافة</span>${this.pctText(t.rate)}</li><li><span>أيام الانزلاق</span><bdi>${this.ar(t.slips)}</bdi></li><li><span>آخر انزلاق</span>${t.lastSlip?this.arDate(t.lastSlip):'لا شيء'}</li></ul>`;
+      // A day with no record is neither clean nor a slip, so the rate counts only
+      // the days that carry a record and says how many were left out.
+      const note=t.unrecorded?`<p class="insight-note" data-habit-unrecorded>أيام بلا تسجيل: <bdi>${this.ar(t.unrecorded)}</bdi> خارج المعدل. نظيف يعني بلا انزلاق مسجّل.</p>`:'<p class="insight-note">نظيف يعني بلا انزلاق مسجّل، والمعدل من أيام فيها تسجيل فقط.</p>';
+      return `<ul class="stat-habit-figures"><li><span>أيام نظيفة</span><bdi>${this.ar(t.clean)}</bdi></li><li><span>معدل النظافة</span>${this.pctText(t.rate)}</li><li><span>أيام الانزلاق</span><bdi>${this.ar(t.slips)}</bdi></li><li><span>آخر انزلاق</span>${t.lastSlip?this.arDate(t.lastSlip):'لا شيء'}</li></ul>${note}`;
     }
     if (t.kind==='items') {
       if (!t.items.length) return '';
@@ -7318,6 +7330,9 @@ const StatsPanel = {
     const open=g.open;
     if (!open) return `<p class="insight-note stat-habit-goal">${closed}</p>`;
     if (!Number.isInteger(open.target)) return `<p class="insight-note stat-habit-goal">هدف الأسبوع الحالي غير مثبت. ${closed}</p>`;
+    // A missing figure is never printed as a placeholder: the line shows what it
+    // has and stays silent about what the model could not prove.
+    if (!Number.isInteger(open.logged)) return `<p class="stat-habit-goal" data-habit-goal>الهدف الأسبوعي <bdi>${this.ar(open.target)}</bdi> أيام في الأسبوع. ${closed}</p>`;
     const pace=open.onTrack===null?'':open.onTrack?'<span class="stat-habit-ontrack is-on">في المسار</span>':'<span class="stat-habit-ontrack is-off">متأخر عن المسار</span>';
     return `<p class="stat-habit-goal" data-habit-goal>الهدف الأسبوعي <bdi>${this.ar(open.logged)}</bdi> من <bdi>${this.ar(open.target)}</bdi> · متبقٍ <bdi>${this.ar(open.left)}</bdi> و<bdi>${this.ar(Math.max(0,7-open.elapsed))}</bdi> أيام ${pace}</p><p class="insight-note">${closed}</p>`;
   },
@@ -7347,9 +7362,10 @@ const StatsPanel = {
       }
       return `<div class="stat-habit-month"><span class="stat-habit-month-label">${this.monthLabel(m)}</span><div class="stat-habit-month-grid">${cells.join('')}</div></div>`;
     }).join('');
+    const windowLabel=`${this.monthLabel(months[startIdx])} – ${this.monthLabel(months[endIdx])}`;
     return `<div class="stat-habit-heat">
-      <div class="stat-habit-heat-head"><span class="decision-sub">آخر ١٢ شهرًا</span>
-        <span class="stat-habit-pager"><button type="button" data-habit-month="-1" data-habit-id="${escapeAttr(c.id)}" aria-label="شهر أقدم"${off>=maxOff?' disabled':''}>‹</button><button type="button" data-habit-month="1" data-habit-id="${escapeAttr(c.id)}" aria-label="شهر أحدث"${off<=0?' disabled':''}>›</button></span>
+      <div class="stat-habit-heat-head"><span class="decision-sub">آخر ١٢ شهرًا</span><span class="stat-habit-window" data-habit-window>${windowLabel}</span>
+        <span class="stat-habit-pager"><button type="button" data-habit-pager="prev" data-habit-month="-1" data-habit-id="${escapeAttr(c.id)}" aria-label="شهر أقدم"${off>=maxOff?' disabled':''}>‹</button><button type="button" data-habit-pager="next" data-habit-month="1" data-habit-id="${escapeAttr(c.id)}" aria-label="شهر أحدث"${off<=0?' disabled':''}>›</button></span>
       </div>
       ${rows}
       <p class="insight-note">النافذة ١٢ شهرًا كحد أقصى، وتنتقل رجعيًا حتى شهر إنشاء العادة.</p>

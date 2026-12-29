@@ -180,11 +180,15 @@ async function run(engine,label){
       await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
       await open(p,'smoke');
       const card=(await cards(p)).find(c=>c.id==='smoke'), t=card.fig.type;
-      assert.equal(card.fig.scheduled,25);assert.equal(t.slips,3);assert.equal(t.clean,22);
-      assert.equal(t.rate,Math.round(t.clean/card.fig.scheduled*100));assert.equal(t.lastSlip,day(-2));
-      const text=await p.locator('[data-habit-card="smoke"] .stat-habit-figures').textContent();
-      assert.match(text,/أيام نظيفة/);assert.match(text,new RegExp(ar(t.rate)+'%'));assert.match(text,/آخر انزلاق/);
-      await ctx.close();emit('S5 negative card: 22 clean of 25 due days, 3 slips, last slip named');
+      // Cleanliness counts recorded days only: seven resistances against three
+      // slips, and the fifteen due days with no record are named, not counted.
+      assert.equal(card.fig.scheduled,25);assert.equal(t.slips,3);assert.equal(t.clean,7);
+      assert.equal(t.recorded,10);assert.equal(t.rate,70);assert.equal(t.unrecorded,15);
+      assert.equal(t.lastSlip,day(-2));
+      const text=await p.locator('[data-habit-card="smoke"]').textContent();
+      assert.match(text,/أيام نظيفة/);assert.match(text,/٧٠%/);assert.match(text,/آخر انزلاق/);
+      assert.match(text,/أيام بلا تسجيل/);assert.match(text,/خارج المعدل/);
+      await ctx.close();emit('S5 negative card: 7 clean of 10 recorded days (70%), 3 slips, 15 unrecorded days named');
     }
     // S6 items: each item over the eligible days, missing details kept out.
     {
@@ -302,6 +306,82 @@ async function run(engine,label){
       assert.match(row,/الالتزام غير كافٍ/);
       assert.match(row,/غير مثبت/);
       await ctx.close();emit('S14 nothing proven: the card refuses a percentage and still names the excluded days');
+    }
+    // S15 B1: the weekly goal line carries real numbers, never a placeholder.
+    {
+      const {p,ctx}=await setup(G6());await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
+      await open(p,'gym');
+      const g=(await cards(p)).find(c=>c.id==='gym').fig.goal;
+      assert.equal(typeof g.open.logged,'number');
+      const line=await p.locator('[data-habit-card="gym"] [data-habit-goal]').textContent();
+      assert.doesNotMatch(line,/undefined|NaN/);
+      assert.match(line,new RegExp('من '+ar(g.open.target)));
+      assert.match(line,new RegExp(ar(g.open.logged)));
+      await shot(p,'stage2-b1-goal',p.locator('[data-habit-card="gym"]'));
+      await ctx.close();emit('S15 B1: the frequency card prints its logged week and target, never undefined or NaN');
+    }
+    // S16 B2: cleanliness counts recorded days only, and says what it left out.
+    {
+      const h=habit('neg','سلبية','2026-12-01',{hType:'negative'});
+      // Three recorded resistances, three recorded slips, the rest of the due days
+      // carry no record at all.
+      for(const n of [-10,-9,-8])h.completions[day(n)]='completed';
+      for(const n of [-5,-4,-3])h.completions[day(n)]='slipped';
+      const {p,ctx}=await setup({habits:[h],life:{neg:life(h)}});await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
+      await open(p,'neg');
+      const card=(await cards(p)).find(c=>c.id==='neg'), t=card.fig.type;
+      assert.equal(t.clean,3);assert.equal(t.slips,3);assert.equal(t.recorded,6);assert.equal(t.rate,50);
+      assert.equal(t.recorded,t.clean+t.slips);
+      assert.equal(t.unrecorded,card.fig.scheduled-t.recorded);
+      const body=await p.locator('[data-habit-card="neg"]').textContent();
+      assert.match(body,/أيام نظيفة/);assert.match(body,/٥٠%/);
+      assert.match(body,/أيام بلا تسجيل/);assert.match(body,/خارج المعدل/);
+      assert.doesNotMatch(body,/undefined|NaN/);
+      await shot(p,'stage2-b2-negative',p.locator('[data-habit-card="neg"]'));
+      await ctx.close();emit('S16 B2: cleanliness is over recorded days (3 of 6), unrecorded days are named, no placeholder');
+    }
+    // S17 every card type renders without placeholder leakage.
+    {
+      const f=G6();
+      const neg=habit('neg2','سلبية','2026-12-01',{hType:'negative'});
+      for(let n=-6;n<=-1;n++)neg.completions[day(n)]='completed';
+      const q=habit('q2','كمية','2026-12-01',{hType:'quant',unit:'كوب',target:8,qMode:'atLeast',targetEpochs:{'2026-12-01':8}});
+      q.completions[day(-2)]=4;
+      const it=habit('it2','بنود','2026-12-01',{items:[{id:'i1',name:'أ'}],checks:{}});
+      it.completions[day(-2)]='completed';it.checks[day(-2)]=['i1'];
+      const win=habit('win2','نافذة','2026-12-01',{hType:'window',windowFrom:'20:00',windowTo:'23:00'});
+      win.completions[day(-2)]='completed';
+      const quiet=habit('quiet2','مهملة','2026-10-01');
+      for(let n=-40;n<=-25;n++)quiet.completions[day(n)]='completed';
+      const habits=[...f.habits,neg,q,it,win,quiet];
+      const lifeMap={...f.life,neg2:life(neg),q2:life(q),it2:life(it),win2:life(win),quiet2:life(quiet)};
+      const {p,ctx}=await setup({habits,life:lifeMap});await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(300);
+      for(const id of habits.map(x=>x.id)) await open(p,id);
+      const text=await p.locator('.decision-habits').textContent();
+      assert.doesNotMatch(text,/undefined|NaN/);
+      assert.equal(await p.locator('[data-habit-card]').count(),habits.length);
+      await shot(p,'stage2-all-cards');
+      await ctx.close();emit('S17 six card types render with no undefined, NaN or placeholder leakage');
+    }
+    // S18 month paging moves the window one month at a time, both ways.
+    {
+      const {p,ctx}=await setup(G8());await nav(p);
+      await open(p,'year');
+      const win=p.locator('[data-habit-card="year"] [data-habit-window]');
+      assert.equal(await win.count(),1);
+      const first=await win.textContent();
+      assert.match(first,/يناير ٢٠٢٦/);assert.match(first,/ديسمبر ٢٠٢٦/);
+      await p.locator('[data-habit-card="year"] [data-habit-pager="prev"]').click();await p.waitForTimeout(200);
+      const older=await win.textContent();
+      assert.match(older,/ديسمبر ٢٠٢٥/);assert.match(older,/نوفمبر ٢٠٢٦/);
+      assert.equal(await p.locator('[data-habit-card="year"] [data-habit-pager="prev"]').isDisabled(),true);
+      await p.locator('[data-habit-card="year"] [data-habit-pager="next"]').click();await p.waitForTimeout(200);
+      assert.equal(await win.textContent(),first);
+      assert.equal(await p.locator('[data-habit-card="year"] [data-habit-pager="next"]').isDisabled(),true);
+      await ctx.close();emit('S18 the window label moves a month back and forward and stops at both bounds');
     }
     assert.deepEqual(errors,[]);
   } finally {await browser.close();await new Promise(ok=>srv.close(ok));}
