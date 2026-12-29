@@ -8,7 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {chromium, firefox} = require('../browser/node_modules/playwright');
 const before = require('../browser/runtime-1.0.24-about.json');
-const after = require('../_pins/runtime-1.0.31-phase4-fields.json');
+const after = require('../_pins/runtime-1.0.33-phase4-fields.json');
 const repo = process.env.HABITS_REPO || path.resolve(__dirname, '../..');
 const baseline = 'fdb37bf7a4e5832ad981ef29e29347b9574c6a1f';
 const dig = bytes => createHash('sha256').update(bytes).digest('hex');

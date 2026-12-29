@@ -1,5 +1,5 @@
 'use strict';
-// Stage 4 (1.0.31) browser QA: small fields and balance, the first change to the
+// Stage 4 (1.0.33) browser QA: small fields and balance, the first change to the
 // stored record. Synthetic profiles only. Old-build cases are served from the
 // pinned 1.0.30 bytes taken out of the repository at commit be14c8c.
 // Everything is driven through the UI and localStorage, the way the other suites

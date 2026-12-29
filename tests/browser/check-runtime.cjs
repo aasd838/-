@@ -29,7 +29,7 @@ const r9Pins = require('../_pins/runtime-1.0.27-qa-fixes.json');
 const prevPrevPins = require('../_pins/runtime-1.0.29-stats-fix.json');
 const prevActivePins = require('../_pins/runtime-1.0.30-phase3-patterns.json');
 const stage2Pins = require('../_pins/runtime-1.0.28-stats-stage2.json');
-const newPins = require('../_pins/runtime-1.0.31-phase4-fields.json');
+const newPins = require('../_pins/runtime-1.0.33-phase4-fields.json');
 const current = newPins.build;
 const activeBaseline = 'release-d02bd2629fece2dc3934';
 const checkpoint = '5fe9b59b55b3b33f28c58fdc637c819543da602d';
@@ -103,7 +103,7 @@ const old=JSON.parse(sw.match(/^for \(const build of (\[.*?\])\)/m)[1]);
 assert.equal(build,current); assert.equal(assets.length,18); assert.equal(old.length,23);
 assert.deepEqual(old.slice(0,13),[prevActivePins.build,prevPrevPins.build,stage2Pins.build,r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding,activeBaseline]);
 assert.equal(newPins.build,current);
-assert.equal(newPins.version,'1.0.31');
+assert.equal(newPins.version,'1.0.33');
 assert.deepEqual(Object.keys(newPins.sha256).sort(),['index.html','sw.js',...assets.map(f=>`${current}-${f}`)].sort());
 for (const [file,sha] of Object.entries(newPins.sha256)) {
   assert.ok(lstatSync(path.join(root,file)).isFile(),`new pin is not a regular file: ${file}`);
