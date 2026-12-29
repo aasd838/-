@@ -1,6 +1,6 @@
 /* Production version-controlled boot. Never clears caches or writes account data. */
 'use strict';
-const expectedHabitsBuild="release-9439b4e0160b1162d0d8";
+const expectedHabitsBuild="release-ef80229c4ca0c39e12fd";
 if(document.documentElement.dataset.releaseBuild===expectedHabitsBuild){
  window.releaseWorker='serviceWorker' in navigator?navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}):Promise.resolve(null);
  window.releaseWorker.catch(()=>null);

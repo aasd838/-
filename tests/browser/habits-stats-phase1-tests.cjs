@@ -406,7 +406,10 @@ async function run(engine,label){
       assert.equal(o.coverage.assumed,2);
       assert.ok(o.adherence.scheduled>0);
       assert.equal(o.adherence.done,20);
-      assert.match(await p.locator('[data-decision-coverage]').innerText(),/بلا سجل جدول/);
+      const cov=await p.locator('[data-decision-coverage]').innerText();
+      assert.match(cov,/بلا سجل جدول/);
+      assert.doesNotMatch(cov,/تغطية كاملة/,'an assumption is never presented as full coverage');
+      assert.match(await p.locator('#metricAdherence .decision-metric-def').textContent(),/بلا سجل جدول محفوظ/);
       const cells=await p.locator('.decision-heat-grid .decision-cell:not(.is-blank)').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')));
       assert.equal(cells.filter(c=>/راحة/.test(c)).length,0,'a day with no proven schedule is never a rest day');
       assert.ok(cells.some(c=>/كامل/.test(c)));

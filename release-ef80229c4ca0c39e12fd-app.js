@@ -6978,9 +6978,12 @@ const StatsPanel = {
   // No proven day at all is not "partial coverage": there is no denominator, so
   // the badge says the data is insufficient instead of implying a ratio exists.
   coverageText(o) {
-    const assumed=o.assumed?` · <bdi>${this.ar(o.assumed)}</bdi> عادات بلا سجل جدول محفوظ، استُخدم جدولها الحالي`:'';
-    if (!o.adherence.scheduled) return `البيانات غير كافية: لا أيام مثبتة في الفترة${assumed}`;
-    return (o.proven?'تغطية كاملة':`تغطية جزئية: <bdi>${this.ar(o.days-o.unprovenDays)}</bdi> من <bdi>${this.ar(o.days)}</bdi> يومًا مثبتة`)+assumed;
+    const assumed=o.assumed?`<bdi>${this.ar(o.assumed)}</bdi> عادات بلا سجل جدول محفوظ، استُخدم جدولها الحالي`:'';
+    const partial=`تغطية جزئية: <bdi>${this.ar(o.days-o.unprovenDays)}</bdi> من <bdi>${this.ar(o.days)}</bdi> يومًا مثبتة`;
+    if (!o.adherence.scheduled) return `البيانات غير كافية: لا أيام مثبتة في الفترة${assumed?' · '+assumed:''}`;
+    // A counted assumption is never presented as full coverage.
+    if (o.assumed) return `الجدول غير مثبت: ${assumed}${o.proven?'':' · '+partial}`;
+    return o.proven?'تغطية كاملة':partial;
   },
   // A day is a rest day only when it was neutral (a pause, leave, freeze or an
   // explicit rest). A day with no proven schedule is "unproven", never a rest
@@ -7002,7 +7005,7 @@ const StatsPanel = {
     const prevText=prev?` · السابقة <bdi>${this.ar(prev.done)}</bdi> من <bdi>${this.ar(prev.scheduled)}</bdi>`:'';
     const perfect=o.perfect.count?this.metric('metricPerfect','الأيام المثالية',`<bdi>${this.ar(o.perfect.count)}</bdi>`,`أطول تتابع <bdi>${this.ar(o.perfect.bestRun)}</bdi>`,`الأيام المثالية: يوم كان فيه ${this.ar(3)} عادات مجدولة على الأقل وأُنجزت كلها.`) : this.metric('metricPerfect','الأيام المثالية','<span class="decision-na">يحتاج ٣ عادات</span>','','اليوم المثالي يحتاج ثلاث عادات مجدولة على الأقل، حتى لا يُسمّى يوم بعادة واحدة يومًا مثاليًا.');
     return `<div class="decision-metrics">
-      ${this.metric('metricAdherence','نسبة الالتزام',this.pctText(a.pct),`<bdi>${this.ar(a.done)}</bdi> من ${this.scheduledText(a.scheduled)}${a.mini?` · أيام مصغّرة: <bdi>${this.ar(a.mini)}</bdi>`:''}${prevText}${this.deltaText(a.delta)}`,'الأيام المنجزة ÷ الأيام المجدولة. كل عادة مجدولة في يوم تُعد مرة واحدة، وأيام الراحة والإيقاف والتجميد والإجازة خارج المقام. الأيام غير المثبتة تخرج من المقام. اليوم المصغّر يُعدّ على حدة ولا يدخل البسط، وهو نفس حساب نسبة الالتزام في الإنجازات.')}
+      ${this.metric('metricAdherence','نسبة الالتزام',this.pctText(a.pct),`<bdi>${this.ar(a.done)}</bdi> من ${this.scheduledText(a.scheduled)}${a.mini?` · أيام مصغّرة: <bdi>${this.ar(a.mini)}</bdi>`:''}${prevText}${this.deltaText(a.delta)}`,`الأيام المنجزة ÷ الأيام المجدولة. كل عادة مجدولة في يوم تُعد مرة واحدة، وأيام الراحة والإيقاف والتجميد والإجازة خارج المقام. الأيام غير المثبتة تخرج من المقام. اليوم المصغّر يُعدّ على حدة ولا يدخل البسط، وهو نفس حساب نسبة الالتزام في الإنجازات.${o.assumed?` <bdi>${this.ar(o.assumed)}</bdi> عادات بلا سجل جدول محفوظ تُحسب بجدولها الحالي، كما في الرئيسية والإنجازات.`:''}`)}
       ${this.metric('metricScore','متوسط النتيجة اليومية',this.pctText(o.dailyScore),`<bdi>${this.ar(o.scoredDays)}</bdi> يومًا فيه عادة مجدولة`,`متوسط نسبة الإنجاز في الأيام التي كان فيها عادة مجدولة ومثبتة فقط، لا على كل أيام التقويم. الأيام المحايدة لا تدخل المتوسط.`)}
       ${perfect}
       ${this.metric('metricStreak','أطول سلسلة',`<bdi>${this.ar(extra.streak)}</bdi>`,`كما في الرئيسية`,`أطول سلسلة بلغتها أي عادة، بنفس حساب الرئيسية. السلسلة تُعرض مع نسبة الالتزام، لأن كسرها لا يعني أن الفترة فاشلة.`)}
