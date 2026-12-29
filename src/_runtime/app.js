@@ -6341,21 +6341,29 @@ const ItemHistory = {
 // @@INLINE:stats-decision.js@@
 
 const StatsPanel = {
-  days:7, numbers:false, selected:'', cache:null, timer:null,
+  days:7, numbers:false, selected:'', cache:null, timer:null, custom:null, showTable:false,
   close() {
     if (!this.cache && !this.timer) return;
     clearTimeout(this.timer);this.timer=null;
-    this.cache=null;this.days=7;this.numbers=false;this.selected='';
+    this.cache=null;this.days=7;this.numbers=false;this.selected='';this.custom=null;this.showTable=false;
   },
   invalidate() {this.cache=null;},
   refreshCommitted() {
     if (State.currentView==='insights' && this.cache?.raw!==ItemHistory.raw()) this.render();
   },
-  get(now=new Date()) {
-    const today=DateUtils.format(now), tracks=TrustedBadges.read();
+  // A closed range ends yesterday and never exceeds 90 days. An invalid custom
+  // range falls back to the chosen preset instead of silently widening.
+  range(today) {
+    const c=this.custom;
+    if (c && ItemHistory.validDay(c.from) && ItemHistory.validDay(c.to) && c.from<=c.to && c.to<today) {
+      const days=Math.round((DateUtils.parse(c.to)-DateUtils.parse(c.from))/86400000)+1;
+      if (days>=1 && days<=90) return {days,end:StatsDecision.shift(c.to,1)};
+    }
+    return {days:this.days,end:today};
+  },
+  snapshot() {
+    const tracks=TrustedBadges.read();
     const flex=Flex.read(), connected=Connect.read(), rescue=Rescue.read(), raw=ItemHistory.raw();
-    const c=this.cache;
-    if (c?.model.today===today && +now<c.model.next && c.habits===State.habits && c.tracks===tracks && c.flex===flex && c.connected===connected && c.rescue===rescue && c.raw===raw) return c.model;
     const saved=new Map(), duplicates=new Set();
     try {
       const payload=JSON.parse(raw);
@@ -6366,34 +6374,56 @@ const StatsPanel = {
     } catch (_) {}
     for (const id of duplicates) saved.delete(id);
     const subjects=State.habits.map(h=>({h,life:TrustedBadges.life(h,tracks),explicit:saved.get(h.id)}));
-    const model=StatsDecision.build({now:+now,today,subjects,flex:flex||{},connected:connected||{},rescue:rescue||{}});
-    this.cache={model,habits:State.habits,tracks,flex,connected,rescue,raw};
+    return {tracks,flex,connected,rescue,raw,subjects};
+  },
+  get(now=new Date()) {
+    const today=DateUtils.format(now), range=this.range(today), s=this.snapshot(), c=this.cache;
+    if (c && c.model.today===today && c.model.days===range.days && c.model.end===range.end && +now<c.model.next && c.habits===State.habits && c.tracks===s.tracks && c.flex===s.flex && c.connected===s.connected && c.rescue===s.rescue && c.raw===s.raw) return c.model;
+    const base={now:+now,today,days:range.days,end:range.end,subjects:s.subjects,flex:s.flex||{},connected:s.connected||{},rescue:s.rescue||{}};
+    const model=StatsDecision.build(base);
+    const previous=StatsDecision.build({...base,end:model.from});
+    const overview=StatsDecision.overview(model,previous,{weekdayNames:WEEKDAY_LABELS});
+    // The comeback line is about the last 30 days even when the range is shorter.
+    if (range.days<30) {const wide=StatsDecision.build({...base,days:30,end:today});overview.comeback=StatsDecision.comebacks(wide);}
+    this.cache={model,previous,overview,habits:State.habits,tracks:s.tracks,flex:s.flex,connected:s.connected,rescue:s.rescue,raw:s.raw};
     return model;
   },
 // @@INLINE:stats-board-view.js@@
   render() {
     const container=UI.el('otherView'), active=document.activeElement;
-    const focus=active?.matches('[data-decision-days]')?`[data-decision-days="${Number(active.dataset.decisionDays)}"]`:active?.matches('[data-decision-numbers]')?'[data-decision-numbers]':active?.matches('#decisionHabit')?'#decisionHabit':null;
+    const focus=active?.matches('[data-decision-days]')?`[data-decision-days="${Number(active.dataset.decisionDays)}"]`:active?.matches('[data-decision-numbers]')?'[data-decision-numbers]':active?.matches('#decisionHabit')?'#decisionHabit':active?.matches('[data-decision-table]')?'[data-decision-table]':active?.matches('#decisionFrom')?'#decisionFrom':active?.matches('#decisionTo')?'#decisionTo':active?.matches('[data-decision-resume]')?'[data-decision-resume]':active?.matches('[data-decision-custom]')?'[data-decision-custom]':active?.matches('[data-decision-apply]')?'[data-decision-apply]':null;
     container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
     this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-detail-card'));
     if (focus) container.querySelector(focus)?.focus({preventScroll:true});
   },
   paint(summary,weekly,detail) {
-    const model=this.get(), {rows,counts,total,proven,unproven,windowUnproven}=StatsDecision.period(model,this.days);
+    const model=this.get(), o=this.cache.overview;
     clearTimeout(this.timer);
     this.timer=setTimeout(()=>{if (State.currentView==='insights') this.render();},Math.max(30,model.next-Date.now()+20));
-    const from=rows[0].d, through=rows.at(-1).d, dates=`${this.date(from)} إلى ${this.date(through)}`;
+    const rows=o.rows, from=o.from, through=o.to, dates=`${this.date(from)} إلى ${this.date(through)}`;
     const labels=Object.entries(StatsDecision.labels).filter(([k])=>k!=='none');
-    const noLog=proven?`${counts.none}`:'غير مثبت';
-    const confirmed=total-counts.none;
-    const missingNote=(unproven?' الجدول التاريخي غير مثبت لكل الأيام.':'')+(windowUnproven?' وقت النوافذ التاريخي غير مثبت.':'');
-    summary.innerHTML=`<header class="decision-heading"><div><h2 id="decisionTitle">حصيلة التسجيل</h2><p>العادات الحالية · من ${dates}</p></div><div class="decision-toggle" role="group" aria-label="فترة الإحصائيات">${[7,30].map(n=>`<button type="button" data-decision-days="${n}" aria-pressed="${n===this.days}"><bdi>${n}</bdi> ${n===7?'أيام':'يومًا'}</button>`).join('')}</div></header>
-      <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${counts[k]}">${counts[k]}</bdi></li>`).join('')}</ul>
+    const noLog=o.proven?`${this.ar(o.counts.none)}`:'غير مثبت';
+    const confirmed=o.total-o.counts.none;
+    const streak=Habits.bestStreakAcross().best;
+    const scheduledToday=State.habits.filter(h=>Habits.isScheduled(h,new Date()));
+    const comebackHabit=o.comeback && scheduledToday.find(h=>h.id===o.comeback.habit);
+    const resumeId=(comebackHabit || scheduledToday[0] || State.habits.find(h=>h.id===o.comeback?.habit) || {}).id || '';
+    const missingNote=(o.unprovenDays?' بعض الأيام جدولها غير مثبت.':'')+(rows.some(r=>r.windowUnproven)?' وقت النوافذ التاريخي غير مثبت.':'');
+    summary.innerHTML=`<header class="decision-heading"><div><h2 id="decisionTitle">حصيلة التسجيل</h2><p>العادات الحالية · من ${dates}</p></div><div class="decision-toggle" role="group" aria-label="فترة الإحصائيات">${[7,30,90].map(n=>`<button type="button" data-decision-days="${n}" aria-pressed="${!this.custom&&n===this.days}">${this.ar(n)} ${n===7?'أيام':'يومًا'}</button>`).join('')}<button type="button" data-decision-custom aria-pressed="${!!this.custom}">مخصص</button></div></header>
+      ${this.customBar()}
+      <p class="insight-note decision-coverage" data-decision-coverage>${this.coverageText(o)}</p>
+      ${this.metrics(o,{streak})}
+      ${this.comebackLine(o,resumeId,streak)}
+      <p class="insight-note decision-current-line">الأرقام تشمل العادات الحالية.</p>
+      ${this.heatmap(o)}
+      ${this.distribution(o)}
+      <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
       <p class="insight-note decision-rule">اليوم يُحسب مرة واحدة: الكامل أولاً، ثم الجزئي، ثم المصغّر. التسجيلات المتزامنة في تفاصيل العادة.</p>
       <p class="insight-note decision-rule">بلا تسجيل: <bdi data-decision-count="none">${noLog}</bdi>. غياب التسجيل ليس إخفاقًا.${missingNote}</p>
+      ${this.insightLine(o)}
       ${confirmed?this.chart(rows):'<p class="decision-empty">لا توجد نتائج مسجّلة في الأيام المغلقة لهذه الفترة.</p>'}
-      <button type="button" class="chip decision-numbers" data-decision-numbers aria-expanded="${this.numbers}" aria-controls="decisionDaily">${this.numbers?'أخفِ الأرقام':'عرض الأرقام'}</button><div id="decisionDaily" ${this.numbers?'':'hidden'}>${this.numbers?this.table(rows,proven):''}</div>`;
-    weekly.innerHTML=this.weekly(model,from,through);
+      <button type="button" class="chip decision-numbers" data-decision-numbers aria-expanded="${this.numbers}" aria-controls="decisionDaily">${this.numbers?'أخفِ الأرقام':'عرض الأرقام'}</button><div id="decisionDaily" ${this.numbers?'':'hidden'}>${this.numbers?this.table(rows,o.proven):''}</div>`;
+    weekly.innerHTML=this.weekdayCard(o)+this.rhythm(o)+this.weekly(model,from,through);
     const options=[...model.byHabit.values()];
     detail.hidden=!options.length;
     const chosen=options.find(h=>h.id===this.selected);
@@ -6404,8 +6434,26 @@ const StatsPanel = {
 
 const Events = {
   init() {
-    this.on('click', '[data-decision-days]', function () { StatsPanel.days=Number(this.dataset.decisionDays);StatsPanel.numbers=false;StatsPanel.render(); });
+    this.on('click', '[data-decision-days]', function () { StatsPanel.days=Number(this.dataset.decisionDays);StatsPanel.custom=null;StatsPanel.numbers=false;StatsPanel.render(); });
     this.on('click', '[data-decision-numbers]', function () { StatsPanel.numbers=!StatsPanel.numbers;StatsPanel.render(); });
+    this.on('click', '[data-decision-table]', function () { StatsPanel.showTable=!StatsPanel.showTable;StatsPanel.render(); });
+    this.on('click', '[data-decision-custom]', function () {
+      if (StatsPanel.custom) StatsPanel.custom=null;
+      else {const yesterday=StatsDecision.shift(DateUtils.format(new Date()),-1);StatsPanel.custom={from:StatsDecision.shift(yesterday,-29),to:yesterday};}
+      StatsPanel.numbers=false;StatsPanel.render();
+    });
+    this.on('click', '[data-decision-apply]', function () {
+      const note=document.querySelector('[data-decision-custom-note]');
+      const from=document.getElementById('decisionFrom')?.value || '', to=document.getElementById('decisionTo')?.value || '';
+      const say=text=>{if (note) note.textContent=text;};
+      if (!ItemHistory.validDay(from) || !ItemHistory.validDay(to)) return say('اختر تاريخ البداية والنهاية.');
+      if (to>=DateUtils.format(new Date())) return say('المدى ينتهي أمس، لا اليوم.');
+      if (from>to) return say('تاريخ البداية بعد النهاية.');
+      const days=Math.round((DateUtils.parse(to)-DateUtils.parse(from))/86400000)+1;
+      if (days>90) return say('أقصى مدى ٩٠ يومًا. اختر مدى أقصر.');
+      StatsPanel.custom={from,to};StatsPanel.numbers=false;StatsPanel.render();
+    });
+    this.on('click', '[data-decision-resume]', function () { const id=this.dataset.habitId; if (id && State.habits.some(h=>h.id===id)) UI.openDetail(id); });
     this.on('change', '#decisionHabit', function () { StatsPanel.selected=this.value;StatsPanel.render(); });
     this.on('input', '#gardenSearch', function () {Garden.query=this.value;Garden.search();});
     this.on('click', '#gardenClear', () => {const field=document.getElementById('gardenSearch');field.value=Garden.query='';field.focus();Garden.search();});
@@ -7124,7 +7172,36 @@ document.addEventListener('DOMContentLoaded', () => {
   const upd = async () => { let ok = false; try { const r = await navigator.serviceWorker.getRegistration(); ok = !!(r && r.active) && !!(await caches.keys()).length; } catch (e) {} el.textContent = ok ? 'مُفعّل' : 'غير مفعّل'; };
   upd(); setTimeout(upd, 3000);
 });
-window.HabitsApp = { ...(location.hostname==='127.0.0.1' && window.__habitsStatsFixture===true?{readStatsDecision:()=>structuredClone(StatsPanel.get())}:{}), ...(STABILIZE_OPT_IN ? {ReleaseData,StablePolicies,Analytics} : {}), ...(TRACKS_OPT_IN ? {TrustedBadges,LegacyTrackMap} : {}), ...(CONNECT_OPT_IN ? {Connect} : {}), ...(FLEX_OPT_IN ? {Flex} : {}), ...(RESCUE_OPT_IN ? {Rescue} : {}), State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
+// Read-only projection for the synthetic phase-1 fixtures. Never exposed in a
+// production build: it exists only behind the loopback test flag.
+const StatsEngine = {
+  projection(options={}) {
+    const today=DateUtils.format(new Date());
+    const through=ItemHistory.validDay(options.to)?options.to:StatsDecision.shift(today,-1);
+    const from=ItemHistory.validDay(options.from)?options.from:StatsDecision.shift(through,-29);
+    const days=Math.round((DateUtils.parse(through)-DateUtils.parse(from))/86400000)+1;
+    if (!(days>=1 && days<=90)) return null;
+    const s=StatsPanel.snapshot();
+    const subjects=Array.isArray(options.habitIds)?s.subjects.filter(x=>options.habitIds.includes(x.h.id)):s.subjects;
+    const base={now:Date.now(),today,days,end:StatsDecision.shift(through,1),includeOpen:through===today,subjects,flex:s.flex||{},connected:s.connected||{},rescue:s.rescue||{}};
+    const model=StatsDecision.build(base);
+    const previous=StatsDecision.build({...base,end:model.from});
+    const o=StatsDecision.overview(model,previous,{weekdayNames:WEEKDAY_LABELS});
+    const last=o.rows.at(-1), lastDay=last?o.dayOf.get(last.d):null;
+    const best=Habits.bestStreakAcross();
+    return {from:o.from,to:o.to,days:o.days,rows:o.rows.map(r=>({d:r.d,counts:{...r.counts},neutral:r.neutral})),
+      counts:{...o.counts},adherence:{done:o.adherence.done,scheduled:o.adherence.scheduled,mini:o.adherence.mini,pct:o.adherence.pct,delta:o.adherence.delta,prev:o.adherence.prev?{done:o.adherence.prev.done,scheduled:o.adherence.prev.scheduled,mini:o.adherence.prev.mini,pct:o.adherence.prev.pct}:null},
+      coverage:{provenDays:o.days-o.unprovenDays,totalDays:o.days,proven:o.proven},
+      avgDaily:o.dailyScore,scoredDays:o.scoredDays,perfectDays:o.perfect.count,perfectRun:o.perfect.bestRun,
+      bestStreak:best.best,currentStreak:best.current,
+      weekdays:o.weekdays,best:o.best,worst:o.worst,weeks:o.weeks,neutral:o.neutral,gap:o.gap,comeback:o.comeback,
+      sentence:o.sentence,enough:o.enough,
+      today:{scheduled:lastDay?lastDay.scheduled:0,done:lastDay?lastDay.done:0,rest:lastDay?lastDay.neutral:0,pending:lastDay?lastDay.scheduled-lastDay.done:0}};
+  }
+};
+const statsFixture=location.hostname==='127.0.0.1' && window.__habitsStatsFixture===true;
+if (statsFixture) window.StatsEngine=StatsEngine;
+window.HabitsApp = { ...(statsFixture?{readStatsDecision:()=>structuredClone(StatsPanel.get())}:{}), ...(STABILIZE_OPT_IN ? {ReleaseData,StablePolicies,Analytics} : {}), ...(TRACKS_OPT_IN ? {TrustedBadges,LegacyTrackMap} : {}), ...(CONNECT_OPT_IN ? {Connect} : {}), ...(FLEX_OPT_IN ? {Flex} : {}), ...(RESCUE_OPT_IN ? {Rescue} : {}), State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
 Object.defineProperty(window.HabitsApp, 'isolatedQuantitySlice', {get:()=>QuantitySlice.enabled()?QuantitySlice:undefined});
 
 /* DOMContentLoaded: التهيئة الأولى */

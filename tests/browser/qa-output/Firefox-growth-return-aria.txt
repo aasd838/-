@@ -1,0 +1,6 @@
+- button "سجل تدوين Reading":
+  - text: تدوين Reading الدورة
+  - strong: انتهت
+  - text: الإجمالي
+  - strong: ٤٥
+  - text: يومًا بتأشير محفوظ توقّف محفوظ

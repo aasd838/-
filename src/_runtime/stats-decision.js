@@ -26,17 +26,23 @@ const StatsDecision = {
   },
   // No storage, memoization, DOM or clock access here. Bounds and all the
   // side journals come from one synchronous read at the view boundary.
+  // A closed range ends yesterday. Phase 1 allows 7, 30, 90 or a custom span
+  // inside 90 days; anything else falls back to 30 so a bad value never widens
+  // the projection silently.
+  span(v) {return Number.isInteger(v) && v>=1 && v<=90 ? v : 30;},
+  endDay(v,today) {return typeof v==='string' && ItemHistory.validDay(v) ? v : today;},
   build(snapshot) {
     const {now,today,subjects,flex,connected,rescue}=snapshot;
-    const from=this.shift(today,-30);
+    const span=this.span(snapshot.days), end=this.endDay(snapshot.end,today), includeOpen=snapshot.includeOpen===true;
+    const from=this.shift(end,-span);
     const weekStart=d=>DateUtils.format(Habits._weekStart(DateUtils.parse(d)));
-    const first=from, openWeek=weekStart(today);
+    const first=from, openWeek=weekStart(end);
     const days=[];
-    for (let d=first;d<today;d=this.shift(d,1)) {
+    for (let d=first;d<end;d=this.shift(d,1)) {
       const date=DateUtils.parse(d);
       days.push({d,date,start:+date,end:+DateUtils.parse(this.shift(d,1)),week:weekStart(d)});
     }
-    const rows=days.filter(x=>x.d>=from).map(x=>({...x,counts:this.zero(),unproven:false,windowUnproven:false}));
+    const rows=days.filter(x=>x.d>=from).map(x=>({...x,counts:this.zero(),unproven:false,windowUnproven:false,neutral:0}));
     const byDay=new Map(rows.map(r=>[r.d,r]));
     const byHabit=new Map();
     const actions=new Map(), raises=new Map(), vacations=new Map();
@@ -44,24 +50,24 @@ const StatsDecision = {
     for (const a of this.array(connected.actions)) if (a?.habit) put(actions,a.habit,a);
     for (const r of this.array(connected.raises)) if (r?.habit && Number.isFinite(r.value)) put(raises,r.habit,r);
     for (const p of this.array(flex.periods)) if (p?.scope==='all') put(vacations,null,p); else for (const id of this.array(p?.habits)) put(vacations,id,p);
-    let next=+DateUtils.parse(this.shift(today,1));
+    let next=+DateUtils.parse(this.shift(end,1));
     for (const {h,life,explicit} of subjects) {
       const id=h.id, born=DateUtils.format(new Date(h.createdAt));
       const epochs=this.epochs(h,life,now), history=flex.rows?.[id] || {}, rr=rescue[id] || {};
       const aa=actions.get(id) || [], rp=(raises.get(id) || []).sort((a,b)=>String(a.from).localeCompare(String(b.from)) || String(a.week).localeCompare(String(b.week))), vac=[...(vacations.get(null) || []),...(vacations.get(id) || [])];
       const applies=(a,d)=>a.start<=d && (!a.end || d<=a.end) && (!a.until || d<=a.until);
-      const minis=aa.findLast(a=>a.type==='mini' && applies(a,today))?.value;
+      const minis=aa.findLast(a=>a.type==='mini' && applies(a,end))?.value;
       const plan=[...new Set([typeof minis==='string'?minis:h.tiny,h.stack].filter(v=>typeof v==='string' && v.trim()))];
       const neutral=d=>vac.some(p=>p.effective<=d && d<=p.end && (!p.ended || d<=p.ended)) || aa.some(a=>a.type==='week' && applies(a,d));
       // The projection needs only the most recent inactivity boundary that
       // could intersect these 30 dates. Older logs cannot move that boundary.
-      const asOf=today;
-      const back=this.shift(asOf,-60), rescueUrges=this.array(rr.urges);
+      const asOf=end;
+      const back=this.shift(asOf,-Math.max(60,span+2)), rescueUrges=this.array(rr.urges);
       const urgeDays=new Set(rescueUrges.filter(e=>e && !e.deleted && e.day>=back && e.day<=asOf).map(e=>e.day));
       let last=born>back?born:back;
       if (ItemHistory.validDay(h.revivedAt || '') && h.revivedAt>last && h.revivedAt<=asOf) last=h.revivedAt;
       const neutralNow=neutral(asOf);
-      if (!neutralNow) for (let i=0;i<60;i++) {
+      if (!neutralNow) for (let i=0;i<Math.max(60,span+2);i++) {
         const d=this.shift(asOf,-i);
         if (d<=last) break;
         const recovery=history.recoveries?.[d];
@@ -104,6 +110,7 @@ const StatsDecision = {
       const value=d=>h.completions?.[d];
       let ei=0, skips=Array.from({length:6},(_,i)=>value(this.shift(first,i-6))==='skipped');
       let lastSix=skips.filter(Boolean).length;
+      const openDayTarget=this.shift(end,-1);
       for (const {d,date,start,end,week} of days) {
         const recovery=history.recoveries?.[d], saved=value(d), urgeStatus=urge.get(d);
         // Respect a stored slip regardless of the order of saved urge events.
@@ -135,12 +142,15 @@ const StatsDecision = {
         // both the weekly count and the dated chart rather than guessing.
         const unknownUnit=!s && (h.schedule?.type==='frequency' || epoch?.value.type==='frequency');
         if (s && !frequency && !Habits.isScheduled({...h,schedule:s},date)) continue;
-        if (free || frozen && d>=frozen || history.freezes?.[d] || h.pauses?.some(([a,b])=>d>=a && (!b || d<=b)) || neutral(d)) continue;
+        if (free || frozen && d>=frozen || history.freezes?.[d] || h.pauses?.some(([a,b])=>d>=a && (!b || d<=b)) || neutral(d)) {byDay.get(d).neutral++;continue;}
         // The editor does not keep historical window epochs. The end of the
         // following local date is a conservative bound, even after an edit.
         // The current window may veto a day; it never proves its old close.
         const closes=isWindow?Math.max(+DateUtils.parse(this.shift(d,2)),StablePolicies.bounds(h,d)[1]):end;
-        if (closes>now) {byDay.get(d).windowUnproven=true;next=Math.min(next,closes);if (frequency) openWindows.add(week);continue;}
+        // A day that has not closed cannot be judged, except the current day when
+        // the caller asks for it explicitly (the home/stats parity check).
+        const openDay=includeOpen && d===openDayTarget;
+        if (closes>now && !openDay) {byDay.get(d).windowUnproven=true;next=Math.min(next,closes);if (frequency) openWindows.add(week);continue;}
         const amountDone=amount=>rule && (rule.mode==='atMost'?amount<=rule.target:amount>=rule.target);
         // -1 is a legacy placeholder, not an observed session or time.
         const sessions=h.hType==='normal' && h.multi && Array.isArray(h.logs?.[d]) ? h.logs[d].filter(t=>Number.isFinite(t) && t>0).length : 0;
@@ -155,7 +165,7 @@ const StatsDecision = {
         const fail=v==='slipped' || v==='incomplete' || v==='missed' || v===false || v==='skipped' || numeric && rule?.mode==='atMost' && !complete;
         const state=complete?'complete':partial?'partial':mini?'mini':fail?'fail':orphans || unassigned || numeric&&!rule?'unknown':'none';
         const other=[...(complete && partial?['partial']:[]),...((complete || partial) && mini?['mini']:[]),...((complete || partial || mini) && fail && !numeric?['fail']:[])];
-        records.set(d,{state,other});
+        records.set(d,{state,other,unproven:!s});
         const row=byDay.get(d);
         if (!s) row.unproven=true;
         if (isWindow && state==='none') row.windowUnproven=true;
@@ -168,11 +178,11 @@ const StatsDecision = {
       }
       for (const week of openWindows) weeks.delete(week);
       for (const w of weeks.values()) w.target=weekGoal(w.week,w.stop);
-      const weeklyNow=(epochs.findLast(e=>e.from<=today)?.value || h.schedule)?.type==='frequency';
-      byHabit.set(id,{id,name:h.name,itemMap,itemRecords,quantityRecords,windowRecords,isWindow:h.hType==='window',plan,records,weeks,open:weeklyNow?{week:openWeek,stop:this.shift(openWeek,6),target:weekGoal(openWeek,today)}:null});
+      const weeklyNow=(epochs.findLast(e=>e.from<=end)?.value || h.schedule)?.type==='frequency';
+      byHabit.set(id,{id,name:h.name,itemMap,itemRecords,quantityRecords,windowRecords,isWindow:h.hType==='window',plan,records,weeks,open:weeklyNow?{week:openWeek,stop:this.shift(openWeek,6),target:weekGoal(openWeek,end)}:null});
 
     }
-    return {today,from,rows,byHabit,next};
+    return {today,end,from,days:span,rows,byHabit,next};
   },
   period(model,n) {
     const rows=model.rows.slice(-n);
@@ -182,6 +192,100 @@ const StatsDecision = {
     for (const row of rows) for (const k in counts) if (k!=='none' || proven) counts[k]+=row.counts[k];
     const total=this.total(counts);
     return {rows,counts,total,proven,unproven,windowUnproven};
+  },
+  // One read-only aggregate over a built model. Every figure names its
+  // denominator; neutral days never enter one, and unproven days leave the
+  // denominator instead of being counted as absence.
+  dayText(n) {return n===1?'يوم واحد':n===2?'يومان':n>=3&&n<=10?`${n} أيام`:`${n} يومًا`;},
+  scheduledText(n) {return n===1?'يوم واحد مجدول':n===2?'يومان مجدولان':n>=3&&n<=10?`${n} أيام مجدولة`:`${n} يومًا مجدولًا`;},
+  sentence(o) {
+    if (o.scheduled<7) return '';
+    if (o.delta!==null && Math.abs(o.delta)>=5) return o.delta>0?`التزامك أعلى من الفترة السابقة بـ ${o.delta} نقطة.`:`التزامك أقل من الفترة السابقة بـ ${Math.abs(o.delta)} نقطة.`;
+    if (o.best && o.best.scheduled>=7 && o.names[o.best.weekday]) return `أقوى يوم عندك ${o.names[o.best.weekday]}.`;
+    if (o.perfect) return `عندك ${this.dayText(o.perfect)} مثاليًا في الفترة.`;
+    return '';
+  },
+  // The most recent streak break (a run of 3+ followed by a miss) that was
+  // followed by a return, within the model's own range.
+  comebacks(model) {
+    let comeback=null;
+    for (const h of model.byHabit.values()) {
+      const dates=[...h.records.keys()].sort();
+      let run=0;
+      for (let i=0;i<dates.length;i++) {
+        const state=h.records.get(dates[i]).state;
+        if (state==='complete'||state==='mini') {run++;continue;}
+        if (state!=='fail' && state!=='none') continue;
+        if (run>=3) {
+          let back=null;
+          for (let j=i+1;j<dates.length;j++) {const s=dates[j],st=h.records.get(s).state;if(st==='complete'||st==='mini'){back=s;break;}}
+          if (back && (!comeback||dates[i]>comeback.breakDay)) comeback={breakDay:dates[i],returnDay:back,habit:h.id,name:h.name};
+        }
+        run=0;
+      }
+    }
+    return comeback;
+  },
+  overview(model, previous, options) {
+    const names=(options && options.weekdayNames) || [];
+    const rows=model.rows, dayOf=new Map();
+    // A minimized day is a real, recorded effort, but it is not a completed
+    // day: it stays out of the numerator and is counted on its own, exactly as
+    // the achievement ratio (adherence30) has always counted it.
+    const days=rows.map(r=>{const day={d:r.d,scheduled:0,done:0,mini:0,unknown:0,neutral:r.neutral||0};dayOf.set(r.d,day);return day;});
+    for (const h of model.byHabit.values()) for (const [d,r] of h.records) {
+      const day=dayOf.get(d);
+      if (!day) continue;
+      if (r.state==='unknown' || r.unproven) {day.unknown++;continue;}
+      day.scheduled++;
+      if (r.state==='complete') day.done++;
+      else if (r.state==='mini') day.mini++;
+    }
+    const totals={scheduled:0,done:0,mini:0,neutral:0,unknown:0};
+    const weekdays=Array.from({length:7},(_,i)=>({weekday:i,scheduled:0,done:0,pct:null}));
+    for (const day of days) {
+      totals.scheduled+=day.scheduled;totals.done+=day.done;totals.mini+=day.mini;totals.neutral+=day.neutral;totals.unknown+=day.unknown;
+      const w=weekdays[DateUtils.parse(day.d).getDay()];
+      w.scheduled+=day.scheduled;w.done+=day.done;
+    }
+    for (const w of weekdays) w.pct=w.scheduled?Math.round(w.done/w.scheduled*100):null;
+    const pct=(done,scheduled)=>scheduled?Math.round(done/scheduled*100):null;
+    const scored=days.filter(d=>d.scheduled>0);
+    const avgDaily=scored.length?Math.round(scored.reduce((sum,d)=>sum+d.done/d.scheduled*100,0)/scored.length):null;
+    const perfectDays=days.filter(d=>d.scheduled>=3 && d.done===d.scheduled);
+    let streakRun=0,bestRun=0,streakPrev=null;
+    for (const d of perfectDays) {streakRun=streakPrev===this.shift(d.d,-1)?streakRun+1:1;if(streakRun>bestRun)bestRun=streakRun;streakPrev=d.d;}
+    const counts=this.zero();const unprovenDays=rows.filter(r=>r.unproven||r.windowUnproven).length;
+    for (const r of rows) for (const k in counts) if (k!=='none'||!unprovenDays) counts[k]+=r.counts[k];
+    const weeks=[];
+    for (const day of days) {
+      const week=DateUtils.format(Habits._weekStart(DateUtils.parse(day.d)));
+      let w=weeks.at(-1);
+      if (!w||w.week!==week) {w={week,from:day.d,to:day.d,length:0,scheduled:0,done:0};weeks.push(w);}
+      w.to=day.d;w.length++;w.scheduled+=day.scheduled;w.done+=day.done;
+    }
+    for (const w of weeks) w.pct=w.scheduled?Math.round(w.done/w.scheduled*100):null;
+    let gap=0,bestGap=0;
+    for (const day of days) {gap=day.scheduled||day.neutral||day.unknown?0:gap+1;if(gap>bestGap)bestGap=gap;}
+    const comeback=this.comebacks(model);
+    const current=pct(totals.done,totals.scheduled);
+    const before=previous?this.overview(previous,null,options):null;
+    // The delta is in points of the raw ratio, not of the rounded percentages.
+    const raw=totals.scheduled?totals.done/totals.scheduled*100:null;
+    const rawBefore=before&&before.adherence.scheduled?before.adherence.done/before.adherence.scheduled*100:null;
+    const delta=raw!==null&&rawBefore!==null?Math.round(raw-rawBefore):null;
+    const enough=model.days>=28;
+    const ranked=enough?weekdays.filter(w=>w.scheduled).sort((a,b)=>b.pct-a.pct||a.weekday-b.weekday):[];
+    const best=ranked.length&&(ranked.length===1||ranked[1].pct<ranked[0].pct)?ranked[0]:null;
+    const lowest=ranked.length?ranked.filter(w=>w.pct===ranked.at(-1).pct):[];
+    const worst=best&&lowest.length===1?lowest[0]:null;
+    const sentence=this.sentence({scheduled:totals.scheduled,delta,best,perfect:perfectDays.length,names});
+    return {from:model.from,to:this.shift(model.end,-1),days:model.days,rows,dayOf,
+      counts,total:this.total(counts),unprovenDays,proven:!unprovenDays,
+      adherence:{done:totals.done,scheduled:totals.scheduled,pct:current,delta,mini:totals.mini,prev:before?before.adherence:null},
+      dailyScore:avgDaily,scoredDays:scored.length,perfect:{count:perfectDays.length,bestRun},perfectDays,
+      weekdays,best,worst,weeks,neutral:{count:totals.neutral,share:totals.neutral+totals.scheduled?Math.round(totals.neutral/(totals.neutral+totals.scheduled)*100):0},
+      gap:bestGap,comeback,sentence,enough};
   },
   itemCounts(h,from,through) {
     const counts=new Map([...h.itemMap.keys()].map(id=>[id,0]));
