@@ -312,3 +312,65 @@
       <p class="insight-note">النافذة ١٢ شهرًا كحد أقصى، وتنتقل رجعيًا حتى شهر إنشاء العادة.</p>
     </div>`;
   },
+
+  // ---- Phase 3: patterns and relationships --------------------------------
+  // Every block either shows a figure it can defend or says what fell short.
+  // Nothing here invents a number, and no block claims a cause.
+  dayCount(n) {return n===1?'يوم واحد':n===2?'يومان':n<=10?`${this.ar(n)} أيام`:`${this.ar(n)} يومًا`;},
+  breakCount(n) {return n===1?'انقطاع واحد':n===2?'انقطاعان':n<=10?`${this.ar(n)} انقطاعات`:`${this.ar(n)} انقطاعًا`;},
+  slipCount(n) {return n===1?'زلّة واحدة':n===2?'زلّتان':n<=10?`${this.ar(n)} زلّات`:`${this.ar(n)} زلّة`;},
+  decimal(n) {return this.ar(String(Math.round(n*10)/10).replace('.','٫'));},
+  patternsCard(model) {
+    const p=StatsPatterns.all(model);
+    return `<section class="insight-card decision-patterns" aria-labelledby="decisionPatternsTitle" data-patterns>
+      <h2 class="insight-card-title" id="decisionPatternsTitle">الأنماط والعلاقات</h2>
+      <p class="insight-note">كل ما هنا يصف ما تزامن في بياناتك، ولا يقول إن شيئًا سبب شيئًا آخر.</p>
+      ${this.patternMood(p.mood)}
+      ${this.patternPairs(p.pairs)}
+      ${this.patternBreaks(p.breaks)}
+      ${this.patternSlips(p.slips)}
+      ${this.patternPauses(p.pauses)}
+    </section>`;
+  },
+  patternBlock(key,title,body) {
+    return `<div class="pattern-block" data-pattern-block="${key}"><h3 class="pattern-title">${title}</h3>${body}</div>`;
+  },
+  shortfall(text) {return `<p class="pattern-insufficient" data-pattern-insufficient>غير كافية: ${text}</p>`;},
+  patternMood(m) {
+    if (!m.enough) return this.patternBlock('mood','المزاج والإنجاز',this.shortfall(`أيام المزاج المسجّلة ${this.dayCount(m.days)} فقط، وتحتاج ${this.dayCount(m.need)}.`));
+    const row=(label,b)=>b.days?`<li><span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}%</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`:'';
+    return this.patternBlock('mood','المزاج والإنجاز',`<ul class="pattern-list">
+      ${row('أيام صعبة (١–٢)',m.buckets.hard)}
+      ${row('أيام عادية (٣)',m.buckets.normal)}
+      ${row('أيام جيدة (٤–٥)',m.buckets.good)}
+    </ul><p class="insight-note">وصفي لا سببي: يصف ما تزامن مع المزاج، ولا يقول إن المزاج سببه.</p>`);
+  },
+  patternPairs(p) {
+    if (!p.enough) return this.patternBlock('pairs','تزامن العادات',this.shortfall(`لا زوج عادات بلغ ${this.dayCount(p.min)} مشتركة.`));
+    const rows=p.pairs.map(x=>`<li><span>${escapeHtml(x.aName)} و${escapeHtml(x.bName)}</span><bdi>${this.ar(x.both)} من ${this.ar(x.eligible)}</bdi> <small>كلتاهما <bdi>${this.ar(x.both)}</bdi> · واحدة <bdi>${this.ar(x.one)}</bdi> · لا شيء <bdi>${this.ar(x.none)}</bdi></small></li>`).join('');
+    const cap=p.total>p.pairs.length?` نعرض ${this.ar(p.pairs.length)} من ${this.ar(p.total)} زوجًا.`:'';
+    return this.patternBlock('pairs','تزامن العادات',`<ul class="pattern-list">${rows}</ul>
+      <p class="insight-note">عدد أيام مشتركة، لا معامل ارتباط. الحد الأدنى ${this.dayCount(p.min)} مشتركة، والترتيب بالأيام المشتركة.${cap}</p>`);
+  },
+  patternBreaks(b) {
+    if (!b.enough) return this.patternBlock('breaks','العودة بعد الانقطاع',this.shortfall(`انتهى ${this.breakCount(b.ended)} فقط، وتحتاج ${this.breakCount(b.need)}.`));
+    const avg=b.avg===null?'لا عودة مسجّلة':b.avg===1?'يوم واحد':`${this.decimal(b.avg)} يومًا`;
+    const openNote=b.atRange?` و${this.breakCount(b.atRange)} انتهى عند نهاية الفترة بلا عودة: محسوب في الأساس وغير محسوب في المتوسط.`:'';
+    return this.patternBlock('breaks','العودة بعد الانقطاع',`<ul class="pattern-list">
+      <li><span>انقطاعات انتهت</span><bdi>${this.ar(b.ended)}</bdi> <small>رجعت في <bdi>${this.ar(b.within2)}</bdi> منها خلال يومين</small></li>
+      <li><span>متوسط زمن العودة</span><bdi>${avg}</bdi> <small>على ${this.breakCount(b.returned)} رجعت، والانقطاع الذي لم يعد لا يدخل المتوسط</small></li>
+    </ul><p class="insight-note">الانقطاع: ${this.dayCount(3)} مجدولة متتالية بلا إنجاز.${openNote}</p>`);
+  },
+  patternSlips(s) {
+    if (!s.enough) return this.patternBlock('slips','أسباب الانزلاق',this.shortfall(`الانزلاقات التي لها سبب مسجّل ${this.slipCount(s.reasoned)} فقط، وتحتاج ${this.slipCount(s.need)}.`));
+    const rows=s.byReason.map(r=>`<li><span>${escapeHtml(r.reason)}</span><bdi>${this.ar(r.dates.length)}</bdi> <small>${r.dates.map(d=>this.arDate(d)).join('، ')}</small></li>`).join('');
+    const share=s.share?`<p class="insight-note" data-pattern-slip-share>السبب مسجّل في <bdi>${this.ar(s.share.reasoned)}</bdi> من ${this.slipCount(s.share.total)}.${s.share.total>s.share.reasoned?` و<bdi>${this.ar(s.share.total-s.share.reasoned)}</bdi> بلا سبب مسجّل.`:''}</p>`:'';
+    return this.patternBlock('slips','أسباب الانزلاق',`<ul class="pattern-list">${rows}</ul>${share}`);
+  },
+  patternPauses(p) {
+    if (!p.enough) return this.patternBlock('pauses','أثر التوقف',this.shortfall(`لا فترة منتهية بـ${this.dayCount(p.need)} مجدولة قبلها وبعدها داخل الفترة.`));
+    const kinds={pause:'إيقاف مؤقت',freeze:'تجميد',leave:'إجازة'};
+    const rows=p.periods.filter(x=>x.enough).map(x=>`<li><span>${escapeHtml(x.name)} · ${kinds[x.kind]||x.kind}</span><bdi>${this.arDate(x.from)} – ${this.arDate(x.to)}</bdi> <small>قبل <bdi>${this.ar(x.before.done)}</bdi> من ${this.ar(x.before.scheduled)} · بعد <bdi>${this.ar(x.after.done)}</bdi> من ${this.ar(x.after.scheduled)}</small></li>`).join('');
+    const dir=p.direction?`<p class="insight-note" data-pattern-direction>الاتجاه في ٩٠ يومًا: <bdi>${this.ar(p.direction.before.pct)}%</bdi> قبل الفترة و<bdi>${this.ar(p.direction.after.pct)}%</bdi> بعدها. وصفي لا سببي.</p>`:'';
+    return this.patternBlock('pauses','أثر التوقف',`<ul class="pattern-list">${rows}</ul>${dir}<p class="insight-note">أيام الإيقاف والإجازة محايدة: لا تُحسب إنجازًا ولا إخفاقًا.</p>`);
+  },

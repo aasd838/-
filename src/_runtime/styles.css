@@ -1477,3 +1477,16 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .decision-cell-fail i {color:#7a1f1f}
 .stat-habit-excluded {color:var(--orange);font-size:.72rem}
 .stat-habit-window {font-size:.72rem;color:var(--text-2)}
+
+/* Phase 3: patterns and relationships. Rows read as label, figure, then the
+   small print that says what the figure rests on. */
+.decision-patterns {display:grid;gap:14px}
+.pattern-block {display:grid;gap:8px;padding-block-start:10px;border-block-start:1px solid var(--ui-line)}
+.pattern-block:first-of-type {border-block-start:0;padding-block-start:0}
+.pattern-title {font-size:.95rem;font-weight:700;margin:0}
+.pattern-list {display:grid;gap:8px;list-style:none;margin:0;padding:0}
+.pattern-list li {display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:baseline;font-size:.85rem}
+.pattern-list li > span {color:var(--text)}
+.pattern-list li > bdi {font-weight:700}
+.pattern-list li > small {grid-column:1 / -1;color:var(--text-2);font-size:.74rem;line-height:1.5}
+.pattern-insufficient {margin:0;font-size:.82rem;color:var(--orange)}

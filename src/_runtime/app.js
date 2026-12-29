@@ -6387,6 +6387,7 @@ const ItemHistory = {
 // Bounded, read-only projection of recorded habit-days. A missing historical
 // schedule is never evidence that a day was due. Weekly goals are separate.
 // @@INLINE:stats-decision.js@@
+// @@INLINE:stats-patterns.js@@
 
 const StatsPanel = {
   days:7, numbers:false, selected:'', cache:null, timer:null, custom:null, showTable:false,
@@ -6481,6 +6482,12 @@ const StatsPanel = {
     const base={now:+now,today,days:range.days,end:range.end,subjects:s.subjects,flex:s.flex||{},connected:s.connected||{},rescue:s.rescue||{}};
     this.yearCache.clear();
     const model=StatsDecision.build(base);
+    // Phase 3 reads the same model plus the journals it needs: the mood entries,
+    // the per-habit life records and the leave journal. Read once here, never
+    // written, so every pattern block sees the same snapshot as the figures.
+    model.subjectsList=s.subjects.map(x=>({h:x.h,life:x.life}));
+    model.moods=State.moods;
+    model.flex=s.flex||{};
     const previous=StatsDecision.build({...base,end:model.from});
     const overview=StatsDecision.overview(model,previous,{weekdayNames:WEEKDAY_LABELS});
     // The comeback line is about the last 30 days even when the range is shorter.
@@ -6492,11 +6499,11 @@ const StatsPanel = {
   render() {
     const container=UI.el('otherView'), active=document.activeElement;
     const focus=active?.matches('[data-decision-days]')?`[data-decision-days="${Number(active.dataset.decisionDays)}"]`:active?.matches('[data-decision-numbers]')?'[data-decision-numbers]':active?.matches('#decisionHabit')?'#decisionHabit':active?.matches('[data-decision-table]')?'[data-decision-table]':active?.matches('#decisionFrom')?'#decisionFrom':active?.matches('#decisionTo')?'#decisionTo':active?.matches('[data-decision-resume]')?'[data-decision-resume]':active?.matches('[data-decision-custom]')?'[data-decision-custom]':active?.matches('[data-decision-apply]')?'[data-decision-apply]':null;
-    container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
-    this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-habits-slot'),container.querySelector('.decision-detail-card'));
+    container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><div class="decision-patterns-slot"></div><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
+    this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-habits-slot'),container.querySelector('.decision-patterns-slot'),container.querySelector('.decision-detail-card'));
     if (focus) container.querySelector(focus)?.focus({preventScroll:true});
   },
-  paint(summary,weekly,habits,detail) {
+  paint(summary,weekly,habits,patterns,detail) {
     const model=this.get(), o=this.cache.overview;
     clearTimeout(this.timer);
     this.timer=setTimeout(()=>{if (State.currentView==='insights') this.render();},Math.max(30,model.next-Date.now()+20));
@@ -6525,6 +6532,7 @@ const StatsPanel = {
       <button type="button" class="chip decision-numbers" data-decision-numbers aria-expanded="${this.numbers}" aria-controls="decisionDaily">${this.numbers?'أخفِ الأرقام':'عرض الأرقام'}</button><div id="decisionDaily" ${this.numbers?'':'hidden'}>${this.numbers?this.table(rows,o.proven):''}</div>`;
     weekly.innerHTML=this.weekdayCard(o)+this.rhythm(o)+this.weekly(model,from,through);
     habits.innerHTML=this.habitCards(model);
+    if (patterns) patterns.innerHTML=this.patternsCard(model);
     const options=[...model.byHabit.values()];
     detail.hidden=!options.length;
     const chosen=options.find(h=>h.id===this.selected);
@@ -7301,6 +7309,12 @@ const StatsEngine = {
     const subjects=Array.isArray(options.habitIds)?s.subjects.filter(x=>options.habitIds.includes(x.h.id)):s.subjects;
     const base={now:Date.now(),today,days,end:StatsDecision.shift(through,1),includeOpen:through===today,subjects,flex:s.flex||{},connected:s.connected||{},rescue:s.rescue||{}};
     const model=StatsDecision.build(base);
+    // Phase 3 reads the same model plus the journals it needs: the mood entries,
+    // the per-habit life records and the leave journal. Read once here, never
+    // written, so every pattern block sees the same snapshot as the figures.
+    model.subjectsList=s.subjects.map(x=>({h:x.h,life:x.life}));
+    model.moods=State.moods;
+    model.flex=s.flex||{};
     const previous=StatsDecision.build({...base,end:model.from});
     const o=StatsDecision.overview(model,previous,{weekdayNames:WEEKDAY_LABELS});
     const last=o.rows.at(-1), lastDay=last?o.dayOf.get(last.d):null;
