@@ -270,6 +270,39 @@ async function run(engine,label){
       await shot(wide.p,'stage2-1920');
       await wide.ctx.close();emit('S12 390 and 1920 render without horizontal overflow');
     }
+    // S13 reviewer F1: a ratio may never hide days that carry real data.
+    {
+      const h=habit('unproven','بلا هدف','2026-12-01',{hType:'quant',unit:'كوب',target:8,qMode:'atLeast',targetEpochs:{'2026-12-01':8}});
+      [8,8,5,10,8].forEach((v,i)=>{h.completions[day(-5+i)]=v;});
+      const {p,ctx}=await setup({habits:[h],life:{unproven:life(h)}});await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
+      const card=(await cards(p)).find(c=>c.id==='unproven');
+      assert.equal(card.fig.unknown,5);
+      const badge=p.locator('[data-habit-card="unproven"] [data-habit-excluded]');
+      assert.equal(await badge.count(),1);
+      const text=await badge.textContent();
+      assert.match(text,/غير مثبت/);assert.match(text,/٥/);assert.match(text,/خارج الحساب/);
+      const row=await p.locator('[data-habit-card="unproven"] .stat-habit-row').textContent();
+      assert.match(row,/الالتزام/);assert.match(row,/غير مثبت/);
+      await shot(p,'stage2-f1-excluded',p.locator('[data-habit-card="unproven"]'));
+      await ctx.close();emit('S13 F1: five days with real values are disclosed beside the ratio, never silently excluded');
+    }
+    // S14 nothing proven: no percentage, and the excluded days are still named.
+    {
+      const h=habit('stale','جورنال متأخر','2026-01-01');
+      // A recent record keeps the inactivity freeze away, so the whole window is
+      // unproven rather than neutral.
+      h.completions[day(-3)]='completed';
+      const l={born:h.createdAt,schedules:[{from:'2026-12-26',value:{type:'daily'}}]};
+      const {p,ctx}=await setup({habits:[h],life:{stale:l}});await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
+      const card=(await cards(p)).find(c=>c.id==='stale');
+      assert.equal(card.fig.scheduled,0);assert.equal(card.fig.pct,null);
+      const row=await p.locator('[data-habit-card="stale"] .stat-habit-row').textContent();
+      assert.match(row,/الالتزام غير كافٍ/);
+      assert.match(row,/غير مثبت/);
+      await ctx.close();emit('S14 nothing proven: the card refuses a percentage and still names the excluded days');
+    }
     assert.deepEqual(errors,[]);
   } finally {await browser.close();await new Promise(ok=>srv.close(ok));}
 }

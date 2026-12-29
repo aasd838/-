@@ -1475,3 +1475,4 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .decision-cell-mini {background:#9fd8bd}
 .decision-cell-fail {background:#f3c3c3}
 .decision-cell-fail i {color:#7a1f1f}
+.stat-habit-excluded {color:var(--orange);font-size:.72rem}

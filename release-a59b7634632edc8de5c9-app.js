@@ -7262,13 +7262,19 @@ const StatsPanel = {
     const silent=c.lastLog?Math.round((DateUtils.parse(today)-DateUtils.parse(c.lastLog))/86400000):null;
     const neglected=silent!==null && silent>=14;
     const streak=c.streak||{current:0,best:0};
-    return `<details class="stat-habit" data-habit-card="${escapeAttr(c.id)}"${open?' open':''}>
+    // A ratio may only stand next to the days it leaves out. A day with recorded
+    // data the model cannot classify is never silent: it is counted and named
+    // beside the percentage, and when nothing is proven there is no percentage
+    // at all, the same rule the panel badge follows.
+    const exDays=f.unknown===1?'يوم واحد خارج الحساب':f.unknown===2?'يومان خارج الحساب':f.unknown>=3&&f.unknown<=10?'أيام خارج الحساب':'يومًا خارج الحساب';
+    const excluded=f.unknown?` <small class="stat-habit-excluded" data-habit-excluded>غير مثبت: <bdi>${this.ar(f.unknown)}</bdi> ${exDays}</small>`:'';
+    return `<details class="stat-habit" data-habit-card="${escapeAttr(c.id)}" data-habit-id="${escapeAttr(c.id)}"${open?' open':''}>
       <summary class="stat-habit-summary">
         <span class="stat-habit-head"><span class="stat-habit-name">${escapeHtml(c.name)}</span><span class="stat-habit-type">${StatsDecision.typeLabel(c.type,c.hasItems)}</span>${neglected?`<span class="stat-habit-badge" data-habit-neglected>مهملة منذ ${this.ar(silent)} يومًا</span>`:''}</span>
         <span class="stat-habit-row">
           <span>القوة <bdi>${c.strength===null?'—':this.ar(c.strength)+'%'}</bdi></span>
           <span>السلسلة <bdi>${this.ar(streak.current)}</bdi> · الأطول <bdi>${this.ar(streak.best)}</bdi></span>
-          <span>الالتزام ${this.pctText(f.pct)}${f.scheduled?` <small>من ${this.scheduledText(f.scheduled)}</small>`:''}</span>
+          <span>الالتزام ${this.pctText(f.pct)}${f.scheduled?` <small>من ${this.scheduledText(f.scheduled)}</small>`:''}${excluded}</span>
         </span>
       </summary>
       ${open?this.statHabitBody(c):''}
