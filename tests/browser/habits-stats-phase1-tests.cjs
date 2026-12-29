@@ -5,7 +5,7 @@
 const {chromium,firefox}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'), out=process.env.HABITS_QA_OUTPUT||'/tmp';
-const {build}=require('../_pins/runtime-1.0.25-stats-phase1.json');
+const {build}=require('../_pins/runtime-1.0.26-stats-stage1-fix.json');
 const coreKey='habitsProductionV2.v3', pref='habitsProductionV2.', now='2026-12-26T10:00:00Z';
 const day=n=>new Date(Date.parse('2026-12-26T00:00Z')+n*86400000).toISOString().slice(0,10);
 const dow=d=>new Date(d+'T00:00:00Z').getUTCDay();
@@ -393,6 +393,42 @@ async function run(engine,label){
       assert.equal(refused,null);
       assert.ok(median<150,`90-day render median ${median} ms`);
       await ctx.close();emit(`T21 ten habits, three years: 90-day switch median ${Math.round(median)} ms under the 150 ms target; a 365-day request returns nothing`);
+    }
+    // T22 a habit saved before the schedule journal existed. Its current
+    // schedule is what the home screen already counts, so the statistics screen
+    // counts it too and says so, instead of calling every day a rest day.
+    {
+      const h1=habit('old1','قديمة ١','2026-12-05'), h2=habit('old2','قديمة ٢','2026-12-05');
+      for(const h of [h1,h2]) for(let n=-10;n<=-1;n++) h.completions[day(n)]='completed';
+      const {p,ctx}=await setup({habits:[h1,h2],life:{}});await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
+      const o=await proj(p,{from:day(-30),to:day(-1)});
+      assert.equal(o.coverage.assumed,2);
+      assert.ok(o.adherence.scheduled>0);
+      assert.equal(o.adherence.done,20);
+      const cov=await p.locator('[data-decision-coverage]').innerText();
+      assert.match(cov,/بلا سجل جدول/);
+      assert.doesNotMatch(cov,/تغطية كاملة/,'an assumption is never presented as full coverage');
+      assert.match(await p.locator('#metricAdherence .decision-metric-def').textContent(),/بلا سجل جدول محفوظ/);
+      const cells=await p.locator('.decision-heat-grid .decision-cell:not(.is-blank)').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')));
+      assert.equal(cells.filter(c=>/راحة/.test(c)).length,0,'a day with no proven schedule is never a rest day');
+      assert.ok(cells.some(c=>/كامل/.test(c)));
+      await shot(p,'phase1-t22-legacy-no-journal');
+      await ctx.close();emit('T22 legacy habits without a schedule journal count on their current schedule, are named in the coverage line, and no day reads as rest');
+    }
+    // T23 a day that no schedule proves is labelled unproven, not rest, and the
+    // legend offers that state (the F4b shape from T9 keeps its zero denominator).
+    {
+      const f=F4(false),{p,ctx}=await setup(f);await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
+      const cells=await p.locator('.decision-heat-grid .decision-cell:not(.is-blank)').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')));
+      assert.equal(cells.filter(c=>/راحة/.test(c)).length,0);
+      assert.ok(cells.some(c=>/غير مثبت/.test(c)));
+      assert.ok(cells.every(c=>/غير مثبت|قبل البدء/.test(c)));
+      assert.match(await p.locator('.decision-heat-legend').innerText(),/غير مثبت/);
+      assert.match(await p.locator('.decision-heat-legend').innerText(),/قبل البدء/);
+      await shot(p,'phase1-t23-unproven-days');
+      await ctx.close();emit('T23 unproven days read as غير مثبت in the map and the legend, never as راحة');
     }
     assert.deepEqual(errors,[]);
   }finally{await browser.close();srv.close();}

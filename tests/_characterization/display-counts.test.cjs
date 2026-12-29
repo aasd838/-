@@ -6,7 +6,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 
 const root=resolve(__dirname,'../..');
-const pin=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.25-stats-phase1.json'),'utf8'));
+const pin=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.26-stats-stage1-fix.json'),'utf8'));
 const built=readFileSync(resolve(root,`${pin.build}-app.js`),'utf8');
 const start='// UI-only count forms.';
 const end='const VI_ICONS=';
