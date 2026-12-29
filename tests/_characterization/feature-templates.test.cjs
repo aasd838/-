@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const {resolve}=require('node:path');
 const vm=require('node:vm');
 const root=process.env.HABITS_REPO || resolve(__dirname,'../..');
-const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.29-stats-fix.json'),'utf8'));
+const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.30-phase3-patterns.json'),'utf8'));
 const shell=readFileSync(resolve(root,'index.html'),'utf8');
 const app=readFileSync(resolve(root,`${build}-app.js`),'utf8');
 const cut=(text,a,b,after=0)=>{
