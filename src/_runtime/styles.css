@@ -1481,6 +1481,17 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 /* Phase 3: patterns and relationships. Rows read as label, figure, then the
    small print that says what the figure rests on. */
 .decision-patterns {display:grid;gap:14px}
+.day-note-card {margin: 8px 16px 4px; padding: 12px 14px; border-radius: 16px; background: var(--card, #fff); box-shadow: var(--shadow-sm, 0 1px 3px rgba(0,0,0,.06)); display: grid; gap: 6px;}
+.day-note-title {font-size: .85rem; font-weight: 600; color: var(--text);}
+.day-note-input {width: 100%; min-height: 44px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--ui-line); background: var(--card-2); color: var(--text); font: inherit; font-size: .85rem; line-height: 1.6; resize: vertical;}
+.day-note-count {justify-self: end; font-size: .72rem; color: var(--text-2);}
+.field-weeks {display: flex; gap: 6px; align-items: flex-end; height: 72px; overflow-x: auto; padding-block: 4px;}
+.field-week {display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 34px; height: 100%;}
+.field-week span {width: 18px; border-radius: 4px 4px 0 0; background: var(--accent); display: block;}
+.field-week small {font-size: .62rem; color: var(--text-2); white-space: nowrap;}
+.field-total {font-size: .9rem; font-weight: 600; margin: 0;}
+.field-months {max-height: 190px; overflow-y: auto;}
+@media (max-width:360px){.day-note-card{padding-inline:10px}.field-week{min-width:28px}}
 .pattern-block {display:grid;gap:8px;padding-block-start:10px;border-block-start:1px solid var(--ui-line)}
 .pattern-block:first-of-type {border-block-start:0;padding-block-start:0}
 .pattern-title {font-size:.95rem;font-weight:700;margin:0}

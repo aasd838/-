@@ -17,11 +17,11 @@ ASSETS = (
     'plex-arabic-400.woff2', 'plex-arabic-600.woff2',
     'plex-arabic-700.woff2', 'plex-OFL.txt',
 )
-PINS = ROOT / 'tests' / '_pins' / 'runtime-1.0.32-recovery.json'
+PINS = ROOT / 'tests' / '_pins' / 'runtime-1.0.33-phase4-fields.json'
 # Editable modules inlined into a served file at their marker line. The release
 # keeps one app.js; only src/ holds the module boundary.
-MODULES = ('garden-stage.js', 'display-counts.js', 'date-labels.js', 'habit-presets.js', 'garden-art.js', 'stats-decision.js', 'stats-board-view.js', 'stats-patterns.js', 'item-history-view.js',
-           'home-habit-card.js', 'achievements-legacy-view.js', 'achievement-tracks-view.js', 'recovery.js')
+MODULES = ('garden-stage.js', 'display-counts.js', 'date-labels.js', 'habit-presets.js', 'garden-art.js', 'stats-decision.js', 'stats-board-view.js', 'stats-patterns.js', 'stats-fields.js', 'item-history-view.js',
+           'home-habit-card.js', 'achievements-legacy-view.js', 'achievement-tracks-view.js')
 HTML_FRAGMENTS = ('home-shell.html', 'habit-editor-shell.html', 'habit-detail-shell.html')
 JS_MARKER = re.compile(rb'^// @@INLINE:([A-Za-z0-9][A-Za-z0-9_.-]*)@@$', re.M)
 HTML_MARKER = re.compile(rb'^<!-- @@INLINE:([A-Za-z0-9][A-Za-z0-9_.-]*)@@ -->$', re.M)
@@ -110,3 +110,5 @@ if __name__ == '__main__':
     main()
 
 # pinned manifest lives in tests/_pins
+
+# pin file renamed with stage 4 (1.0.33)

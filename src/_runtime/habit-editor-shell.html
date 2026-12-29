@@ -26,6 +26,18 @@
         <button type="button" class="segmented-btn" data-htype="window">نافذة زمنية</button>
       </div>
     </div>
+    <div class="modal-section">
+      <label class="modal-label" for="habitDomainSelect">المجال — اختياري</label>
+      <select class="text-input" id="habitDomainSelect" aria-describedby="habitDomainHint"></select>
+      <div class="chip-row" id="habitDomainCustomRow" hidden>
+        <input type="text" class="text-input" id="habitDomainCustom" maxlength="20" placeholder="اكتب اسم المجال، مثل: صحة نفسية">
+        <button type="button" class="chip" id="habitDomainAdd">أضف</button>
+      </div>
+      <div class="field-hint" id="habitDomainHint">المجال يجمع العادات في الإحصائيات: أين أنت قوي وأين تتعثر.</div>
+      <label class="modal-label spaced-label" for="habitMinutesInput">المدة المقدرة بالدقائق — اختياري</label>
+      <input type="number" class="text-input" id="habitMinutesInput" min="1" max="600" step="5" inputmode="numeric" placeholder="مثال: 20">
+      <div class="field-hint">تُستخدم في «الوقت المستثمر» بالإحصائيات. اتركها فارغة إن لم تكن المدة معروفة.</div>
+    </div>
     <details id="frequencyDisclosure" class="modal-advanced editor-primary-row">
       <summary><span>التكرار</span><span id="editorFrequencySummary" class="editor-row-value"></span></summary>
     <div class="modal-section ui-frequency-section">
@@ -200,7 +212,10 @@
     </details>
     </details>
     <div class="modal-section" id="deleteSection" style="display:none">
-      <button type="button" class="modal-btn danger" id="editorDelete" style="width:100%; text-align:center; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600;">حذف العادة</button>
+      <button type="button" class="modal-btn danger" id="editorDelete" style="width:100%; text-align:center; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600;">أرشفة العادة</button>
+      <div class="field-hint" id="editorArchiveHint">تخرج من القائمة والتذكيرات، ويبقى سجلها في الإحصائيات. أرقامك السابقة لا تتغيّر، وتقدر ترجعها من تراجع.</div>
+      <button type="button" class="modal-btn danger" id="editorPurge" style="width:100%; text-align:center; padding:14px; margin-top:8px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600;">حذف نهائي</button>
+      <div class="field-hint" id="editorPurgeHint">يمسح سجل العادة من هذا الجهاز نهائياً، وتتغيّر أرقام الإحصائيات: التوازن، الوقت المستثمر، أسباب التخطي، والالتزام الكلي. النسخ الاحتياطية القديمة والإنجازات المكتسبة ما بتتغيّر.</div>
     </div>
   </div>
 </div>

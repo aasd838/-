@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const {resolve}=require('node:path');
 const vm=require('node:vm');
 const root=process.env.HABITS_REPO || resolve(__dirname,'../..');
-const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.30-phase3-patterns.json'),'utf8'));
+const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.33-phase4-fields.json'),'utf8'));
 const runtime=readFileSync(resolve(root,`${build}-app.js`),'utf8');
 const start=runtime.indexOf('// Art-only: assignment v1');
 const artStart=runtime.indexOf('\nconst GardenArt = {',start)+1;

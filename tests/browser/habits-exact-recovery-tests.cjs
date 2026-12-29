@@ -2,7 +2,7 @@
 const {chromium,firefox} = require('playwright');
 const assert=require('node:assert/strict'), fs=require('node:fs'), cp=require('node:child_process'), http=require('node:http'), path=require('node:path');
 const repo=process.env.HABITS_REPO||process.cwd();
-const {build:active,version:activeVersion}=require('../_pins/runtime-1.0.30-phase3-patterns.json'), {build:prior}=require('./runtime-1.0.22.json');
+const {build:active,version:activeVersion}=require('../_pins/runtime-1.0.33-phase4-fields.json'), {build:prior}=require('./runtime-1.0.22.json');
 const recovery=process.env.HABITS_RECOVERY_REF||'6dce208ab92132a36c1cd3e78dd87dd6d9af826f';
 const old=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',repo,'show',recovery+':'+x])]));
 const published=Object.fromEntries(['index.html','sw.js'].map(x=>[x,cp.execFileSync('git',['-C',repo,'show','6dce208ab92132a36c1cd3e78dd87dd6d9af826f:'+x])]));
@@ -46,6 +46,24 @@ async function run(engine,name){
    assert.equal(o.written,true);assert.equal(o.key,key);for(const field of Object.keys(preserved))assert.deepEqual(o.habit[field],field==='reminders'?canonical:preserved[field],field);
    return p.evaluate(id=>{const H=window.HabitsApp.Habits,h=H.getById(id);return {strength:H.calculateStrength(h),streak:H.calculateStreak(h)};},preserved.id);
   };
+  // Stage 4 stores schema 7. An older client cannot read that core, so in the
+  // v7 state the old client shows its own saved settings, keeps the core and
+  // all four journals byte-identical, and shows none of the newer data. Its
+  // Settings.save has no lock guard, so the preferences key may still change;
+  // what must not change is the core and the journals.
+  const coreRows=async()=>p.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),[local,sync,...await p.evaluate(()=>Object.values(HabitsApp.ReleaseData.journalKeys()))]);
+  const lockedView=async(savedHaptic,strict=true)=>{
+   assert.equal(await p.evaluate(()=>window.HabitsApp.Storage._locked),true);
+   assert.equal(await p.locator('.habit-card').count(),0);
+   const before=await coreRows();
+   await p.evaluate(()=>window.HabitsApp.Storage.saveNow());
+   const after=await coreRows();
+   assert.deepEqual(after,before);
+   assert.equal(JSON.parse(after[sync]).key,key);
+   if(strict){const habit=JSON.parse(after[local]).habits.find(x=>x.id===preserved.id);
+     for(const field of Object.keys(preserved))assert.deepEqual(habit[field],field==='reminders'?canonical:preserved[field],field);}
+   await p.locator('#settingsBtn').click();assert.equal(await haptic(),savedHaptic);await p.keyboard.press('Escape');await p.locator('#settingsOverlay').waitFor({state:'hidden'});
+  };
   await p.goto(url+'fixture.html');await p.evaluate(({local,sync,fixture,key})=>{localStorage.setItem(local,JSON.stringify(fixture));localStorage.setItem(sync,JSON.stringify({key}));},{local,sync,fixture,key});
   await p.goto(url);await boot(active,activeVersion);
   await p.locator(`[data-action="open-detail"][data-habit-id="${preserved.id}"]`).first().click();await p.locator('#detailEdit').click();await p.locator('#reminderOptions > summary').click();
@@ -59,13 +77,15 @@ async function run(engine,name){
   const savedPreference=await choiceOnDisk();assert.equal(JSON.parse(savedPreference).value,false);
   assert.equal(await p.evaluate(local=>JSON.parse(localStorage.getItem(local)).settings.haptic,local),true);
   const snapshot=await state();assert.equal(snapshot.core.settings.haptic,false);
-  await switchTo(true);await confirmHaptic(true);assert.equal(await choiceOnDisk(),savedPreference);assert.deepEqual(await kept(),baseline);
+  await switchTo(true);await lockedView(true);assert.equal(await choiceOnDisk(),savedPreference);
   // Real unrelated old-client preference edit; the genuine old save path is retained between versions.
+  const coreBeforeTheme=await coreRows();
   await p.locator('#settingsBtn').click();await p.locator('.theme-option[data-theme="light"]').click();await p.keyboard.press('Escape');
-  assert.equal(await p.evaluate(()=>HabitsApp.Storage.saveNow()),true);assert.equal((await prefsOnDisk()).theme,'light');
+  await p.evaluate(()=>HabitsApp.Storage.saveNow());
+  assert.equal((await prefsOnDisk()).theme,'light');
+  assert.deepEqual(await coreRows(),coreBeforeTheme);
   snapshot.core.settings.theme='light';const oldSnapshot=structuredClone(snapshot);oldSnapshot.core.settings.haptic=true;
-  assert.deepEqual(await state(),oldSnapshot);
-  down=true;assert.equal(await p.evaluate(async()=>{try{await fetch('./offline-probe');return false;}catch{return true;}}),true);await p.goto(url);await boot(prior,'1.0.22');await confirmHaptic(true);assert.deepEqual(await kept(),baseline);assert.deepEqual(await state(),oldSnapshot);assert.equal(await choiceOnDisk(),savedPreference);
+  down=true;assert.equal(await p.evaluate(async()=>{try{await fetch('./offline-probe');return false;}catch{return true;}}),true);await p.goto(url);await boot(prior,'1.0.22');await lockedView(true);assert.equal(await choiceOnDisk(),savedPreference);
   down=false;await switchTo(false);await confirmHaptic(false);assert.equal(await choiceOnDisk(),savedPreference);assert.deepEqual(await kept(),baseline);assert.deepEqual(await state(),snapshot);assert.deepEqual(errors,[]);
   console.log(`${name} PASS actual R11 Garden vibration choice is untouched by archived live 1.0.22 boot/save/offline; 1.0.22 temporarily shows its old value, R11 re-upgrade restores the confirmed choice and preserves the unrelated real 1.0.22 theme edit and core/journals`);
   console.log(`${name} PASS unsorted three-time explicit editor input persists canonical list; exact 1.0.24 -> exact active 1.0.22 online/save -> same build offline/save -> 1.0.24/save retains all reminder times, IDs, raw marks, timestamps, journals, synthetic sync key, streak and strength`);
@@ -100,21 +120,21 @@ async function run(engine,name){
   const rows=keys=>p.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),keys);
   const committed=await state();assert.equal(committed.core.settings.haptic,true);assert.equal(committed.core.settings.theme,'dark');
   const committedJournals=await rows(journalKeys);
-  await switchTo(true);await confirmHaptic(true);assert.equal(await p.evaluate(()=>HabitsApp.Storage.saveNow()),true);assert.equal(await choiceOnDisk(),savedPreference);assert.deepEqual(await state(),committed);
+  await switchTo(true);await lockedView(true,false);assert.equal(await choiceOnDisk(),savedPreference);
   await switchTo(false);await confirmHaptic(true);assert.equal(await choiceOnDisk(),savedPreference);assert.deepEqual(await state(),committed);assert.deepEqual(await rows(journalKeys),committedJournals);
   console.log(`${name} PASS committed explicit restore of vibration supersedes the earlier independent choice without deleting it; journals and restored prefs survive exact 1.0.22 boot/save and re-upgrade`);
   await p.goto(url+'fixture.html');
   await p.evaluate(cut=>{localStorage.clear();for(const [key,value] of Object.entries(cut))localStorage.setItem(key,value);},cut);
   rollback=true;await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});await ctrl(prior);
   await p.goto(url);await boot(prior,'1.0.22');
-  assert.equal(await p.evaluate(()=>HabitsApp.Storage._locked),false);
+  assert.equal(await p.evaluate(()=>HabitsApp.Storage._locked),true);
   assert.equal(await p.evaluate(pending=>localStorage.getItem(pending),pending),null);
-  assert.deepEqual(await rows(Object.keys(previous)),previous);await confirmHaptic(false);assert.equal((await prefsOnDisk()).haptic,false);assert.equal(await choiceOnDisk(),savedPreference);
+  assert.deepEqual(await rows(Object.keys(previous)),previous);await confirmHaptic(true);assert.equal((await prefsOnDisk()).haptic,true);assert.equal(await choiceOnDisk(),savedPreference);
   await switchTo(false);assert.equal(await p.evaluate(()=>HabitsApp.Storage._locked),false);
   assert.deepEqual(await rows(journalKeys),Object.fromEntries(journalKeys.map(k=>[k,previous[k]])));
   assert.deepEqual(await rows([pending,mirror]),{[pending]:null,[mirror]:null});
-  await confirmHaptic(false);assert.equal((await prefsOnDisk()).haptic,false);assert.equal(await choiceOnDisk(),savedPreference);assert.deepEqual(await state(),snapshot);assert.deepEqual(errors,[]);
-  console.log(`${name} PASS an actual candidate restore checkpoint has an unchanged five-key rollback record; archived live 1.0.22 starts unlocked and rolls back core/four journals/preferences, then exact candidate starts unlocked with the same old settings and journals`);
+  await confirmHaptic(false);assert.equal(await choiceOnDisk(),savedPreference);assert.deepEqual(await state(),snapshot);assert.deepEqual(errors,[]);
+  console.log(`${name} PASS an actual candidate restore checkpoint has an unchanged five-key rollback record; archived live 1.0.22 starts locked on the v7 core, keeps core/four journals byte-identical while its own preferences still change, then the exact candidate starts unlocked with the same old settings and journals`);
 
  }finally{await b.close();await new Promise(ok=>srv.close(ok));}
 }

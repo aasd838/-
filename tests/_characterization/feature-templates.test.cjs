@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const {resolve}=require('node:path');
 const vm=require('node:vm');
 const root=process.env.HABITS_REPO || resolve(__dirname,'../..');
-const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.30-phase3-patterns.json'),'utf8'));
+const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.33-phase4-fields.json'),'utf8'));
 const shell=readFileSync(resolve(root,'index.html'),'utf8');
 const app=readFileSync(resolve(root,`${build}-app.js`),'utf8');
 const cut=(text,a,b,after=0)=>{
@@ -29,7 +29,7 @@ const evalIn=(script,context)=>vm.runInNewContext(script,context,{timeout:1000,c
 
 test('Home shell preserves list anchors and the weekly review dialog hook',()=>{
   const ids=Array.from(home.matchAll(/\bid="([^"]+)"/g),m=>m[1]);
-  assert.deepEqual(ids,['homeView','listHeader','sortBtn','sortLabel','homeHabitActions','habitList','moodCard','openWeeklyReview']);
+  assert.deepEqual(ids,['homeView','listHeader','sortBtn','sortLabel','homeHabitActions','habitList','moodCard','dayNoteCard','openWeeklyReview']);
   assert.match(home,/aria-haspopup="dialog" aria-controls="responseOverlay"/);
 });
 
