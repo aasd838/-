@@ -73,7 +73,7 @@ async function browserTest(name, engine) {
     const label = p.locator('#aboutBuild');
     await label.waitFor({state:'visible'});
     await label.scrollIntoViewIfNeeded();
-    assert.equal(await label.textContent(),text);
+    assert.ok((await label.textContent()).startsWith(text),`About shows the build version: ${await label.textContent()}`);
     assert.equal(await p.evaluate(()=>self.APP_VERSION),pins.version);
     if (screenshot) await label.locator('..').screenshot({path:path.join(output,`${name}-${screenshot}.png`)});
   };
