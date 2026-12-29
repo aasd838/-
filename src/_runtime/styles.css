@@ -1377,3 +1377,59 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .garden-pending,.garden-stage-name {display:block;font-size:.8rem;line-height:1.35}
 .garden-tree-value .garden-neutral {display:inline-block;margin-block-start:.15rem}
 .garden-cycle:empty {display:none}
+
+/* Phase 1 overview: one card set, one heatmap, one distribution bar. */
+.decision-coverage {margin:0 0 10px;font-weight:600}
+.decision-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 12px}
+.decision-metric {background:var(--card-2);border-radius:12px;padding:0;overflow:hidden}
+.decision-metric summary {display:flex;flex-direction:column;gap:2px;padding:10px 12px;min-height:44px;cursor:pointer;list-style:none}
+.decision-metric summary::-webkit-details-marker {display:none}
+.decision-metric summary::after {content:'تعريف';font-size:.65rem;color:var(--text-2);text-decoration:underline}
+.decision-metric[open] summary::after {content:'إغلاق'}
+.decision-metric-label {font-size:.75rem;color:var(--text-2)}
+.decision-metric-value {font-size:1.5rem;font-weight:700;line-height:1.15;color:var(--text)}
+.decision-metric-sub {font-size:.72rem;color:var(--text-2);line-height:1.5}
+.decision-metric-def {margin:0;padding:0 12px 10px;font-size:.75rem;color:var(--text-2);line-height:1.6}
+.decision-na {font-size:.85rem;font-weight:600;color:var(--text-2)}
+.decision-delta {display:block;font-size:.72rem;font-weight:600;margin-block-start:2px}
+.decision-delta.up {color:var(--green)}
+.decision-delta.down {color:var(--red)}
+.decision-delta.flat {color:var(--text-2);font-weight:400}
+.decision-comeback {display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--card-2);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:.85rem}
+.decision-comeback .chip {min-height:44px}
+.decision-sub {font-size:.95rem;margin:14px 0 6px;color:var(--text)}
+.decision-heat-grid {display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-block-end:8px}
+.decision-cell {display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:3px;font-size:.62rem;line-height:1;border:1px solid #14293933}
+.decision-cell i {font-style:normal;color:#0b1a12}
+.decision-cell.is-blank {border:0;background:none}
+.decision-cell-complete {background:#24815e}
+.decision-cell-complete i {color:#fff}
+.decision-cell-partial {background:#bcdef2}
+.decision-cell-none {background:#e0e5ec;background-image:radial-gradient(circle,#566274 1px,transparent 1.5px);background-size:5px 5px}
+.decision-cell-rest {background:repeating-linear-gradient(135deg,var(--card-2) 0 3px,var(--ui-line) 3px 4px)}
+.decision-heat-legend {display:flex;flex-wrap:wrap;gap:10px;font-size:.72rem;color:var(--text-2);margin-block-end:6px}
+.decision-heat-legend span {display:inline-flex;align-items:center;gap:4px}
+.decision-heat-legend .decision-cell {width:14px;height:14px;aspect-ratio:auto}
+.decision-table-toggle {min-height:44px;margin-block-end:6px}
+.decision-dist-bar {display:flex;height:12px;border-radius:8px;overflow:hidden;background:var(--card-2);border:1px solid var(--ui-line)}
+.decision-dist-bar span {display:block;height:100%}
+.decision-dist-complete {background:#24815e}
+.decision-dist-partial {background:#bcdef2}
+.decision-dist-none {background:repeating-linear-gradient(90deg,#e0e5ec 0 3px,#aab3c0 3px 4px)}
+.decision-dist-key {display:flex;flex-wrap:wrap;gap:10px;list-style:none;margin:6px 0 0;padding:0;font-size:.75rem;color:var(--text-2)}
+.decision-dist-key li {display:inline-flex;align-items:center;gap:4px}
+.decision-dist-key .decision-cell {width:12px;height:12px;aspect-ratio:auto}
+.decision-weekday ul {list-style:none;margin:0;padding:0}
+.decision-weekday li {display:flex;gap:8px;align-items:baseline;padding-block:4px;font-size:.85rem}
+.decision-rhythm-bars {display:flex;align-items:flex-end;gap:4px;height:90px;direction:rtl}
+.decision-week-bar {flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0}
+.decision-week-bar span {display:block;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px}
+.decision-week-bar small {display:block;font-size:.6rem;color:var(--text-2);text-align:center;margin-block-start:3px;overflow:hidden;white-space:nowrap}
+.decision-insight {background:var(--card-2);border-radius:10px;padding:10px 12px;margin:10px 0 0;font-size:.88rem;font-weight:600;line-height:1.6}
+.decision-custom {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;font-size:.8rem;color:var(--text-2)}
+.decision-custom label {display:flex;gap:6px;align-items:center}
+.decision-custom input {font:inherit;min-height:44px;padding:6px 8px;border-radius:8px;border:1px solid var(--ui-line);background:var(--card);color:var(--text)}
+.decision-custom .chip {min-height:44px}
+.decision-custom-note {font-size:.72rem;color:var(--red);font-weight:600}
+@media (max-width:400px) {.decision-metrics {grid-template-columns:1fr 1fr}.decision-metric-value {font-size:1.3rem}}
+@media (forced-colors:active) {.decision-cell {forced-color-adjust:none}}
