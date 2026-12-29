@@ -66,7 +66,12 @@
     if (!d) return '<span class="decision-delta flat">بلا تغيير عن الفترة السابقة</span>';
     return `<span class="decision-delta ${d>0?'up':'down'}">${d>0?'▲':'▼'} <bdi>${this.ar(Math.abs(d))}</bdi> نقطة عن الفترة السابقة</span>`;
   },
-  coverageText(o) {return o.proven?'تغطية كاملة':`تغطية جزئية: <bdi>${this.ar(o.days-o.unprovenDays)}</bdi> من <bdi>${this.ar(o.days)}</bdi> يومًا مثبتة`;},
+  // No proven day at all is not "partial coverage": there is no denominator, so
+  // the badge says the data is insufficient instead of implying a ratio exists.
+  coverageText(o) {
+    if (!o.adherence.scheduled) return 'البيانات غير كافية: لا أيام مثبتة في الفترة';
+    return o.proven?'تغطية كاملة':`تغطية جزئية: <bdi>${this.ar(o.days-o.unprovenDays)}</bdi> من <bdi>${this.ar(o.days)}</bdi> يومًا مثبتة`;
+  },
   metric(id,label,value,sub,def) {
     return `<details class="decision-metric" id="${id}"><summary><span class="decision-metric-label">${label}</span><span class="decision-metric-value">${value}</span>${sub?`<span class="decision-metric-sub">${sub}</span>`:''}</summary><p class="decision-metric-def">${def}</p></details>`;
   },

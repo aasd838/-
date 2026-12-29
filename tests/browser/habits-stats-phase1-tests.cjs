@@ -103,7 +103,9 @@ async function run(engine,label){
   };
   const nav=p=>p.locator('.nav-item[data-view="insights"]').click();
   const proj=(p,range)=>p.evaluate(r=>window.StatsEngine.projection(r),range);
-  const shot=(p,name)=>label==='Chromium'?p.screenshot({path:path.join(out,name+'.png'),fullPage:true,animations:'disabled'}):Promise.resolve();
+  // Dismiss the preview-data toast so a screenshot shows the screen, not a notice.
+  const clearToasts=async p=>{for(const b of await p.locator('.toast-close').all())await b.click().catch(()=>{});await p.waitForTimeout(150);};
+  const shot=async(p,name)=>{if(label!=='Chromium')return;await clearToasts(p);await p.screenshot({path:path.join(out,name+'.png'),fullPage:true,animations:'disabled'});};
   const storage=p=>p.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
   const emit=s=>console.log(`${label} PASS ${s}`);
   try{
@@ -208,12 +210,15 @@ async function run(engine,label){
       const b=F4(false),sb=await setup(b);await nav(sb.p);
       await sb.p.locator('[data-decision-days="30"]').click();await sb.p.waitForTimeout(200);
       const ob=await proj(sb.p,{from:day(-30),to:day(-1)});
+      // F4b: with no earlier epoch recorded every day is unproven, so the
+      // denominator is zero and no ratio may be shown at all.
       assert.equal(ob.coverage.proven,false);
       assert.equal(ob.adherence.scheduled,0);
       assert.equal(ob.adherence.pct,null);
-      assert.match(await sb.p.locator('[data-decision-coverage]').innerText(),/تغطية جزئية/);
+      assert.match(await sb.p.locator('[data-decision-coverage]').innerText(),/غير كافية/);
+      assert.doesNotMatch(await sb.p.locator('[data-decision-coverage]').innerText(),/جزئية/);
       assert.match(await sb.p.locator('#metricAdherence summary').innerText(),/غير كافٍ/);
-      await sa.ctx.close();await sb.ctx.close();emit('T9 F4a full coverage with epochs, F4b partial coverage with a smaller denominator');
+      await sa.ctx.close();await sb.ctx.close();emit('T9 F4a 29 of 30 proven with epochs; F4b zero denominator, no ratio, the card says insufficient');
     }
     // T10/T11 five states, honesty line and the three-way bar on F6.
     {
@@ -233,6 +238,23 @@ async function run(engine,label){
       const dist=await p.locator('.decision-dist-key').innerText();
       assert.match(latin(dist),new RegExp(String(complete)));
       await shot(p,'phase1-f6-states');await ctx.close();emit('T10,T11 F6: five counters 1/0/1/1/2, honesty line, three-way bar sums to the scheduled habit-days');
+    }
+    // T12 skips and a frozen day: the first two skips inside a rolling seven
+    // days are neutral, the third is a recorded failure, and a frozen day is
+    // neutral too. The freeze balance itself is exercised by the engine
+    // characterization suite; here only its effect on the denominator matters.
+    {
+      const h=habit('t12','تخطي','2026-11-01');
+      for(let n=-30;n<=-1;n++)h.completions[day(n)]='completed';
+      h.completions[day(-10)]='skipped';h.completions[day(-9)]='skipped';h.completions[day(-8)]='skipped';
+      const fx={habits:[h],life:{t12:life(h)},extra:{[pref+'flex']:{rows:{t12:{freezes:{[day(-12)]:true}}}}}};
+      const {p,ctx}=await setup(fx);await nav(p);
+      await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
+      const o=await proj(p,{from:day(-30),to:day(-1)});
+      assert.equal(o.counts.fail,1);
+      assert.equal(o.adherence.scheduled,27);
+      assert.ok(o.neutral.count>=3,`neutral ${o.neutral.count}`);
+      await ctx.close();emit('T12 skips and freeze: two skips neutral, the third a recorded failure, the frozen day outside the denominator');
     }
     // T13 range control: 90 and custom, and a custom range over 90 is refused.
     {
@@ -335,6 +357,15 @@ async function run(engine,label){
         assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`no overflow in ${theme}`);
       }
       await p.setViewportSize({width:390,height:860});await shot(p,'phase1-f1-390');
+      for(const width of [390,320]){
+        await p.setViewportSize({width,height:900});
+        await p.locator('.decision-heat').scrollIntoViewIfNeeded();
+        await p.evaluate(()=>{const el=document.querySelector('.decision-heat');window.scrollTo(0,el.getBoundingClientRect().top+window.scrollY-60);});
+        await p.waitForTimeout(200);
+        if(await p.locator('[data-decision-table]').getAttribute('aria-expanded')==='false')await p.locator('[data-decision-table]').click();
+        await p.waitForTimeout(250);
+        if(label==='Chromium'){await clearToasts(p);await p.locator('.decision-heat').screenshot({path:path.join(out,`phase1-heat-${width}.png`),animations:'disabled'});}
+      }
       await p.setViewportSize({width:1920,height:1080});await shot(p,'phase1-f1-1920');
       await ctx.close();emit('T19,T20 contrast, no colour-only states, right-to-left time direction, no overflow at 320/390/1920 and in four themes');
     }

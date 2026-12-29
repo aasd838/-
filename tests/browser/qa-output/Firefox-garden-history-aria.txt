@@ -1,0 +1,16 @@
+- dialog "السجل تمرين Mixed A · حوض قراءة Reading مطوّل للتجربة":
+  - heading "السجل" [level=2]
+  - paragraph: تمرين Mixed A · حوض قراءة Reading مطوّل للتجربة
+  - button "رجوع للحديقة"
+  - region "التسجيلات المحفوظة":
+    - paragraph: يومان مسجّلان
+    - list:
+      - listitem:
+        - time: 2026-12-24
+        - text: تأشير محفوظ للبند
+      - listitem:
+        - time: 2026-12-23
+        - text: تأشير محفوظ للبند، في تأشير آخر ما قدرنا ننسبه لبند.
+      - listitem:
+        - time: 2026-12-22
+        - text: ما في تأشير محفوظ للبند

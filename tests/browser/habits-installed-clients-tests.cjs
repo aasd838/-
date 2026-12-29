@@ -74,7 +74,7 @@ async function test(engine,label) {
     const probe=async page=>page.evaluate(async f=>(await fetch(`./${f}`,{cache:'no-store'})).status,retiredProbe);
     assert.equal(await probe(freshPage),404);
     assert.equal(await freshPage.evaluate(()=>window.__booted),true);
-    console.log(`${label} PASS exact 1.0.24 cold install uses only current immutable URLs; forced older bridge returns 404 without affecting boot`);
+    console.log(`${label} PASS exact 1.0.25 cold install uses only current immutable URLs; forced older bridge returns 404 without affecting boot`);
     await fresh.close();
 
     selected=historical;
@@ -99,7 +99,7 @@ async function test(engine,label) {
     assert.equal(await snapshot(p,legacyKey),before);
     const migrated=JSON.parse(await snapshot(p,currentKey)).habits.find(h=>h.id===fixture.habits[0].id);
     assert.deepEqual(migrated.completions,fixture.habits[0].completions);
-    console.log(`${label} PASS deployed v41 worker precaches legacy URLs, starts offline, then hands off to 1.0.24; explicit local import preserves original bytes and history`);
+    console.log(`${label} PASS deployed v41 worker precaches legacy URLs, starts offline, then hands off to 1.0.25; explicit local import preserves original bytes and history`);
     await old.close();
 
     selected=entry(v22);
@@ -129,7 +129,7 @@ async function test(engine,label) {
     const next=await pageOf(ctx); await next.goto(site); await boot(next,latest); await install(next,latest);
     assert.deepEqual(JSON.parse(await snapshot(next,currentKey)).habits[0].completions,fixture.habits[0].completions);
     assert.deepEqual(errors,[]);
-    console.log(`${label} PASS new tab boots 1.0.24 offline after migration with fixture history present and no page errors`);
+    console.log(`${label} PASS new tab boots 1.0.25 offline after migration with fixture history present and no page errors`);
     await ctx.close();
     offline=false;
     selected=entry(v23);
@@ -147,7 +147,7 @@ async function test(engine,label) {
     await cold.locator('.nav-item[data-view="garden"]').click();
     assert.equal(await cold.locator('[data-garden-count]').getAttribute('data-garden-count'),'1');
     assert.deepEqual(errors,[]);
-    console.log(`${label} PASS exact live 1.0.23 -> 1.0.24 worker takeover -> cold 1.0.24 offline; full persisted bytes and item mark unchanged`);
+    console.log(`${label} PASS exact live 1.0.23 -> 1.0.25 worker takeover -> cold 1.0.25 offline; full persisted bytes and item mark unchanged`);
     await current.close();
   } finally {await browser.close();await new Promise(resolve=>server.close(resolve));}
 }
