@@ -1437,3 +1437,43 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .decision-custom-note {font-size:.72rem;color:var(--red);font-weight:600}
 @media (max-width:400px) {.decision-metrics {grid-template-columns:1fr 1fr}.decision-metric-value {font-size:1.3rem}}
 @media (forced-colors:active) {.decision-cell {forced-color-adjust:none}}
+
+/* Stage 2: a card for every habit on the statistics screen */
+.decision-habit-sort {display:flex;gap:6px;margin-block-end:10px;flex-wrap:wrap}
+.decision-habit-sort button {font:inherit;font-size:.78rem;padding:6px 12px;border-radius:999px;border:1px solid var(--ui-line);background:var(--card-2);color:var(--text-2);cursor:pointer}
+.decision-habit-sort button[aria-pressed="true"] {background:var(--accent);border-color:var(--accent);color:#fff}
+.stat-habit {border:1px solid var(--ui-line);border-radius:18px;background:var(--card-2);margin-block-end:10px;overflow:hidden}
+.stat-habit > summary {list-style:none;cursor:pointer;padding:12px 14px;display:block}
+.stat-habit > summary::-webkit-details-marker {display:none}
+.stat-habit-head {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-block-end:6px}
+.stat-habit-name {font-weight:700;color:var(--text)}
+.stat-habit-type {font-size:.72rem;color:var(--text-2);border:1px solid var(--ui-line);border-radius:999px;padding:1px 8px}
+.stat-habit-badge {font-size:.72rem;color:var(--red);border:1px solid currentColor;border-radius:999px;padding:1px 8px}
+.stat-habit-row {display:flex;gap:12px;flex-wrap:wrap;font-size:.8rem;color:var(--text-2)}
+.stat-habit-row bdi {color:var(--text);font-weight:700}
+.stat-habit-body {padding:0 14px 14px}
+.stat-habit-heat-head {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stat-habit-pager {display:flex;gap:4px}
+.stat-habit-pager button {width:30px;height:30px;border-radius:999px;border:1px solid var(--ui-line);background:var(--card);color:var(--text);font-size:1rem;line-height:1}
+.stat-habit-pager button:disabled {opacity:.35}
+.stat-habit-month {display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center;margin-block:3px}
+.stat-habit-month-label {font-size:.72rem;color:var(--text-2)}
+.stat-habit-month-grid {display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.stat-habit-month-grid .decision-cell {aspect-ratio:1;font-size:.5rem;border-radius:2px}
+.stat-habit-metrics,.stat-habit-figures {list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px 10px;padding:0;margin:0 0 10px;font-size:.8rem;color:var(--text-2)}
+.stat-habit-metrics li,.stat-habit-figures li {display:flex;justify-content:space-between;gap:8px;border-block-end:1px dashed var(--ui-line);padding-block:3px}
+.stat-habit-metrics bdi,.stat-habit-figures bdi {color:var(--text);font-weight:700}
+.stat-habit-items h4 {font-size:.85rem;margin:6px 0}
+.stat-habit-items ul {list-style:none;padding:0;margin:0}
+.stat-habit-items li {display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;font-size:.8rem;padding-block:3px;border-block-end:1px dashed var(--ui-line)}
+.stat-habit-items small {color:var(--text-2)}
+.stat-habit-goal {font-size:.82rem;color:var(--text-2);margin-block:6px}
+.stat-habit-goal bdi {color:var(--text);font-weight:700}
+.stat-habit-ontrack {border-radius:999px;padding:1px 8px;font-size:.72rem;font-weight:700}
+.stat-habit-ontrack.is-on {color:var(--green);border:1px solid currentColor}
+.stat-habit-ontrack.is-off {color:var(--orange);border:1px solid currentColor}
+.decision-cell-mini {background:#9fd8bd}
+.decision-cell-fail {background:#f3c3c3}
+.decision-cell-fail i {color:#7a1f1f}
+.stat-habit-excluded {color:var(--orange);font-size:.72rem}
+.stat-habit-window {font-size:.72rem;color:var(--text-2)}
