@@ -13,8 +13,21 @@ cp /tmp/recovery/* .
 python3 _build/build.py --check
 ```
 
-Result at this head: `release-b761f1f96af1636bf257 20/20 active paths assembled`,
-`--check` reports `20/20 active paths match pins and checkout`.
+Result: `release-b761f1f96af1636bf257 20/20 active paths assembled`.
+
+**Correction, 2026-12-29.** On the published head (`a4d6127`) `--check` did **not**
+pass: `Generated manifest differs: release-b761f1f96af1636bf257 !=
+release-ca4bcf3c03250900e23b`, because the pin still named the 1.0.30 build. The
+earlier claim that `--check` passed at 20/20 was measured on the stage-4 branch,
+not here. This change adds `tests/_pins/runtime-1.0.32-recovery.json` (the build's
+own manifest) and points `_build/build.py` at it; `--check` now reports
+`release-b761f1f96af1636bf257 20/20 active paths match pins and checkout`. No
+served file changed: the published 20 files were verified live against the
+manifest's sha256 values, all matching.
+
+The `Habits Pro browser QA` workflow on `main` is red at this head because the
+1.0.30-era browser suites in this branch still pin 1.0.30; that is the suite set
+stage 4 replaces.
 
 ## What it changes, and only when the stored data is from a newer version
 
