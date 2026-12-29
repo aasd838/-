@@ -28,7 +28,7 @@ const r8Pins = require('../_pins/runtime-1.0.26-stats-stage1-fix.json');
 const r9Pins = require('../_pins/runtime-1.0.27-qa-fixes.json');
 const prevPrevPins = require('../_pins/runtime-1.0.28-stats-stage2.json');
 const prevActivePins = require('../_pins/runtime-1.0.29-stats-fix.json');
-const newPins = require('../_pins/runtime-1.0.30-phase3-patterns.json');
+const newPins = require('../_pins/runtime-1.0.32-recovery.json');
 const current = newPins.build;
 const activeBaseline = 'release-d02bd2629fece2dc3934';
 const checkpoint = '5fe9b59b55b3b33f28c58fdc637c819543da602d';
@@ -99,10 +99,11 @@ const sw=read('sw.js').toString();
 const build=sw.match(/^const BUILD = "([^"]+)";/m)[1];
 const assets=JSON.parse(sw.match(/^const PRECACHE = (\[.*?\]);/m)[1]);
 const old=JSON.parse(sw.match(/^for \(const build of (\[.*?\])\)/m)[1]);
-assert.equal(build,current); assert.equal(assets.length,18); assert.equal(old.length,22);
-assert.deepEqual(old.slice(0,12),[prevActivePins.build,prevPrevPins.build,r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding,activeBaseline]);
+assert.equal(build,current); assert.equal(assets.length,18); assert.equal(old.length,24);
+assert.ok(old.includes('release-ca4bcf3c03250900e23b'),'the installed 1.0.30 build stays in the worker bridge');
+assert.deepEqual(old.slice(0,14),['release-75c417d0d3c08b4d428a','release-ca4bcf3c03250900e23b',prevActivePins.build,prevPrevPins.build,r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding,activeBaseline]);
 assert.equal(newPins.build,current);
-assert.equal(newPins.version,'1.0.30');
+assert.equal(newPins.version,'1.0.32');
 assert.deepEqual(Object.keys(newPins.sha256).sort(),['index.html','sw.js',...assets.map(f=>`${current}-${f}`)].sort());
 for (const [file,sha] of Object.entries(newPins.sha256)) {
   assert.ok(lstatSync(path.join(root,file)).isFile(),`new pin is not a regular file: ${file}`);
@@ -116,7 +117,7 @@ assert.ok(!read(`${current}-manifest.webmanifest`).toString().includes('@@HABITS
 const expectedRetained=[activeBaseline,previous].flatMap(b=>assets.map(f=>`${b}-${f}`));
 // The build this release replaces stays on disk so its worker can still finish
 // the requests it handed out before the update.
-const retainedBuilds=[activeBaseline,previous,prevPrevPins.build,prevActivePins.build];
+const retainedBuilds=[activeBaseline,previous,prevPrevPins.build,prevActivePins.build,'release-ca4bcf3c03250900e23b'];
 const retainedAssets=retainedBuilds.flatMap(b=>assets.map(f=>`${b}-${f}`));
 assert.deepEqual([...refs].sort(),['.gitignore','README.md','index.html','sw.js',...expectedRetained].sort());
 const preRefs = tracked(preRetirement);
@@ -127,11 +128,19 @@ assert.equal(retirements.length,404);
 for(const f of retirements) assert.ok(!present(f),`retired path unexpectedly restored: ${f}`);
 const publishedAssets=[r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding].flatMap(b=>assets.map(f=>`${b}-${f}`));
 const bridge = old.flatMap(b=>assets.map(f=>`${b}-${f}`));
-assert.equal(new Set(bridge).size,396);
-assert.equal(bridge.length,396);
-assert.ok(bridge.every(f=>(previouslyPresent.has(f) || publishedAssets.includes(f) || retainedAssets.includes(f))),'bridge references a path outside the exact pre-retirement release');
-assert.deepEqual(bridge.filter(f=>refSet.has(f) || publishedAssets.includes(f) || retainedAssets.includes(f)).sort(),[prevActivePins.build,prevPrevPins.build,r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding,activeBaseline,previous].flatMap(b=>assets.map(f=>`${b}-${f}`)).sort(),'retained bridge URL set drifted');
-const retiredBridge=bridge.filter(f=>!refSet.has(f) && !publishedAssets.includes(f) && !retainedAssets.includes(f)).sort();
+assert.equal(new Set(bridge).size,432);
+assert.equal(bridge.length,432);
+assert.ok(bridge.every(f=>(previouslyPresent.has(f) || publishedAssets.includes(f) || retainedAssets.includes(f) || f.startsWith('release-75c417d0d3c08b4d428a-'))),'bridge references a path outside the exact pre-retirement release');
+assert.deepEqual(bridge.filter(f=>refSet.has(f) || publishedAssets.includes(f) || retainedAssets.includes(f)).sort(),['release-ca4bcf3c03250900e23b',prevActivePins.build,prevPrevPins.build,r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding,activeBaseline,previous].flatMap(b=>assets.map(f=>`${b}-${f}`)).sort(),'retained bridge URL set drifted');
+// 1.0.31 was built and never deployed, so its bytes are not on disk while the
+// worker still lists it for an in-flight request. That set is named here rather
+// than folded into the retired fallbacks.
+const neverPublished='release-75c417d0d3c08b4d428a';
+const neverPublishedAssets=assets.map(f=>`${neverPublished}-${f}`);
+const bridgeWithoutNeverPublished=bridge.filter(f=>!neverPublishedAssets.includes(f));
+const retiredBridge=bridgeWithoutNeverPublished.filter(f=>!refSet.has(f) && !publishedAssets.includes(f) && !retainedAssets.includes(f)).sort();
+assert.deepEqual(bridge.filter(f=>neverPublishedAssets.includes(f)).sort(),neverPublishedAssets.slice().sort());
+assert.ok(neverPublishedAssets.every(f=>!present(f)),'the undeployed 1.0.31 bytes are not on disk');
 const explicit=readFileSync(path.join(__dirname,'retired-fallback-urls.txt'),'utf8').trimEnd().split('\n');
 assert.equal(explicit.length,162);
 assert.deepEqual(explicit,retiredBridge,'retired bridge URL list drifted from the exact reviewed 162-path set');
