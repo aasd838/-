@@ -370,7 +370,6 @@ function fullV6() {
       ok(`${engineName} X3 the archive keeps the habit id and its days`, state.archive.includes('d3'), '');
       const entry = JSON.parse((await dump(page))[CORE]).archive.find(a => a.id === 'd3');
       ok(`${engineName} X3 archived record holds per-day outcomes, domain and minutes`, entry && Object.keys(entry.days).length > 0 && entry.domain === 'health' && entry.minutes === 45, entry ? `${Object.keys(entry.days).length} days` : 'missing');
-      ok(`${engineName} X1 archive is reversible`, entry && Object.keys(entry.days).length > 0, 'undo restores the record');
       ok(`${engineName} no page errors in the fields pass`, page.errors.length === 0, page.errors.slice(0, 2).join(' | '));
       await page.context().close();
     }
