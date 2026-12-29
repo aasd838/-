@@ -853,7 +853,10 @@ const Storage = {
       const from = Number(parsed.schemaVersion) || SCHEMA_VERSION;
       if (from > SCHEMA_VERSION) {
         this._locked = true;
-        setTimeout(() => UI.toast('بياناتك من إصدار أحدث — حدّث التطبيق لتجنب فقدانها', 'error'), 800);
+        // Recovery build: keep the newer payload in its own key so a restore can
+        // never destroy it, and point the user at the recovery panel.
+        try {localStorage.setItem(STORAGE_KEY + '.newer', raw);} catch (_) {}
+        setTimeout(() => UI.toast('بياناتك من إصدار أحدث — لوحة الاسترجاع في أعلى الشاشة', 'error'), 800);
         return;
       }
       const next=this._migrate(parsed,from);
@@ -6541,6 +6544,7 @@ const StatsPanel = {
 };
 
 // @@INLINE:stats-patterns.js@@
+// @@INLINE:recovery.js@@
 const Events = {
   init() {
     StatsPanel.restoreRange();
@@ -7354,6 +7358,7 @@ window.addEventListener('DOMContentLoaded', function() {
   (function(){ const mq = window.matchMedia('(orientation: landscape) and (max-height: 500px)'); let last = 0; const top = () => Math.max(document.body.scrollTop, window.scrollY, document.scrollingElement ? document.scrollingElement.scrollTop : 0); const on = () => { if (!mq.matches) { document.body.classList.remove('header-hidden'); return; } const y = top(); if (y > 60 && y > last + 4) document.body.classList.add('header-hidden'); else if (y < last - 4 || y <= 60) document.body.classList.remove('header-hidden'); last = y; }; document.addEventListener('scroll', on, {passive:true, capture:true}); mq.addEventListener?.('change', on); document.addEventListener('focusin', e => { if (e.target.closest?.('.header')) document.body.classList.remove('header-hidden'); }); })();
   (function(){ const hd=document.querySelector('.header'); if(!hd) return; const set=()=>document.documentElement.style.setProperty('--header-h', Math.ceil(hd.getBoundingClientRect().height)+8+'px'); set(); if (window.ResizeObserver) new ResizeObserver(set).observe(hd); window.addEventListener('resize', set); })();
   UI.render();
+  if (Storage._locked) Recovery.start();
   UI.restoreDrafts();
   Notifications.scheduleAll();
   // Only the Phase 6 loopback proof registers a local offline worker.
