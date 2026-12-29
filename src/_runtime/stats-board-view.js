@@ -373,6 +373,79 @@
     const share=s.share?`<p class="insight-note" data-pattern-slip-share>السبب مسجّل في <bdi>${this.ar(s.share.reasoned)}</bdi> من ${this.slipCount(s.share.total)}.${s.share.total>s.share.reasoned?` و<bdi>${this.ar(s.share.total-s.share.reasoned)}</bdi> بلا سبب مسجّل.`:''}</p>`:'';
     return this.patternBlock('slips','أسباب الانزلاق',`<ul class="pattern-list">${rows}</ul>${share}`);
   },
+  // ---- Phase 4: fields and balance ---------------------------------------
+  // Domains, estimated time and recorded skip reasons. The balance is stated as
+  // it is computed: the current domain of each habit. The archive adds its days
+  // to the same counts, so archiving a habit moves no figure.
+  minuteText(n) {
+    if (n < 60) return `${this.ar(n)} دقيقة`;
+    const h = Math.floor(n / 60), m = n % 60;
+    return m ? `<bdi>${this.ar(h)}</bdi> ساعة و<bdi>${this.ar(m)}</bdi> دقيقة` : `<bdi>${this.ar(h)}</bdi> ساعة`;
+  },
+  domainCount(n) {
+    if (n === 1) return 'مجال واحد';
+    if (n === 2) return 'مجالان';
+    if (n >= 3 && n <= 10) return `<bdi>${this.ar(n)}</bdi> مجالات`;
+    return `<bdi>${this.ar(n)}</bdi> مجالًا`;
+  },
+  skipCountText(n) {
+    if (n === 1) return 'تخطٍّ واحد';
+    if (n === 2) return 'تخطيان';
+    if (n >= 3 && n <= 10) return `<bdi>${this.ar(n)}</bdi> تخطيات`;
+    return `<bdi>${this.ar(n)}</bdi> تخطيًا`;
+  },
+  fieldsCard(model) {
+    const f = StatsFields.all(model, State.domains);
+    return `<section class="insight-card decision-fields" aria-labelledby="decisionFieldsTitle" data-fields>
+      <h2 class="insight-card-title" id="decisionFieldsTitle">المجالات والوقت</h2>
+      <p class="insight-note">المجال يجمع العادات، والوقت محسوب من المدة التي قدّرتها لكل عادة. التوازن بحسب مجال كل عادة الآن.</p>
+      ${this.fieldsBalance(f.balance)}
+      ${this.fieldsTime(f.time)}
+      ${this.fieldsSkips(f.skips)}
+    </section>`;
+  },
+  fieldsBalance(b) {
+    if (!b.total.judged) return `<div class="pattern-block" data-field-block="balance"><h3 class="pattern-title">توازن المجالات</h3><p class="pattern-insufficient" data-field-insufficient>لا أيام لها نتيجة مسجّلة في هذه الفترة بعد.</p></div>`;
+    const rows = b.rows.map(g => {
+      const pct = g.dateCount < b.min || g.pct === null ? `<small>أقل من ${this.ar(b.min)} أيام محسومة: لا نسبة بعد</small>` : `<small>الالتزام <bdi>${this.ar(g.pct)}%</bdi> · ${this.ar(g.done)} من ${this.ar(g.judged)}</small>`;
+      const marks = `${g.habits ? `${this.habitCountText(g.habits)} حالية` : ''}${g.habits && g.archived ? ' · ' : ''}${g.archived ? `${this.ar(g.archived)} مؤرشفة` : ''}`;
+      return `<li data-domain-row="${escapeAttr(g.id)}"><span>${escapeHtml(g.label)}${g.unclassified ? ' <small class="decision-na">غير مصنّف</small>' : ''}</span><bdi>${this.ar(g.judged)}</bdi> ${pct}${marks ? `<small>${marks}</small>` : ''}</li>`;
+    }).join('');
+    const rank = b.ranked
+      ? (b.tied
+        ? `<p class="insight-note" data-field-rank>لا فرق بين المجالات المؤهلة: كلها <bdi>${this.ar(b.best.pct)}%</bdi>.</p>`
+        : `<p class="insight-note" data-field-rank>الأقوى: ${b.best.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.best.pct)}%</bdi> · الأضعف: ${b.worst.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.worst.pct)}%</bdi>.</p>`)
+      : `<p class="insight-note" data-field-rank>لا ترتيب بعد: يحتاج مجالين مؤهلين، كل واحد بـ${this.ar(b.min)} أيام محسومة على الأقل.</p>`;
+    return `<div class="pattern-block" data-field-block="balance"><h3 class="pattern-title">توازن المجالات</h3>
+      <ul class="pattern-list">${rows}</ul>
+      ${rank}
+      <p class="insight-note" data-field-total>الإجمالي: <bdi>${this.ar(b.total.done)}</bdi> من <bdi>${this.ar(b.total.judged)}</bdi> يومًا محسومًا${b.pct === null ? '' : ` · <bdi>${this.ar(b.pct)}%</bdi>`} · ${this.domainCount(b.rows.length)}${b.total.archived ? `، منها ${this.ar(b.total.archived)} عادة مؤرشفة` : ''}.</p>
+      <p class="insight-note">اليوم المحسوم: يوم كان فيه عادة مجدولة في هذا المجال وله نتيجة مسجّلة (كامل أو فائت). بلا تسجيل، وغير المثبت، والراحة والإيقاف والتجميد والإجازة، والأيام المصغّرة والجزئية: خارج المقام. والتوازن بحسب مجال كل عادة الآن.</p>
+    </div>`;
+  },
+  fieldsTime(t) {
+    if (!t.rated) return `<div class="pattern-block" data-field-block="time"><h3 class="pattern-title">الوقت المستثمر</h3><p class="pattern-insufficient" data-field-insufficient>لا عادة لها مدة مقدرة. اكتب المدة في محرر العادة ليُحسب الوقت.</p></div>`;
+    if (!t.enough) return `<div class="pattern-block" data-field-block="time"><h3 class="pattern-title">الوقت المستثمر</h3><p class="pattern-insufficient" data-field-insufficient>غير كافية: ${this.minuteText(t.total)} على ${this.dayCount(t.days)} مكتملة، ويحتاج ${this.minuteText(t.min)} على الأقل.</p></div>`;
+    const max = Math.max(1, ...t.weeks.map(w => w.minutes));
+    const bars = t.weeks.map(w => `<div class="field-week" role="img" aria-label="أسبوع ${this.ar(w.from)}: ${this.ar(w.minutes)} دقيقة"><span style="height:${Math.max(2, 100 * w.minutes / max)}%"></span><small>${this.arDate(w.from)}</small></div>`).join('');
+    const months = t.months.map(m => `<li><span>${this.monthLabel(m.key)}</span><bdi>${this.minuteText(m.minutes)}</bdi></li>`).join('');
+    return `<div class="pattern-block" data-field-block="time"><h3 class="pattern-title">الوقت المستثمر</h3>
+      <p class="field-total" data-field-time-total>${this.minuteText(t.total)} في ${this.dayCount(t.days)} مكتملة، من ${this.domainCount(t.rated)} لها مدة مقدرة.</p>
+      <div class="field-weeks" aria-hidden="true">${bars}</div>
+      <ul class="pattern-list field-months">${months}</ul>
+      <p class="insight-note">الحساب: المدة المقدرة × الأيام المكتملة فقط، والأسبوع من السبت إلى الجمعة والشهر شهر تقويمي.${t.miniDays ? ` و${this.ar(t.miniDays)} يومًا مصغّرًا خارج حساب الوقت.` : ''}${t.unratedDone ? ` و${this.ar(t.unratedDone)} يومًا مكتملًا في عادات بلا مدة مقدرة خارج الحساب.` : ''}</p>
+    </div>`;
+  },
+  fieldsSkips(s) {
+    if (!s.total) return `<div class="pattern-block" data-field-block="skips"><h3 class="pattern-title">أسباب التخطي</h3><p class="pattern-insufficient" data-field-insufficient>لا تخطيات مسجّلة في هذه الفترة.</p></div>`;
+    const rows = s.byReason.map(r => `<li><span>${escapeHtml(r.label)}</span><bdi>${this.ar(r.n)}</bdi></li>`).join('');
+    const short = s.enough ? '' : `<p class="pattern-insufficient" data-field-insufficient>غير كافية للمقارنة: ${this.skipCountText(s.total)} مسجّلة، وتحتاج ${this.ar(s.min)}.</p>`;
+    const unreasoned = s.unreasoned ? `<bdi>${this.ar(s.unreasoned)}</bdi> بلا سبب مسجّل` : 'كلها بسبب مسجّل';
+    return `<div class="pattern-block" data-field-block="skips"><h3 class="pattern-title">أسباب التخطي</h3>
+      ${rows ? `<ul class="pattern-list">${rows}</ul>` : ''}${short}
+      <p class="insight-note" data-field-skip-note>تغطي التخطيات المسجّلة فقط: ${this.skipCountText(s.total)}، ${unreasoned}.${s.fromArchive ? ` ومنها ${this.ar(s.fromArchive)} في عادات مؤرشفة.` : ''} التخطي بلا سبب يبقى تخطيًا.</p>
+    </div>`;
+  },
   patternPauses(p) {
     if (!p.enough) return this.patternBlock('pauses','أثر التوقف',this.shortfall(`لا فترة منتهية بـ${this.dayCount(p.need)} مجدولة قبلها وبعدها داخل الفترة.`));
     const kinds={pause:'إيقاف مؤقت',freeze:'تجميد',leave:'إجازة'};

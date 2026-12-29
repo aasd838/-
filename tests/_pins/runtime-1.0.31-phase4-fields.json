@@ -1,0 +1,26 @@
+{
+  "version": "1.0.31",
+  "build": "release-ab540bc2be89bbbddd6e",
+  "sha256": {
+    "index.html": "df90ba00564dfaad699aef3910745e3d867855b4f4e883bf61c958d6f5ca6c4e",
+    "release-ab540bc2be89bbbddd6e-app.js": "bd2c652068a603173d17b1446a5ab4997ac01b9ecec17db1415970f532d6b522",
+    "release-ab540bc2be89bbbddd6e-boot.js": "e816f02580f5cb8226a7b5076bc9857d5f09e37d99968fd15bb85363954123f3",
+    "release-ab540bc2be89bbbddd6e-icon-180.png": "0732bfaef159e893457c8a4cfa4aae7b61415b316efbcfd6421cbde1cbc8077e",
+    "release-ab540bc2be89bbbddd6e-icon-192.png": "13089d4d2f9228192352dd1f23ddbe813d82ecf1aa8bd197bbcd604eceea795a",
+    "release-ab540bc2be89bbbddd6e-icon-512.png": "6928cdb34050b263b6164bee61513fc35f4c0b40f45975428d2ee785a0f08f3a",
+    "release-ab540bc2be89bbbddd6e-icon.svg": "b3d9abb64d9060e08c232bf5a39e28e6829e8bc446b4e02e72a1dff210b75dbc",
+    "release-ab540bc2be89bbbddd6e-manifest.webmanifest": "4e76bcd7316db46a22556d9880f488fcab5bd94b1111f5b53db47c927112a47e",
+    "release-ab540bc2be89bbbddd6e-phase1.js": "73d33dc04df5733be2634a05f3e83373461eb0fbe6ffc50ef05e7bf6f06ec95b",
+    "release-ab540bc2be89bbbddd6e-plex-OFL.txt": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da",
+    "release-ab540bc2be89bbbddd6e-plex-arabic-400.woff2": "74112e1b7bf2e2c547989a4e947a60cba6cd1f9156e0065670134636e717199d",
+    "release-ab540bc2be89bbbddd6e-plex-arabic-600.woff2": "869b2acd0a9660607a2025f0fe1c640110bf23d33417509328f07722922b8063",
+    "release-ab540bc2be89bbbddd6e-plex-arabic-700.woff2": "db6650a05969c144ab5ab9bb6c3beca6ca4dbb3537bb5f2311c878dd293875b4",
+    "release-ab540bc2be89bbbddd6e-push.js": "5fb31da8f98c03109e9afa67ae5b7c05cc47ace52624ce2ebca9badc452c4b22",
+    "release-ab540bc2be89bbbddd6e-qr.js": "79ec86f82856005b1c887905cfccfcfbec3821ca61c7fd5a952faa5f778f791c",
+    "release-ab540bc2be89bbbddd6e-shell.html": "df90ba00564dfaad699aef3910745e3d867855b4f4e883bf61c958d6f5ca6c4e",
+    "release-ab540bc2be89bbbddd6e-styles.css": "ad8d27d0030b21165279f2de4b54d3f847a542cf69403fe4b4efb94494f9bbdc",
+    "release-ab540bc2be89bbbddd6e-sync-client.js": "3589e7d26d35b383b5ab056f5e962d070ad606a894776eaa28fea9be75e27911",
+    "release-ab540bc2be89bbbddd6e-version.js": "4d3826cc86ee8ed85b6d5d81812ced3851fd9b64d54276b94049f992ee27e6fc",
+    "sw.js": "f442d54bd03f9b2d245b08eae049c7823507e913808c6a3586b05210ed20e1aa"
+  }
+}

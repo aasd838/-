@@ -10,12 +10,13 @@ window.Phase1 = (() => {
     ...v, name:text(v.name), unit:text(v.unit), stack:text(v.stack), tiny:text(v.tiny), identity:text(v.identity),
     trigger:text(v.trigger), alternative:text(v.alternative), energy:Number(v.energy), ramp:Math.max(0,Math.min(999,Math.trunc(Number(v.ramp) || 0))),
     taper: /^[0-7]$/.test(v.taper) ? Number(v.taper) : null, itemsText:lines(v.itemsText),
+    domain: text(v.domain) || 'personal', minutes: /^\d{1,3}$/.test(text(v.minutes)) ? Number(text(v.minutes)) : null,
     weeklyDays:dates(v.weeklyDays,0,6), monthDays:dates(v.monthDays,1,32),
     reminders:[...new Set(v.reminders.filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))].sort()
   });
   const tinyEligible = h => h.hType === 'normal' || (h.hType === 'quant' && h.qMode === 'atLeast');
   function editable(f) {
-    return ['name','color','hType','scheduleType','startDate','stack','after','identity',
+    return ['name','color','hType','scheduleType','startDate','stack','after','identity','domain','minutes',
       ...({weekly:['weeklyDays'],monthdays:['monthDays'],interval:['intervalDays'],frequency:['frequency']}[f.scheduleType] || []),
       ...(f.hType === 'window' ? [] : ['reminders']), ...(tinyEligible(f) ? ['tiny'] : []),
       ...({normal:['energy','multi','perDay'],quant:['qMode','target','unit', ...(f.qMode === 'atLeast' ? ['timer','ramp'] : [])],

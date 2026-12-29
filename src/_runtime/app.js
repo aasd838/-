@@ -50,7 +50,11 @@ const State = {
   },
   unlockedAchievements: new Set(),
   moods: {},    // مزاج اليوم: { 'YYYY-MM-DD': 1..5 }
-  reviews: {}   // المراجعة الأسبوعية: { 'تاريخ الجمعة': { a, b, c } }
+  reviews: {},  // المراجعة الأسبوعية: { 'تاريخ الجمعة': { a, b, c } }
+  domains: [],  // Stage 4: custom habit domains: [{ id, label }] — the five presets live in code
+  dayNotes: {}, // Stage 4: one short note per day in the general data: { 'YYYY-MM-DD': text }
+  archive: [],  // Stage 4: deleted habits, so deleting one changes no earlier number
+  deleted: []   // Stage 4: [{id, at, revived?}] — an id, a time, nothing else. A permanent delete must not return through sync.
 };
 
 /* أجزاء يقدر المستخدم يخفيها: مصدر واحد للإعداد والعرض والمزامنة. الإخفاء عرض فقط، البيانات ما بتتأثر */
@@ -173,7 +177,7 @@ const DateUtils = {
   }
 };
 
-const SCHEMA_VERSION = 6; // 5: إيقاف مؤقت، تكديس، مزاج، مراجعة أسبوعية. 4: تسجيلات متعددة، تذكيرات متعددة، جداول جديدة، حد أقصى، مؤقت
+const SCHEMA_VERSION = 7; // 7: مجالات العادات، المدة المقدرة، أسباب التخطي، ملاحظة اليوم، أرشيف العادات. 6: خطط الإنقاذ والتجميد. 5: إيقاف مؤقت، تكديس، مزاج، مراجعة أسبوعية. 4: تسجيلات متعددة، تذكيرات متعددة، جداول جديدة، حد أقصى، مؤقت
 const LEGACY_KEY_V2 = `${DATA_PREFIX}.v2`;
 const BACKUP_KEY = `${DATA_PREFIX}.v3.backup`;
 // معرّفات الإنجازات القديمة التي تغيّرت (المسافة في المعرّف كانت خطأ)
@@ -217,6 +221,25 @@ const Drafts = {
 };
 // Local preview only. The original bridge remains limited to its two fixture cases.
 const HABIT_TYPES = ['normal','quant','negative','window'];
+// Stage 4 (schema 7): a habit's domain. Five presets with stable ids, plus
+// domains the user adds (their ids live in the core, next to the habits). A
+// habit stores the id, never the Arabic label, so renaming a label later cannot
+// rewrite stored data. Existing habits default to `personal` on migration; an
+// id whose custom domain was deleted is left as it is and shown as unclassified,
+// never silently reassigned.
+const DOMAIN_LABELS = {study:'دراسة', health:'صحة', religion:'دين', work:'عمل', personal:'شخصي'};
+const HABIT_DOMAIN_IDS = Object.keys(DOMAIN_LABELS);
+const DEFAULT_DOMAIN = 'personal';
+const DOMAIN_MAX = 40;
+// Stage 4: why a day was skipped. A fixed short list stored by id, one tap at
+// skip time. These record skips; they are never treated as excuses or as
+// completions, and a skip with no reason stays a skip.
+const SKIP_LABELS = {time:'ضيق وقت', tired:'تعب', sick:'مرض', travel:'سفر', busy:'انشغال', forgot:'نسيان', none:'بلا سبب'};
+const SKIP_REASON_IDS = Object.keys(SKIP_LABELS);
+const DAY_NOTE_MAX = 200;
+const ARCHIVE_CAP = 200;
+// One numeral system on screen: every count the user reads is Arabic-Indic.
+const arDigits = v => String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 const gate1Fields = {normal:['multi','perDay','itemsText'], quant:['target','unit','qMode','timer','ramp'], negative:['trigger','alternative','taper'], window:['windowFrom','windowTo','windowReminder']};
 const QuantitySlice = {
   enabled() { return (BRIDGE_OPT_IN || GATE1_OPT_IN || ACTIVATION_LINK_OPT_IN) && window.APP_BUILD === 'phase1-isolated'; },
@@ -807,6 +830,86 @@ const Connect = {
   }
 };
 
+// Stage 4: the archive. Deleting a habit removes it from the list, reminders and
+// the live model; the archive keeps the day-by-day outcome it had, so every
+// figure the statistics screen showed before the deletion stays the same.
+// The record is deliberately small: a one-letter state per judged day, plus the
+// recorded skip reasons. Rest and neutral days are not stored: they are outside
+// every denominator.
+const HabitArchive = {
+  cap: ARCHIVE_CAP,
+  dayCap: 1500,
+  codes: {complete:'c', mini:'m', partial:'p', fail:'f', none:'n'},
+  code(state) {return this.codes[state] || '';},
+  day: d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d),
+  domain(v) {return (typeof v === 'string' && v.trim()) ? v.trim().slice(0, DOMAIN_MAX) : DEFAULT_DOMAIN;},
+  minutes(v) {const n=Number(v);return Number.isInteger(n) && n>0 && n<=600 ? n : null;},
+  // Read the habit's judged days from the same engine the statistics screen
+  // reads, for that habit alone, over its own life.
+  entry(h) {
+    const today=DateUtils.todayStr();
+    const born=DateUtils.format(new Date(h.createdAt));
+    const days={}, skips={};
+    try {
+      const span=Math.min(this.dayCap, Math.max(1, Math.round((DateUtils.parse(today)-DateUtils.parse(born))/86400000)+1));
+      const subject={h, life: (typeof TrustedBadges!=='undefined' ? TrustedBadges.life(h, TrustedBadges.read()) : null)};
+      const model=StatsDecision.build({now:Date.now(), today, days:span, end:StatsDecision.shift(today,1), includeOpen:true, year:true,
+        subjects:[subject], flex:(typeof Flex!=='undefined'?Flex.read():null)||{}, connected:(typeof Connect!=='undefined'?Connect.read():null)||{}, rescue:(typeof Rescue!=='undefined'?Rescue.read():null)||{}});
+      const rec=model.byHabit.get(h.id);
+      if (rec) for (const [d,r] of rec.records) {const code=this.code(r.state); if (code) days[d]=code;}
+    } catch (_) {}
+    for (const [d,reason] of Object.entries(h.skipReasons || {})) if (days[d] && Object.hasOwn(SKIP_LABELS, reason)) skips[d]=reason;
+    return {id:h.id, name:String(h.name||'').slice(0,60), domain:this.domain(h.domain), minutes:this.minutes(h.minutes), createdAt:Number(h.createdAt)||0, deletedAt:Date.now(), days, skips};
+  },
+  clean(list) {
+    const out=[];
+    for (const e of Array.isArray(list)?list:[]) {
+      if (!e || typeof e!=='object' || !/^[0-9a-zA-Z_-]{1,120}$/.test(String(e.id||''))) continue;
+      const days={};
+      if (e.days && typeof e.days==='object' && !Array.isArray(e.days)) for (const [d,c] of Object.entries(e.days)) if (this.day(d) && /^[cmpfn]$/.test(String(c))) days[d]=String(c);
+      const skips={};
+      if (e.skips && typeof e.skips==='object' && !Array.isArray(e.skips)) for (const [d,r] of Object.entries(e.skips)) if (days[d] && Object.hasOwn(SKIP_LABELS,r)) skips[d]=r;
+      const keys=Object.keys(days).sort();
+      out.push({id:String(e.id), name:String(e.name||'').slice(0,60), domain:this.domain(e.domain), minutes:this.minutes(e.minutes),
+        createdAt:Number.isFinite(e.createdAt)?e.createdAt:0, deletedAt:Number.isFinite(e.deletedAt)?e.deletedAt:0,
+        days:keys.length>this.dayCap?Object.fromEntries(keys.slice(-this.dayCap).map(d=>[d,days[d]])):days, skips});
+    }
+    return out.slice(-this.cap);
+  },
+  has(id) {return State.archive.some(e=>e.id===id);},
+  add(h) {
+    if (!h || !h.id || this.has(h.id)) return false;
+    const entry=this.entry(h);
+    if (!Object.keys(entry.days).length) return false;
+    State.archive=[...State.archive,entry].slice(-this.cap);
+    return true;
+  },
+  remove(id) {State.archive=State.archive.filter(e=>e.id!==id);},
+  // Sum the archived outcomes inside a range. Same codes as the live model, so
+  // a deleted habit's days add up exactly as they did before it was deleted.
+  days(from, through) {
+    const out=new Map();
+    for (const e of State.archive) {
+      for (const [d,c] of Object.entries(e.days)) {
+        if (d<from || d>through) continue;
+        const row=out.get(d) || {scheduled:0, done:0, mini:0};
+        row.scheduled++; if (c==='c') row.done++; else if (c==='m') row.mini++;
+        out.set(d,row);
+      }
+    }
+    return out;
+  },
+  entries(from, through) {
+    return State.archive.map(e=>{
+      const days=Object.entries(e.days).filter(([d])=>d>=from && d<=through);
+      if (!days.length) return null;
+      const done=days.filter(([,c])=>c==='c').length, mini=days.filter(([,c])=>c==='m').length;
+      return {id:e.id, name:e.name, domain:e.domain, minutes:e.minutes, scheduled:days.length, done, mini,
+        skips:Object.entries(e.skips).filter(([d])=>d>=from && d<=through).map(([,r])=>r)};
+    }).filter(Boolean);
+  }
+};
+
 const Storage = {
   _saveTimer: null,
   _savePending: false,
@@ -879,7 +982,8 @@ const Storage = {
   },
   _migrate(data, fromVersion) {
     if (!data || typeof data !== 'object') throw new Error('بنية البيانات غير صحيحة');
-    const habits = Array.isArray(data.habits) ? data.habits.map(h => Storage.normalizeHabit(h)) : [];
+    const gone = new Set(Storage.goneIds(data.deleted));
+    const habits = Array.isArray(data.habits) ? data.habits.filter(h => !gone.has(h?.id)).map(h => Storage.normalizeHabit(h)) : [];
     const ach = Array.isArray(data.unlockedAchievements)
       ? data.unlockedAchievements.map(id => ACHIEVEMENT_ID_FIX[id] || id)
       : [];
@@ -887,7 +991,7 @@ const Storage = {
   },
   // بيانات عامة غير مرتبطة بعادة معينة (المزاج والمراجعات): مصدر واحد للحفظ والتصدير والمزامنة
   // بيانات إضافية تُحفظ وتُصدَّر وتتزامن. الإعدادات (الثيم والأصوات) تتبع صاحبها لتلفون جديد. الرقم السري محلي ولا يدخل هنا
-  extras() { return { moods: State.moods, reviews: State.reviews, settings: { theme: Settings.data.theme, sound: Settings.data.sound, haptic: Settings.data.haptic, riskAlert: Settings.data.riskAlert, ...Object.fromEntries(HIDE_OPTIONS.map(o => [o.key, Settings.data[o.key]])) } }; },
+  extras() { return { moods: State.moods, reviews: State.reviews, dayNotes: State.dayNotes, archive: State.archive, domains: State.domains, deleted: State.deleted, settings: { theme: Settings.data.theme, sound: Settings.data.sound, haptic: Settings.data.haptic, riskAlert: Settings.data.riskAlert, ...Object.fromEntries(HIDE_OPTIONS.map(o => [o.key, Settings.data[o.key]])) } }; },
   applyExtras(d, explicit = false) {
     const moods = {}, reviews = {};
     if (d && d.moods && typeof d.moods === 'object') Object.keys(d.moods).forEach(k => { const v = Number(d.moods[k]); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isInteger(v) && v >= 1 && v <= 5) moods[k] = v; });
@@ -896,12 +1000,59 @@ const Storage = {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !r || typeof r !== 'object') return;
       reviews[k] = { a: String(r.a || '').slice(0, 600), b: String(r.b || '').slice(0, 600), c: String(r.c || '').slice(0, 600) };
     });
+    // Stage 4: the general daily note and the habit archive travel with the core
+    // so export, import, merge and sync carry them like the mood journal.
+    const dayNotes = {};
+    let truncated = 0;
+    if (d && d.dayNotes && typeof d.dayNotes === 'object' && !Array.isArray(d.dayNotes)) Object.keys(d.dayNotes).forEach(k => {
+      const raw = String(d.dayNotes[k] ?? '').trim();
+      const v = raw.slice(0, DAY_NOTE_MAX);
+      if (raw.length > DAY_NOTE_MAX) truncated++;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v) dayNotes[k] = v;
+    });
+    // A note longer than the cap is cut visibly, never silently.
+    if (truncated) setTimeout(() => UI.toast(`قُصّت ${truncated === 1 ? 'ملاحظة واحدة' : truncated + ' ملاحظات'} إلى ${DAY_NOTE_MAX} حرفًا عند الاستيراد.`, 'info'), 900);
+    State.dayNotes = dayNotes;
+    State.archive = HabitArchive.clean(d && d.archive);
+    // Custom domains only. A preset id is never stored here, so the five labels
+    // can be reworded in code without touching any profile.
+    const domains = [];
+    if (Array.isArray(d && d.domains)) for (const x of d.domains) {
+      const id = typeof x?.id === 'string' ? x.id.trim() : '';
+      const label = typeof x?.label === 'string' ? x.label.trim().slice(0, 20) : '';
+      if (/^d_[0-9a-zA-Z]{4,20}$/.test(id) && label && !HABIT_DOMAIN_IDS.includes(id) && !domains.some(y => y.id === id)) domains.push({ id, label });
+    }
+    State.domains = domains.slice(0, 12);
+    // Deletion markers are an id and a time, nothing else: no name, no domain, no
+    // record, so a marker can never describe the habit it removed. The newest
+    // marker for an id wins, which is what lets a deliberate restore override one.
+    State.deleted = Storage.markers(d && d.deleted).slice(-200);
     State.moods = moods; State.reviews = reviews;
     const incoming=Settings.valid(d?.settings);delete incoming.lastExport;
     if (explicit) {Settings.data={...Settings.data,...incoming};Settings.save();}
     else Settings.data={...Settings.defaults,...incoming,...Settings.persisted};
     Settings.apply();
   },
+  // [{id, at, revived?}] from either the stored form or a plain id list.
+  markers(list) {
+    const map = new Map();
+    for (const x of Array.isArray(list) ? list : []) {
+      const id = typeof x === 'string' ? x : (typeof x?.id === 'string' ? x.id : '');
+      if (!/^[0-9a-zA-Z_-]{1,120}$/.test(id)) continue;
+      const at = Number.isFinite(x?.at) ? x.at : 0;
+      const revived = typeof x === 'object' && x.revived === true;
+      const prev = map.get(id);
+      if (!prev || at > prev.at) map.set(id, {id, at, ...(revived ? {revived:true} : {})});
+      else if (at === prev.at && revived && !prev.revived) prev.revived = true;
+    }
+    return [...map.values()];
+  },
+  // Two devices' markers, newest per id. A deletion and a later deliberate
+  // restore converge on whichever happened last.
+  mergedMarkers(a, b) {
+    return this.markers([...(Array.isArray(a)?a:[]), ...(Array.isArray(b)?b:[])]);
+  },
+  goneIds(list) {return this.markers(list).filter(x => !x.revived).map(x => x.id);},
   dedupeIds(list) {
     const seen = new Set();
     list.forEach(h => { if (seen.has(h.id)) h.id = generateId(); seen.add(h.id); });
@@ -1010,6 +1161,11 @@ const Storage = {
       logs: multi ? logs : slice?.shared && slice.active ? Object.fromEntries(Object.entries(logs).filter(([d])=>d<slice.cutover)) : {},
       items, checks,
       ...(preserveItemHistory ? {preserveItemHistory:true} : {}),
+      // Stage 4: domain, estimated minutes and recorded skip reasons. Each one
+      // is whitelisted here, or the first reload would drop it.
+      domain: (typeof h.domain === 'string' && h.domain.trim()) ? h.domain.trim().slice(0, DOMAIN_MAX) : DEFAULT_DOMAIN,
+      minutes: (Number.isInteger(Number(h.minutes)) && Number(h.minutes) > 0 && Number(h.minutes) <= 600) ? Number(h.minutes) : null,
+      skipReasons: Object.fromEntries(Object.entries(map(h.skipReasons)).filter(([d, v]) => typeof v === 'string' && Object.hasOwn(SKIP_LABELS, v))),
       stack: h.stack || '',
       // التكديس: after = معرّف عادة «مرساة» (بعد ما تنجزها تذكّرك بهذي). tiny = نسخة الدقيقتين. identity = «أنا شخص...»
       after: (typeof h.after === 'string' && h.after !== h.id) ? h.after.slice(0, 60) : '',
@@ -1529,7 +1685,7 @@ const Habits = {
   },
   // Record-bearing days, including partial or written-only history.
   recordedDates(h) {
-    const fields=['completions','prevPartial','checks','logs','minis','relapses','times','recordAt','journals'];
+    const fields=['completions','prevPartial','checks','logs','minis','relapses','times','recordAt','journals','skipReasons'];
     const days=fields.flatMap(k=>Object.keys(h[k] || {}));
     if (RESCUE_OPT_IN) days.push(...Object.keys(Rescue.forHabit(h).days || {}),...Rescue.events(h).map(e=>e.day));
     if (FLEX_OPT_IN) days.push(...Object.keys(Flex.row(h).recoveries || {}).filter(d=>Flex.recovery(h,d)));
@@ -1545,7 +1701,7 @@ const Habits = {
     const history=data.startDate ? this.recordedDates(h) : [];
     if (data.startDate && history[0] && data.startDate>history[0]) return false;
     if (RESCUE_OPT_IN && h.hType==='negative' && Object.hasOwn(data,'taper') && !Rescue.savePlan(h,data.taper)) return false;
-    const direct = ['name','color','hType','target','unit','stack','after','tiny','identity','reminders',
+    const direct = ['name','color','hType','target','unit','stack','after','tiny','identity','reminders','domain','minutes',
       'multi','perDay','qMode','timer','items','energy','trigger','alternative','ramp','taper',
       'windowFrom','windowTo','windowReminder'];
     for (const k of direct) if (Object.hasOwn(data,k)) h[k] = data[k];
@@ -1586,7 +1742,7 @@ const Habits = {
   // حقول الخيارات التي تمر عبر normalizeHabit (أوّل ما يُحفظ المحرر)
   _optionFields(data) {
     const o = {};
-    ['multi', 'perDay', 'qMode', 'timer', 'items', 'energy', 'trigger', 'alternative', 'ramp', 'taper', 'windowFrom', 'windowTo', 'windowReminder'].forEach(k => { if (data[k] !== undefined) o[k] = data[k]; });
+    ['multi', 'perDay', 'qMode', 'timer', 'items', 'energy', 'trigger', 'alternative', 'ramp', 'taper', 'windowFrom', 'windowTo', 'windowReminder', 'domain', 'minutes'].forEach(k => { if (data[k] !== undefined) o[k] = data[k]; });
     if (data.hType) o.hType = data.hType;
     return o;
   },
@@ -1631,11 +1787,65 @@ const Habits = {
   delete(id) {
     const previous=State.habits;
     if (TRACKS_OPT_IN) {const h=this.getById(id);if (!h || !TrustedBadges.retire(h)) return false;}
+    const removed=this.getById(id);
+    const archived=removed ? HabitArchive.add(removed) : false;
     State.habits=previous.filter(h=>h.id!==id);
     this._invalidateCache();
     if (!TRACKS_OPT_IN) {Storage.save();return true;}
     if (Storage.saveNow()) return true;
-    State.habits=previous;this._invalidateCache();return false;
+    State.habits=previous;this._invalidateCache();
+    if (archived) {HabitArchive.remove(id);Storage.save();}
+    return false;
+  },
+  // Stage 4: permanent delete. The user asked for this habit's records to be
+  // gone, so they go: the habit record and its archive entry. Unlocked
+  // achievements and the backup files the user already holds are untouched.
+  purge(id) {
+    const habit=this.getById(id);
+    if (!habit) return false;
+    const previous=State.habits, previousArchive=State.archive, previousDeleted=State.deleted;
+    State.habits=previous.filter(h=>h.id!==id);
+    HabitArchive.remove(id);
+    State.deleted=[...Storage.markers(State.deleted).filter(x=>x.id!==id),{id,at:Date.now()}].slice(-200);
+    this._invalidateCache();
+    if (!Storage.saveNow()) {State.habits=previous; State.archive=previousArchive; State.deleted=previousDeleted; this._invalidateCache(); return false;}
+    this.purgeJournals(id);
+    return true;
+  },
+  // A permanent delete takes the habit's keyed entries out of the four journals
+  // too, so nothing about it is retrievable from this profile. Earned badges stay
+  // earned: unlocked achievements are not revoked, and backup files the user
+  // already holds are not touched.
+  purgeJournals(id) {
+    try {
+      if (RESCUE_OPT_IN) Rescue.write({id}, row => {for (const k of Object.keys(row)) delete row[k]; return true;});
+    } catch (_) {}
+    try {
+      if (FLEX_OPT_IN) Flex.write(root => {
+        if (root.rows) delete root.rows[id];
+        if (Array.isArray(root.periods)) root.periods = root.periods.filter(p => {
+          if (Array.isArray(p?.habits) && p.habits.includes(id)) p.habits = p.habits.filter(x => x !== id);
+          return !(Array.isArray(p?.habits) && !p.habits.length && p.scope !== 'all');
+        });
+        return true;
+      });
+    } catch (_) {}
+    try {
+      if (CONNECT_OPT_IN) Connect.write(root => {
+        if (Array.isArray(root.actions)) root.actions = root.actions.filter(a => a?.habit !== id);
+        if (Array.isArray(root.raises)) root.raises = root.raises.filter(r => r?.habit !== id);
+        return true;
+      });
+    } catch (_) {}
+    try {
+      // The retirement snapshot keeps a full copy of the habit, name included;
+      // a permanent delete takes it out as well. Earned badges stay earned.
+      if (TRACKS_OPT_IN) TrustedBadges.write(root => {
+        if (root.life) delete root.life[id];
+        if (root.retired) delete root.retired[id];
+        return true;
+      });
+    } catch (_) {}
   },
   getById(id) { return State.habits.find(h => h.id === id); },
   getCompletion(habit, dateStr) {
@@ -1698,6 +1908,9 @@ const Habits = {
     if (FLEX_OPT_IN && !Flex.supersedeRecovery(habit,dateStr)) return false;
     if (status !== 'slipped' && habit.relapses) delete habit.relapses[dateStr];
     if (status === 'skipped' && habit.minis) delete habit.minis[dateStr];
+    // Stage 4: the reason is stored with the skip, and a day that is no longer
+    // skipped never keeps one.
+    if (status !== 'skipped' && habit.skipReasons) delete habit.skipReasons[dateStr];
     if (status === null) delete habit.completions[dateStr];
     else habit.completions[dateStr] = status;
     // العادة المتعددة: أي حالة غير «مكتمل» تمسح تسجيلات اليوم. «مكتمل» بلا تسجيلات يعني اليوم كله (يُحسب من perDay)
@@ -2951,8 +3164,8 @@ const ReleaseData = {
     const v=Number(core.schemaVersion || core.version);
     if (!Number.isInteger(v) || v<1 || v>SCHEMA_VERSION) throw Error('version');
     if ('unlockedAchievements' in core && !Array.isArray(core.unlockedAchievements)) throw Error('achievements');
-    const result={format:this.format,core:{schemaVersion:SCHEMA_VERSION,habits:core.habits,unlockedAchievements:[...new Set((core.unlockedAchievements || []).filter(s=>typeof s==='string').map(s=>ACHIEVEMENT_ID_FIX[s] || s))].sort(),moods:core.moods || {},reviews:core.reviews || {},settings:core.settings || {}},journals:{}};
-    if (![result.core.moods,result.core.reviews,result.core.settings].every(v=>this.object(v))) throw Error('extras');
+    const result={format:this.format,core:{schemaVersion:SCHEMA_VERSION,habits:core.habits,unlockedAchievements:[...new Set((core.unlockedAchievements || []).filter(s=>typeof s==='string').map(s=>ACHIEVEMENT_ID_FIX[s] || s))].sort(),moods:core.moods || {},reviews:core.reviews || {},dayNotes:core.dayNotes || {},archive:core.archive || [],domains:core.domains || [],deleted:core.deleted || [],settings:core.settings || {}},journals:{}};
+    if (![result.core.moods,result.core.reviews,result.core.settings,result.core.dayNotes].every(v=>this.object(v)) || !Array.isArray(result.core.archive) || !Array.isArray(result.core.domains) || !Array.isArray(result.core.deleted)) throw Error('extras');
     if (native && Object.keys(this.journalKeys()).some(k=>!Object.hasOwn(journals,k))) throw Error('journals');
     for (const k of Object.keys(this.journalKeys())) {
       const raw=journals[k] ?? {};
@@ -2973,7 +3186,7 @@ const ReleaseData = {
   },
   summary(rec) {
     const n=v=>this.object(v)?Object.keys(v).length:0;
-    return {habits:rec.core.habits.length,days:rec.core.habits.reduce((sum,h)=>sum+n(h.completions),0),badges:rec.core.unlockedAchievements.length,moods:n(rec.core.moods),reviews:n(rec.core.reviews),rescue:n(rec.journals.rescue),flex:n(rec.journals.flex),connected:n(rec.journals.connected),achievements:n(rec.journals.achievements)};
+    return {habits:rec.core.habits.length,days:rec.core.habits.reduce((sum,h)=>sum+n(h.completions),0),badges:rec.core.unlockedAchievements.length,moods:n(rec.core.moods),reviews:n(rec.core.reviews),dayNotes:n(rec.core.dayNotes),archive:Array.isArray(rec.core.archive)?rec.core.archive.length:0,rescue:n(rec.journals.rescue),flex:n(rec.journals.flex),connected:n(rec.journals.connected),achievements:n(rec.journals.achievements)};
   },
   stageCounts(rec) {
     const base=this.summary(rec),j=rec.journals;
@@ -3050,7 +3263,7 @@ const ReleaseData = {
       if (field==='unlockedAchievements') return [...new Set([...a,...b])].sort();
       // Ordered step lists are not automatically reordered. ID-keyed event
       // collections do merge, in canonical timestamp/ID order.
-      if (['habits','urges','periods','actions','raises'].includes(field) && this.indexable(a) && this.indexable(b)) {
+      if (['habits','urges','periods','actions','raises','domains'].includes(field) && this.indexable(a) && this.indexable(b)) {
         const aa=new Map(a.map(v=>[v.id,v])),bb=new Map(b.map(v=>[v.id,v])),cc=new Map((this.indexable(base)?base:[]).map(v=>[v.id,v]));
         const order=v=>v.at ?? v.saved ?? v.recordedAt ?? v.createdAt ?? (v.start?+DateUtils.parse(v.start):0);
         return [...new Set([...aa.keys(),...bb.keys()])].map(k=>union(aa.get(k),bb.get(k),cc.get(k),[...path,k])).sort((x,y)=>order(x)-order(y) || (x.id<y.id?-1:x.id>y.id?1:0));
@@ -3063,6 +3276,13 @@ const ReleaseData = {
       conflicts.push(path.join(' › '));return structuredClone(a);
     };
     const candidate=union(local,remote,ancestor,[]);
+    // A permanent delete is a decision, not a value: an id in either deletion
+    // list removes the habit from the merged profile, so a sync can never bring
+    // it back, with or without a common ancestor.
+    const markers=this.mergedMarkers(local?.core?.deleted,remote?.core?.deleted);
+    candidate.core.deleted=markers;
+    const gone=this.goneIds(markers);
+    candidate.core.habits=(candidate.core.habits||[]).filter(h=>!gone.includes(h?.id));
     return {candidate,conflicts};
   },
   async relay(method,value,peer,verifyLocal) {
@@ -3188,21 +3408,42 @@ const ReleaseData = {
     const secondLocal=mode==='device-migration'&&(localStorage.getItem('habitsProductionV2.importedV41')||before.core.habits.length||Object.keys(before.core.moods).length||Object.keys(before.core.reviews).length||before.core.unlockedAchievements.length);
     if(secondLocal)incoming.core.settings=before.core.settings;
     const {candidate,conflicts}=(mode==='sync'&&incoming)||secondLocal?this.merge(before,incoming,common):{candidate:incoming || before,conflicts:[]};
+    // A deletion marker wins over a copy of the habit on any sync path, cloud
+    // reads included: a permanent delete never returns through sync. A file the
+    // user deliberately restores is not a sync path, so it keeps whatever that
+    // file holds.
+    if (mode==='sync' || mode==='cloud-read') {
+      const markers=this.mergedMarkers(before.core.deleted,candidate.core.deleted);
+      candidate.core.deleted=markers;
+      const gone=this.goneIds(markers);
+      candidate.core.habits=(candidate.core.habits||[]).filter(h=>!gone.includes(h?.id));
+    } else {
+      // A file the user deliberately restores is not a sync path: it keeps what
+      // the file holds, and the preview names the habits that were permanently
+      // deleted after that file was made, because they will come back.
+      const gone=new Set(this.goneIds(before.core.deleted));
+      this.stagedReturned=(candidate.core.habits||[]).filter(h=>gone.has(h.id)).map(h=>h.id);
+    }
     if (mode==='migration'||mode==='device-migration') candidate.journals=structuredClone(before.journals);
     const localOpener=document.getElementById(mode==='rollback'?'restoreLocalRow':(['import','migration'].includes(mode)?'importRow':''));
     // Every restore path (file import, migration, cloud read, sync, rollback)
     // stages its candidate here, so the reading check belongs here too: only
     // the incoming copy is cleaned, and only the invalid readings are dropped.
     const dropped=this.dropBadReadings(candidate);
-    this.staged={mode,before,candidate,conflicts,peer,localOpener};
+    const badMinutes=(candidate.core.habits||[]).filter(h=>{
+      const v=h?.minutes;
+      return v!==null && v!==undefined && v!=='' && !(Number.isInteger(Number(v)) && Number(v)>0 && Number(v)<=600);
+    }).length;
+    this.staged={mode,before,candidate,conflicts,peer,localOpener,badMinutes,returned:mode==='sync'||mode==='cloud-read'?[]:(this.stagedReturned||[])};
+    this.stagedReturned=null;
     if (dropped) this.staged.dropped=dropped;
     const cur=RELEASE_STAGE?this.stageCounts(before):this.summary(before),next=RELEASE_STAGE?this.stageCounts(candidate):this.summary(candidate);
-    const labels={habits:'عادات',days:'تواريخ تسجيل',badges:'إنجازات سابقة',moods:'أيام مزاج',reviews:'مراجعات',rescue:'بنود سجل الإنقاذ',flex:'بنود سجل المرونة',connected:'بنود سجل الربط',achievements:'بنود سجل الإنجازات'};
+    const labels={habits:'عادات',days:'تواريخ تسجيل',badges:'إنجازات سابقة',moods:'أيام مزاج',reviews:'مراجعات',dayNotes:'ملاحظات يومية عامة',archive:'عادات مؤرشفة',rescue:'بنود سجل الإنقاذ',flex:'بنود سجل المرونة',connected:'بنود سجل الربط',achievements:'بنود سجل الإنجازات'};
     if (RELEASE_STAGE) labels.notes='ملاحظات العادات';
     const changed=before.core.habits.filter(h=>!candidate.core.habits.some(n=>n.id===h.id)).map(h=>h.name);
     const modified=candidate.core.habits.filter(h=>before.core.habits.some(old=>old.id===h.id && !this.same(old,h))).map(h=>h.name);
     const title=mode==='sync'?'معاينة دمج الحساب':mode==='cloud-read'?'معاينة استعادة السحابة على الجهاز فقط':mode==='rollback'?'معاينة التراجع':(mode==='migration'||mode==='device-migration')?'معاينة ترحيل نسخة أقدم':'معاينة الاستعادة';
-    this.dialog.innerHTML=`<h2 id="p6DataTitle"${localOpener?' tabindex="-1" autofocus':''}>${title}</h2><p>${mode==='sync'?(peer?.mode==='legacy'?'الحفظ بعد التأكيد يفعّل المزامنة الجديدة لهذا المفتاح. لن تتمكن الإصدارات القديمة من الكتابة بالمفتاح نفسه بعد ذلك. سنحتفظ بالبيانات القديمة.':'سنضم الأحداث المختلفة. التعارض يوقف الحفظ ولا تستبدل أي نسخة بصمت.'):(mode==='cloud-read'?'تتم الاستعادة على هذا الجهاز فقط. لن تتغيّر النسخة السحابية، وسنحفظ نسخة من بيانات الجهاز الحالية قبل الاستبدال.':'عند الحفظ سنحتفظ بنسخة كاملة من بياناتك الحالية قبل الاستبدال.')}</p><dl>${Object.keys(labels).map(k=>`<div${RELEASE_STAGE?` data-stage-count="${k}"`:''}><dt>${labels[k]}</dt><dd><bdi>${cur[k]} → ${next[k]}</bdi></dd></div>`).join('')}</dl>${changed.length?`<p>ستخرج من العرض الحالي وتبقى في النسخة الاحتياطية: ${changed.map(escapeHtml).join('، ')}</p>`:''}${modified.length?`<p>عادات لها تغييرات: ${modified.map(escapeHtml).join('، ')}</p>`:''}${(mode==='migration'||mode==='device-migration')?'<p>الملف القديم لا يتضمن السجلات الأربعة. ستبقى النسخ المحلية كما هي.</p>':''}${conflicts.length?`<p role="alert" id="p6Conflicts">الدمج موقوف: ${conflicts.length} تعارض. لم تتغيّر أي نسخة.</p><ul>${conflicts.slice(0,8).map(k=>`<li>${escapeHtml(k)}</li>`).join('')}</ul>`:''}<div class="chip-row"><button type="button" class="chip" id="p6Cancel"${localOpener?'':' autofocus'}>إلغاء</button>${conflicts.length?'':'<button type="button" class="chip plan-chip" id="p6Apply">حفظ بعد المعاينة</button>'}</div><p id="p6DataResult" role="status"></p>`;
+    this.dialog.innerHTML=`<h2 id="p6DataTitle"${localOpener?' tabindex="-1" autofocus':''}>${title}</h2><p>${mode==='sync'?(peer?.mode==='legacy'?'الحفظ بعد التأكيد يفعّل المزامنة الجديدة لهذا المفتاح. لن تتمكن الإصدارات القديمة من الكتابة بالمفتاح نفسه بعد ذلك. سنحتفظ بالبيانات القديمة.':'سنضم الأحداث المختلفة. التعارض يوقف الحفظ ولا تستبدل أي نسخة بصمت.'):(mode==='cloud-read'?'تتم الاستعادة على هذا الجهاز فقط. لن تتغيّر النسخة السحابية، وسنحفظ نسخة من بيانات الجهاز الحالية قبل الاستبدال.':'عند الحفظ سنحتفظ بنسخة كاملة من بياناتك الحالية قبل الاستبدال.')}</p><dl>${Object.keys(labels).map(k=>`<div${RELEASE_STAGE?` data-stage-count="${k}"`:''}><dt>${labels[k]}</dt><dd><bdi>${cur[k]} → ${next[k]}</bdi></dd></div>`).join('')}</dl>${changed.length?`<p>ستخرج من العرض الحالي وتبقى في النسخة الاحتياطية: ${changed.map(escapeHtml).join('، ')}</p>`:''}${modified.length?`<p>عادات لها تغييرات: ${modified.map(escapeHtml).join('، ')}</p>`:''}${(mode==='migration'||mode==='device-migration')?'<p>الملف القديم لا يتضمن السجلات الأربعة. ستبقى النسخ المحلية كما هي.</p>':''}${this.staged.badMinutes?`<p class="insight-note" id="p6BadMinutes">${this.staged.badMinutes===1?'عادة واحدة':'<bdi>'+this.staged.badMinutes+'</bdi> عادات'} فيها مدة مقدرة غير صالحة (يجب أن تكون من ١ إلى ٦٠٠ دقيقة). ستُمسح المدة فقط، وتبقى بقية بيانات العادة، والاستعادة تكمل.</p>`:''}${(this.staged.returned||[]).length?`<p role="alert" id="p6Returned" data-returned="${this.staged.returned.length}">تنبيه: ${this.staged.returned.length===1?'عادة واحدة حُذفت نهائياً بعد هذه النسخة ستعود':'عادات حُذفت نهائياً بعد هذه النسخة ستعود'} إذا تابعت. النسخة التي تستعيدها هي المصدر، والاستعادة قرارك.</p>`:''}${conflicts.length?`<p role="alert" id="p6Conflicts">الدمج موقوف: ${conflicts.length} تعارض. لم تتغيّر أي نسخة.</p><ul>${conflicts.slice(0,8).map(k=>`<li>${escapeHtml(k)}</li>`).join('')}</ul>`:''}<div class="chip-row"><button type="button" class="chip" id="p6Cancel"${localOpener?'':' autofocus'}>إلغاء</button>${conflicts.length?'':'<button type="button" class="chip plan-chip" id="p6Apply">حفظ بعد المعاينة</button>'}</div><p id="p6DataResult" role="status"></p>`;
     this.dialog.querySelector('#p6Cancel').addEventListener('click',()=>this.dialog.close());
     this.dialog.querySelector('#p6Apply')?.addEventListener('click',()=>void this.commitStaged());
     if (this.staged?.dropped) this.noteDropped(this.staged.dropped);
@@ -3271,12 +3512,23 @@ const ReleaseData = {
         this.apply(stage.before,stage.candidate);
         localStorage.setItem(this.common,this.text(this.snapshot()));
       } else {
+        // A deliberate restore of his own file overrides a deletion marker for any
+        // habit the file brings back, and the override travels to the other device
+        // on the next sync instead of being stripped there.
+        if (stage.returned && stage.returned.length) {
+          const at=Date.now();
+          const markers=Storage.mergedMarkers(stage.before.core.deleted,stage.returned.map(id=>({id,at,revived:true})));
+          stage.candidate.core.deleted=markers;
+          if (stage.before.core) stage.before.core.deleted=Storage.mergedMarkers(stage.before.core.deleted,stage.returned.map(id=>({id,at,revived:true})));
+        }
         if(stage.mode==='cloud-read')await window.HabitsReleaseSync.confirmRead(stage.peer,verifyLocal);
         if(stage.oldLocal&&!window.HabitsReleaseSync.sameLocal(stage.oldLocal))throw Error('stale');
         this.apply(stage.before,stage.candidate);
         if(stage.oldLocal){await window.HabitsReleaseSync.imported(stage.oldLocal);this.refreshReleaseMigration?.();}
       }
-      this.dialog.close(); UI.closeSettings();UI.toast('حُفظت البيانات والنسخة السابقة محفوظة.','success');
+      this.dialog.close(); UI.closeSettings();
+      if (stage.badMinutes) UI.toast(`${stage.badMinutes===1?'مدة مقدرة واحدة':'مدة مقدرة في '+stage.badMinutes+' عادات'} غير صالحة، مُسحت فقط.`, 'info');
+      UI.toast('حُفظت البيانات والنسخة السابقة محفوظة.','success');
     } catch (e) {
       if(e.message==='garden-data'){Garden.reportDataBlock();return;}
       this.dialog.querySelector('#p6DataResult').textContent=e.message==='changed'?'تغيّرت البيانات أثناء المعاينة. افتح معاينة جديدة.':(window.HabitsReleaseSync?.message(e.message) || 'تعذّر إكمال الحفظ.');
@@ -4264,7 +4516,7 @@ const Lock = {
       if (!confirm('تأكيد أخير: ستُحذف جميع البيانات نهائياً ولا يمكن استعادتها.')) return;
     }
     try { localStorage.removeItem(this.KEY); localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(BACKUP_KEY); } catch (e) {}
-    State.habits = []; State.unlockedAchievements = new Set(); State.moods = {}; State.reviews = {};
+    State.habits = []; State.unlockedAchievements = new Set(); State.moods = {}; State.reviews = {}; State.dayNotes = {}; State.archive = []; State.domains = []; State.deleted = [];
     this.close();
     if (hasKey) await Sync.restore(true);
     else { Storage.saveNow(); UI.render(); UI.toast('تم المسح وفك القفل', 'info'); }
@@ -4456,7 +4708,7 @@ const UI = {
       otherView.innerHTML = '';
       filters.style.display = 'flex';
       fab.style.display = 'flex';
-      this.renderList();this.renderFlexHome();
+      this.renderList();this.renderFlexHome();this.renderDayNote();
     } else {
       homeView.style.display = 'none';
       otherView.style.display = 'block';
@@ -4480,6 +4732,22 @@ const UI = {
     if (State.habits.length === 0) { box.innerHTML = ''; return; }
     const cur = State.moods[DateUtils.todayStr()] || 0;
     box.innerHTML = `<div class="mood-card"><div class="mood-title">كيف مزاجك اليوم؟</div><div class="mood-row" role="radiogroup" aria-label="مزاج اليوم">${this.MOODS.map((e, i) => `<button type="button" class="mood-btn${cur === i + 1 ? ' on' : ''}" data-mood="${i + 1}" role="radio" aria-checked="${cur === i + 1}" aria-label="${this.MOOD_LABELS[i]}">${e}</button>`).join('')}</div></div>`;
+  },
+  // Stage 4: one short note per day in the general data, next to the mood.
+  // It is not per habit and it is never read as a completion.
+  renderDayNote() {
+    const box = this.el('dayNoteCard'); if (!box) return;
+    if (State.habits.length === 0) { box.innerHTML = ''; return; }
+    const t = DateUtils.todayStr(), v = State.dayNotes[t] || '';
+    box.innerHTML = `<div class="day-note-card"><label class="day-note-title" for="dayNoteInput">ملاحظة اليوم — اختياري</label><textarea class="day-note-input" id="dayNoteInput" maxlength="${DAY_NOTE_MAX}" rows="2" placeholder="حدث مهم اليوم، أو ما أثّر على يومك">${escapeHtml(v)}</textarea><span class="day-note-count" id="dayNoteCount">${arDigits(v.length)} / ${arDigits(DAY_NOTE_MAX)}</span></div>`;
+  },
+  setDayNote(text) {
+    const t = DateUtils.todayStr();
+    const v = String(text || '').trim().slice(0, DAY_NOTE_MAX);
+    if (v) State.dayNotes[t] = v; else delete State.dayNotes[t];
+    const count = this.el('dayNoteCount');
+    if (count) count.textContent = `${arDigits(v.length)} / ${arDigits(DAY_NOTE_MAX)}`;
+    Storage.save();
   },
   setMood(v) {
     const t = DateUtils.todayStr();
@@ -5047,6 +5315,29 @@ const UI = {
       `<p><strong>${escapeHtml(h.name)}</strong></p>${h.trigger ? `<p>لو حصل: ${escapeHtml(h.trigger)}</p>` : ''}${h.alternative ? `<p>بدلها جرّب: ${escapeHtml(h.alternative)}</p>` : ''}${h.identity ? `<p>${escapeHtml(h.identity)}</p>` : ''}`;
     this.el('responseOverlay').classList.add('active'); this.el('responseClose').focus();
   },
+  // Stage 4: one tap on the fixed skip-reason list. Optional: closing without a
+  // reason keeps the skip and records no reason, which the statistics screen
+  // then reports as an unreasoned skip instead of guessing.
+  openSkipReason(h, d = DateUtils.todayStr()) {
+    if (!h) return;
+    this._response = { id: h.id, kind: 'skip', d };
+    const cur = (h.skipReasons || {})[d] || '';
+    this.el('responseTitle').textContent = 'لماذا تخطّيت اليوم؟';
+    this.el('responseBody').innerHTML = `<p>سبب التخطي اختياري، ويُسجَّل مع اليوم ليساعدك على معرفة نمطك. التخطي يبقى كما هو بلا سبب.</p>
+      <div class="chip-row">${SKIP_REASON_IDS.map(id=>`<button type="button" class="chip ${id === cur ? 'active' : ''}" aria-pressed="${id === cur}" data-skip-reason="${id}">${escapeHtml(SKIP_LABELS[id])}</button>`).join('')}</div>
+      <button type="button" class="chip plan-chip" id="responseSave">تم</button>
+      <button type="button" class="chip plan-chip" id="responseUndo">بلا سبب</button>`;
+    this.el('responseOverlay').classList.add('active'); this.el('responseClose').focus();
+  },
+  saveSkipReason(reason) {
+    const x = this._response, h = x && Habits.getById(x.id);
+    if (!h || x.kind !== 'skip') return;
+    if (!h.skipReasons) h.skipReasons = {};
+    if (reason && Object.hasOwn(SKIP_LABELS, reason) && Habits.getCompletion(h, x.d) === 'skipped') h.skipReasons[x.d] = reason;
+    else delete h.skipReasons[x.d];
+    Storage.save();
+    if (reason) this.openSkipReason(h, x.d); else this.closeResponse();
+  },
   saveRelapse(reason) {
     const x = this._response, h = x && Habits.getById(x.id);
     if (!h || x.kind !== 'slip' || Habits.getCompletion(h,x.d) !== 'slipped') return;
@@ -5296,7 +5587,8 @@ const UI = {
       name: '', color: COLORS[1].value, scheduleType: 'daily', weeklyDays: [0,1,2,3,4,5,6], frequency: 3,
       intervalDays: 2, monthDays: [1], hType: 'normal', target: 8, unit: '', stack: '', after: '', tiny: '', identity: '', reminders: [],
       multi: false, perDay: 1, qMode: 'atLeast', timer: false, startDate: '', itemsText: '',
-      energy: 2, trigger: '', alternative: '', taper: '', ramp: '', windowFrom: '06:00', windowTo: '08:00', windowReminder: false
+      energy: 2, trigger: '', alternative: '', taper: '', ramp: '', windowFrom: '06:00', windowTo: '08:00', windowReminder: false,
+      domain: DEFAULT_DOMAIN, minutes: ''
     };
   },
   openEditor(habitId, opener = document.activeElement, restored = null) {
@@ -5317,7 +5609,8 @@ const UI = {
         startDate: DateUtils.format(new Date(h.createdAt)),
         itemsText: h.hType === 'normal' ? h.items.map(i => i.name).join('\n') : '',
         energy: h.energy, trigger: h.trigger, alternative: h.alternative, taper: h.taper ?? '', ramp: h.ramp || '',
-        windowFrom: h.windowFrom, windowTo: h.windowTo, windowReminder: h.windowReminder
+        windowFrom: h.windowFrom, windowTo: h.windowTo, windowReminder: h.windowReminder,
+        domain: h.domain || DEFAULT_DOMAIN, minutes: h.minutes ? String(h.minutes) : ''
       };
     } else {
       this.el('editorTitle').textContent = 'عادة جديدة';
@@ -5401,6 +5694,35 @@ const UI = {
     if (hint.textContent!==text) hint.textContent=text;
     hint.hidden=!conflict;
   },
+  // The five presets, then any custom domains this profile has, then the habit's
+  // own id even if its domain was deleted: it shows as unclassified rather than
+  // being moved somewhere the user did not choose.
+  domainOptions(current) {
+    const out = HABIT_DOMAIN_IDS.map(id => ({ id, label: DOMAIN_LABELS[id] }));
+    for (const d of State.domains) out.push({ id: d.id, label: d.label });
+    if (current && !out.some(o => o.id === current)) out.push({ id: current, label: 'مجال محذوف (غير مصنّف)' });
+    return out;
+  },
+  renderDomainSelect(current) {
+    const sel = this.el('habitDomainSelect');
+    if (!sel) return;
+    const want = current || DEFAULT_DOMAIN;
+    sel.innerHTML = this.domainOptions(want).map(o => `<option value="${escapeAttr(o.id)}"${o.id === want ? ' selected' : ''}>${escapeHtml(o.label)}</option>`).join('');
+    this.el('habitDomainCustomRow').hidden = true;
+  },
+  addCustomDomain() {
+    const input = this.el('habitDomainCustom'), label = String(input.value || '').trim().slice(0, 20);
+    if (!label) return;
+    const existing = [...this.domainOptions('').filter(o => o.label === label)];
+    if (existing.length) { this.renderDomainSelect(existing[0].id); State.formDraft.domain = existing[0].id; return; }
+    if (State.domains.length >= 12) { this.toast('وصلت الحد الأقصى للمجالات المضافة (١٢).', 'error'); return; }
+    const id = 'd_' + generateId().replace(/[^0-9a-zA-Z]/g, '').slice(0, 10);
+    State.domains = [...State.domains, { id, label }];
+    Storage.save();
+    input.value = '';
+    this.renderDomainSelect(id);
+    State.formDraft.domain = id;
+  },
   renderEditor() {
     const active = document.activeElement;
     const token = ['data-day','data-mday','data-color','data-template','data-unit-preset'].find(k => active?.hasAttribute(k));
@@ -5423,6 +5745,8 @@ const UI = {
     const dd = State.formDraft;
     Object.entries({ energyInput:'energy', triggerInput:'trigger', alternativeInput:'alternative', taperInput:'taper', rampInput:'ramp', windowFrom:'windowFrom', windowTo:'windowTo' }).forEach(([id,k]) => { this.el(id).value = dd[k] ?? ''; });
     this.el('windowReminder').checked = dd.windowReminder;
+    this.renderDomainSelect(dd.domain);
+    this.el('habitMinutesInput').value = dd.minutes ?? '';
     this.el('negativeOptions').hidden = dd.hType !== 'negative';
     this.el('windowOptions').hidden = dd.hType !== 'window';
     this.el('editorWindowReminderPanel').hidden = dd.hType !== 'window';
@@ -5550,6 +5874,8 @@ const UI = {
     State.formDraft.after = this.el('afterSelect').value;
     State.formDraft.startDate = this.el('startDateInput').value || '';
     State.formDraft.itemsText = this.el('checklistInput').value;
+    State.formDraft.domain = this.el('habitDomainSelect').value || DEFAULT_DOMAIN;
+    State.formDraft.minutes = this.el('habitMinutesInput').value;
     this.renderChecklistRepeatHint();
     Object.entries({ energyInput:'energy', triggerInput:'trigger', alternativeInput:'alternative', taperInput:'taper', rampInput:'ramp', windowFrom:'windowFrom', windowTo:'windowTo' }).forEach(([id,k]) => { State.formDraft[k] = this.el(id).value; });
     State.formDraft.windowReminder = this.el('windowReminder').checked;
@@ -5618,6 +5944,11 @@ const UI = {
     if (dateField.validity.badInput || (raw.startDate && (!QuantitySlice.date(raw.startDate) || raw.startDate>DateUtils.todayStr()))) {
       return err('اكتب تاريخ بداية صحيح: اليوم أو تاريخ قبله.','startDateInput');
     }
+    const minutesField=this.el('habitMinutesInput');
+    if (minutesField && (minutesField.validity.badInput || (String(raw.minutes ?? '')!=='' && !/^\d{1,3}$/.test(String(raw.minutes).trim())))) {
+      return err('المدة المقدرة بالدقائق: عدد صحيح من ١ إلى ٦٠٠، أو اتركها فارغة.','habitMinutesInput');
+    }
+    if (f.minutes !== null && (f.minutes < 1 || f.minutes > 600)) return err('المدة المقدرة بالدقائق: عدد صحيح من ١ إلى ٦٠٠، أو اتركها فارغة.','habitMinutesInput');
     if (f.hType==='negative' && (taperField.validity.badInput || (taperField.value!=='' && (!taperField.validity.valid || !/^[0-7]$/.test(taperField.value))))) {
       return err('أدخل عدداً صحيحاً من ٠ إلى ٧، أو اترك الحقل فارغاً.','taperInput');
     }
@@ -6498,11 +6829,11 @@ const StatsPanel = {
   render() {
     const container=UI.el('otherView'), active=document.activeElement;
     const focus=active?.matches('[data-decision-days]')?`[data-decision-days="${Number(active.dataset.decisionDays)}"]`:active?.matches('[data-decision-numbers]')?'[data-decision-numbers]':active?.matches('#decisionHabit')?'#decisionHabit':active?.matches('[data-decision-table]')?'[data-decision-table]':active?.matches('#decisionFrom')?'#decisionFrom':active?.matches('#decisionTo')?'#decisionTo':active?.matches('[data-decision-resume]')?'[data-decision-resume]':active?.matches('[data-decision-custom]')?'[data-decision-custom]':active?.matches('[data-decision-apply]')?'[data-decision-apply]':null;
-    container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><div class="decision-patterns-slot"></div><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
-    this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-habits-slot'),container.querySelector('.decision-patterns-slot'),container.querySelector('.decision-detail-card'));
+    container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><div class="decision-patterns-slot"></div><div class="decision-fields-slot"></div><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
+    this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-habits-slot'),container.querySelector('.decision-patterns-slot'),container.querySelector('.decision-fields-slot'),container.querySelector('.decision-detail-card'));
     if (focus) container.querySelector(focus)?.focus({preventScroll:true});
   },
-  paint(summary,weekly,habits,patterns,detail) {
+  paint(summary,weekly,habits,patterns,fields,detail) {
     const model=this.get(), o=this.cache.overview;
     clearTimeout(this.timer);
     this.timer=setTimeout(()=>{if (State.currentView==='insights') this.render();},Math.max(30,model.next-Date.now()+20));
@@ -6532,6 +6863,7 @@ const StatsPanel = {
     weekly.innerHTML=this.weekdayCard(o)+this.rhythm(o)+this.weekly(model,from,through);
     habits.innerHTML=this.habitCards(model);
     if (patterns) patterns.innerHTML=this.patternsCard(model);
+    if (fields) fields.innerHTML=this.fieldsCard(model);
     const options=[...model.byHabit.values()];
     detail.hidden=!options.length;
     const chosen=options.find(h=>h.id===this.selected);
@@ -6541,6 +6873,7 @@ const StatsPanel = {
 };
 
 // @@INLINE:stats-patterns.js@@
+// @@INLINE:stats-fields.js@@
 const Events = {
   init() {
     StatsPanel.restoreRange();
@@ -6720,9 +7053,10 @@ const Events = {
       this.on('click','[data-rescue-reason]',function(){UI.saveUrgeNote(this.dataset.rescueReason);});
       this.on('click','#rescueNoteDone',()=>UI.saveUrgeNote());
     }
-    this.on('click','#responseSave', () => UI.saveRelapse());
+    this.on('click','#responseSave', () => { if (UI._response?.kind==='skip') UI.closeResponse(); else UI.saveRelapse(); });
     this.on('click','[data-slip-reason]', function () { UI.saveRelapse(this.dataset.slipReason); });
-    this.on('click','#responseUndo', () => { const x = UI._response, h = x && Habits.getById(x.id); if (h) { Habits.setCompletion(h,x.d,null); delete h.relapses[x.d]; Storage.save(); } UI.closeResponse(); });
+    this.on('click','[data-skip-reason]', function () { UI.saveSkipReason(this.dataset.skipReason); });
+    this.on('click','#responseUndo', () => { const x = UI._response, h = x && Habits.getById(x.id); if (h) { if (x.kind==='skip') UI.saveSkipReason(''); else { Habits.setCompletion(h,x.d,null); delete h.relapses[x.d]; Storage.save(); } } UI.closeResponse(); });
     this.on('click', '[data-linked-session]' , function () { UI.startLinkedSession(this.dataset.linkedSession, this); });
     this.on('click', '#rtDone', () => UI.linkedDone());
     this.on('click', '#rtSkip', () => UI.linkedNext());
@@ -6746,14 +7080,27 @@ const Events = {
     this.on('click', '#editorSave', () => UI.saveEditor());
     this.on('click', '#editorBridgePreview', () => UI.previewBridge());
     this.on('click', '#editorBridgeCancel', () => UI.cancelBridge());
+    this.on('change', '#habitDomainSelect', () => { State.formDraft.domain = UI.el('habitDomainSelect').value || DEFAULT_DOMAIN; });
+    this.on('click', '#habitDomainAdd', () => UI.addCustomDomain());
+    this.on('click', '#editorPurge', () => {
+      if (!State.editingHabitId) return;
+      const h = Habits.getById(State.editingHabitId);
+      if (!h) return;
+      if (!confirm('حذف نهائي: يمسح سجل هذه العادة من هذا الجهاز، وتتغيّر أرقام الإحصائيات (التوازن، الوقت المستثمر، أسباب التخطي، الالتزام الكلي). النسخ الاحتياطية القديمة والإنجازات المكتسبة ما بتتغيّر. متابعة؟')) return;
+      if (!Habits.purge(h.id)) {UI.toast('تعذّر الحذف النهائي. لم نحذف شيئاً.','error');return;}
+      Notifications.scheduleAll();
+      UI.closeEditor(); UI.render();
+      UI.toast('تم الحذف النهائي', 'info');
+    });
     this.on('click', '#editorDelete', () => {
-      if (State.editingHabitId && confirm('هل أنت متأكد من حذف هذه العادة؟ سيتم حفظها مؤقتاً ويمكنك التراجع خلال 5 ثوانٍ.')) {
+      if (State.editingHabitId && confirm('أرشفة هذه العادة؟\n\nتخرج من القائمة والتذكيرات، وتتوقف سلاسلها الحالية وأنماطها وبطاقتها وتقدّم إنجازاتها عن الحساب.\n\nيبقى سجل أيامها في أرقام المدى الطويل: توازن المجالات والوقت المستثمر وأسباب التخطي، والإنجازات المكتسبة تبقى.\n\nتقدر ترجعها من «تراجع» بعد الأرشفة.')) {
         const deletedHabit = Habits.getById(State.editingHabitId);
         if (!Habits.delete(State.editingHabitId)) {UI.toast('تعذّر حفظ سجل العادة قبل إخفائها. لم نحذف شيئاً.','error');return;}
         Notifications.scheduleAll();
         UI.closeEditor(); UI.render();
-        UI.toastWithAction('تم حذف العادة', 'تراجع', () => {
+        UI.toastWithAction('تمت أرشفة العادة', 'تراجع', () => {
           if (deletedHabit) {
+            HabitArchive.remove(deletedHabit.id);
             State.habits.push(deletedHabit);
             Habits._invalidateCache();
             Storage.save();
@@ -6794,6 +7141,7 @@ const Events = {
     window.addEventListener('click', e => UI.syncEditorDraftEvent(e,editorOv));
     // ملاحظة اليوم: حفظ تلقائي أثناء الكتابة
     this.on('input', '#journalInput', () => { clearTimeout(UI._journalTimer); UI._journalTimer = setTimeout(() => UI.saveJournal(), 400); });
+    this.on('input', '#dayNoteInput', function () { clearTimeout(UI._dayNoteTimer); const v=this.value; UI._dayNoteTimer=setTimeout(() => UI.setDayNote(v), 400); });
     this.on('input', '#habitNameInput', (e) => { State.formDraft.name = e.target.value; });
     this.on('input', '#unitInput', (e) => { State.formDraft.unit = e.target.value; });
     this.on('input', '#stackInput', (e) => { State.formDraft.stack = e.target.value; });
@@ -7181,6 +7529,7 @@ const Events = {
     }
     Feedback.haptic(15);
     if (status === 'skipped' && current !== 'skipped') {
+      UI.hideActionSheet(); UI.render(); UI.openSkipReason(habit, dateStr);
       const left = Habits.restLeft(habit, dateStr);
       if (Habits.dayState(habit, dateStr) === 'rest') UI.toast(left > 0 ? `يوم راحة مخطط، سلسلتك محفوظة (بقي ${left === 2 ? 'يومان' : 'يوم'} مجاني)` : 'يوم راحة مخطط، سلسلتك محفوظة. لم يتبقَّ لك يوم راحة مجاني هذا الأسبوع.', 'info');
       else UI.toast('انتهت أيام الراحة المجانية (يومان كل 6 أيام)، فيُحسب اليوم فائتاً', 'info');
