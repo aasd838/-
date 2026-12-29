@@ -6342,10 +6342,36 @@ const ItemHistory = {
 
 const StatsPanel = {
   days:7, numbers:false, selected:'', cache:null, timer:null, custom:null, showTable:false,
+  // The chosen range is remembered per device in its own key. It is a display
+  // preference, not habit data: it never enters the core, the journals or the
+  // settings object, and it is written only when the reader changes the range.
+  rangeKey: DATA_PREFIX+'.statsRange',
+  // Only the 7/30/90 presets are remembered. A custom span is session-only: it is
+  // never stored, so the key holds one small number and nothing else.
+  savedRange() {
+    try {
+      const v=JSON.parse(localStorage.getItem(this.rangeKey)||'null');
+      const days=Number(v?.days);
+      return [7,30,90].includes(days)?days:null;
+    } catch(_) {return null;}
+  },
+  restoreRange() {const days=this.savedRange();if(days){this.days=days;this.custom=null;}},
+  rememberRange() {
+    try {
+      // The 7-day default is the absence of the key, so re-picking it writes nothing.
+      // A custom span changes nothing on disk: the remembered preset stays.
+      if (this.custom) return;
+      const current=localStorage.getItem(this.rangeKey);
+      if (this.days===7) {if (current!==null) localStorage.removeItem(this.rangeKey);return;}
+      const next=JSON.stringify({days:this.days});
+      if (current!==next) localStorage.setItem(this.rangeKey,next);
+    } catch(_) {}
+  },
   close() {
     if (!this.cache && !this.timer) return;
     clearTimeout(this.timer);this.timer=null;
     this.cache=null;this.days=7;this.numbers=false;this.selected='';this.custom=null;this.showTable=false;
+    this.restoreRange();
   },
   invalidate() {this.cache=null;},
   refreshCommitted() {
@@ -6434,7 +6460,8 @@ const StatsPanel = {
 
 const Events = {
   init() {
-    this.on('click', '[data-decision-days]', function () { StatsPanel.days=Number(this.dataset.decisionDays);StatsPanel.custom=null;StatsPanel.numbers=false;StatsPanel.render(); });
+    StatsPanel.restoreRange();
+    this.on('click', '[data-decision-days]', function () { StatsPanel.days=Number(this.dataset.decisionDays);StatsPanel.custom=null;StatsPanel.numbers=false;StatsPanel.rememberRange();StatsPanel.render(); });
     this.on('click', '[data-decision-numbers]', function () { StatsPanel.numbers=!StatsPanel.numbers;StatsPanel.render(); });
     this.on('click', '[data-decision-table]', function () { StatsPanel.showTable=!StatsPanel.showTable;StatsPanel.render(); });
     this.on('click', '[data-decision-custom]', function () {
@@ -6451,7 +6478,7 @@ const Events = {
       if (from>to) return say('تاريخ البداية بعد النهاية.');
       const days=Math.round((DateUtils.parse(to)-DateUtils.parse(from))/86400000)+1;
       if (days>90) return say('أقصى مدى ٩٠ يومًا. اختر مدى أقصر.');
-      StatsPanel.custom={from,to};StatsPanel.numbers=false;StatsPanel.render();
+      StatsPanel.custom={from,to};StatsPanel.numbers=false;StatsPanel.rememberRange();StatsPanel.render();
     });
     this.on('click', '[data-decision-resume]', function () { const id=this.dataset.habitId; if (id && State.habits.some(h=>h.id===id)) UI.openDetail(id); });
     this.on('change', '#decisionHabit', function () { StatsPanel.selected=this.value;StatsPanel.render(); });

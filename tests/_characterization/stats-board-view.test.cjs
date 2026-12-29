@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const {resolve}=require('node:path');
 const vm=require('node:vm');
 const root=process.env.HABITS_REPO || resolve(__dirname,'../..');
-const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.26-stats-stage1-fix.json'),'utf8'));
+const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.27-qa-fixes.json'),'utf8'));
 const runtime=readFileSync(resolve(root,`${build}-app.js`),'utf8');
 const model=runtime.indexOf('\nconst StatsDecision = {')+1;
 const panel=runtime.indexOf('\nconst StatsPanel = {',model)+1;
@@ -32,14 +32,16 @@ test('chart keeps individual dates in the 7-day view and groups by week in the 3
   const long=view.chart(rows);
   assert.match(long,/--decision-columns:2/);
   assert.match(long,/عدد حالات العادات لكل فترة/);
-  assert.match(long,/2026-12-19 إلى 2026-12-20/);
+  assert.match(long,/٢٠٢٦-١٢-١٩ إلى ٢٠٢٦-١٢-٢٠/);
   assert.match(long,/<small>يومان<\/small>/);
 });
 
 test('numbers table preserves Arabic caption, row order and the proven-only absence column',()=>{
   const unknown=view.table(rows,false), proven=view.table(rows,true);
   assert.match(unknown,/الأرقام اليومية، من الأقدم إلى الأحدث/);
-  assert.deepEqual(Array.from(unknown.matchAll(/<th scope="row"><bdi dir="ltr">([^<]+)/g),m=>m[1]),rows.map(r=>r.d));
+  const ar=v=>v.replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+  // Dates on the statistics screen use Arabic-Indic digits, this table included.
+  assert.deepEqual(Array.from(unknown.matchAll(/<th scope="row"><bdi dir="ltr">([^<]+)/g),m=>m[1]),rows.map(r=>ar(r.d)));
   assert.doesNotMatch(unknown,/decision-none/);
   assert.match(proven,/decision-none/);
   assert.equal((proven.match(/<td>/g)||[]).length-(unknown.match(/<td>/g)||[]).length,rows.length);

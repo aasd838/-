@@ -17,7 +17,7 @@ ASSETS = (
     'plex-arabic-400.woff2', 'plex-arabic-600.woff2',
     'plex-arabic-700.woff2', 'plex-OFL.txt',
 )
-PINS = ROOT / 'tests' / '_pins' / 'runtime-1.0.26-stats-stage1-fix.json'
+PINS = ROOT / 'tests' / '_pins' / 'runtime-1.0.27-qa-fixes.json'
 # Editable modules inlined into a served file at their marker line. The release
 # keeps one app.js; only src/ holds the module boundary.
 MODULES = ('garden-stage.js', 'display-counts.js', 'date-labels.js', 'habit-presets.js', 'garden-art.js', 'stats-decision.js', 'stats-board-view.js', 'item-history-view.js',
@@ -60,6 +60,12 @@ def assemble():
     precache = re.search(rb'^const PRECACHE = (\[.*?\]);$', active[WORKER], re.M)
     if not precache or tuple(json.loads(precache.group(1))) != ASSETS:
         raise ValueError('Worker precache and output assets disagree')
+    version = re.search(rb'^self\.APP_VERSION = "([0-9]+\.[0-9]+\.[0-9]+)";', active['version.js'], re.M)
+    if not version:
+        raise ValueError('Source is missing APP_VERSION')
+    # The manifest states the same version the app reports; the build writes it
+    # so the two cannot drift apart again.
+    active = {name: data.replace(b'@@HABITS_VERSION@@', version.group(1)) for name, data in active.items()}
     staged = {'index.html': active[HTML], WORKER: active[WORKER]}
     staged.update({f'RELEASE-{name}': active[name] for name in ASSETS})
     digest = sha256()
@@ -72,9 +78,6 @@ def assemble():
     # Only replace the explicit token; literal RELEASE and prior IDs stay intact.
     rendered = {(build + name[len('RELEASE'):] if name.startswith('RELEASE-') else name):
                 data.replace(TOKEN, build.encode('ascii')) for name, data in staged.items()}
-    version = re.search(rb'^self\.APP_VERSION = "([0-9]+\.[0-9]+\.[0-9]+)";', active['version.js'], re.M)
-    if not version:
-        raise ValueError('Source is missing APP_VERSION')
     pins = {'version': version.group(1).decode('ascii'), 'build': build,
             'sha256': {name: sha256(data).hexdigest() for name, data in sorted(rendered.items())}}
     return rendered, pins
