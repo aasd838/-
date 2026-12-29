@@ -234,7 +234,9 @@ const DOMAIN_MAX = 40;
 // Stage 4: why a day was skipped. A fixed short list stored by id, one tap at
 // skip time. These record skips; they are never treated as excuses or as
 // completions, and a skip with no reason stays a skip.
-const SKIP_LABELS = {time:'ضيق وقت', tired:'تعب', sick:'مرض', travel:'سفر', busy:'انشغال', forgot:'نسيان', none:'بلا سبب'};
+// `none` is the user's explicit "no reason" choice. A skip with no recorded
+// reason at all is a different thing and is counted separately as such.
+const SKIP_LABELS = {time:'ضيق وقت', tired:'تعب', sick:'مرض', travel:'سفر', busy:'انشغال', forgot:'نسيان', none:'بلا سبب (اختيار)'};
 const SKIP_REASON_IDS = Object.keys(SKIP_LABELS);
 const DAY_NOTE_MAX = 200;
 const ARCHIVE_CAP = 200;
@@ -1040,12 +1042,24 @@ const Storage = {
       const id = typeof x === 'string' ? x : (typeof x?.id === 'string' ? x.id : '');
       if (!/^[0-9a-zA-Z_-]{1,120}$/.test(id)) continue;
       const at = Number.isFinite(x?.at) ? x.at : 0;
+      const rev = Number.isInteger(x?.rev) && x.rev > 0 ? x.rev : 0;
       const revived = typeof x === 'object' && x.revived === true;
       const prev = map.get(id);
-      if (!prev || at > prev.at) map.set(id, {id, at, ...(revived ? {revived:true} : {})});
-      else if (at === prev.at && revived && !prev.revived) prev.revived = true;
+      const next = {id, at, rev, ...(revived ? {revived:true} : {})};
+      if (!prev) {map.set(id, next); continue;}
+      // The revision decides, not the clock: a device whose clock is behind can
+      // still record a restore that beats every marker either side has seen.
+      const newer = rev !== prev.rev ? rev > prev.rev : at !== prev.at ? at > prev.at : revived && !prev.revived;
+      if (newer) map.set(id, next);
+      else if (rev === prev.rev && at === prev.at && revived && !prev.revived) prev.revived = true;
     }
     return [...map.values()];
+  },
+  // One above every revision either side has seen for this id.
+  nextRev(...lists) {
+    let top = 0;
+    for (const list of lists) for (const m of this.markers(list)) top = Math.max(top, m.rev || 0);
+    return top + 1;
   },
   // Two devices' markers, newest per id. A deletion and a later deliberate
   // restore converge on whichever happened last.
@@ -1806,7 +1820,7 @@ const Habits = {
     const previous=State.habits, previousArchive=State.archive, previousDeleted=State.deleted;
     State.habits=previous.filter(h=>h.id!==id);
     HabitArchive.remove(id);
-    State.deleted=[...Storage.markers(State.deleted).filter(x=>x.id!==id),{id,at:Date.now()}].slice(-200);
+    State.deleted=[...Storage.markers(State.deleted).filter(x=>x.id!==id),{id, at:Date.now(), rev:Storage.nextRev(State.deleted)}].slice(-200);
     this._invalidateCache();
     if (!Storage.saveNow()) {State.habits=previous; State.archive=previousArchive; State.deleted=previousDeleted; this._invalidateCache(); return false;}
     this.purgeJournals(id);
@@ -3517,9 +3531,9 @@ const ReleaseData = {
         // on the next sync instead of being stripped there.
         if (stage.returned && stage.returned.length) {
           const at=Date.now();
-          const markers=Storage.mergedMarkers(stage.before.core.deleted,stage.returned.map(id=>({id,at,revived:true})));
-          stage.candidate.core.deleted=markers;
-          if (stage.before.core) stage.before.core.deleted=Storage.mergedMarkers(stage.before.core.deleted,stage.returned.map(id=>({id,at,revived:true})));
+          const revived=stage.returned.map(id=>({id, at, rev:Storage.nextRev(stage.before.core.deleted, stage.candidate.core.deleted), revived:true}));
+          stage.candidate.core.deleted=Storage.mergedMarkers(stage.candidate.core.deleted,revived);
+          if (stage.before.core) stage.before.core.deleted=Storage.mergedMarkers(stage.before.core.deleted,revived);
         }
         if(stage.mode==='cloud-read')await window.HabitsReleaseSync.confirmRead(stage.peer,verifyLocal);
         if(stage.oldLocal&&!window.HabitsReleaseSync.sameLocal(stage.oldLocal))throw Error('stale');
@@ -7710,6 +7724,23 @@ window.addEventListener('DOMContentLoaded', function() {
   UI.riskToast();
   if (!COMPAT_OPT_IN) UI.backupNudge();
   Lock.guard();
+  // Fixture-only bridge for the browser QA suites: inert unless the page sets
+  // the flag before boot. It exposes reads and the merge the sync path uses, so a
+  // test can drive the real function without a live sync key.
+  if (window.__habitsPhase4Fixture === true) {
+    window.__habitsPhase4 = {
+      snapshot: () => Storage.snapshot(),
+      text: rec => Storage.text(rec),
+      parse: text => Storage.parse(text),
+      apply: (before, next) => Storage.apply(before, next),
+      merge: (local, remote, ancestor) => Storage.merge(local, remote, ancestor),
+      markers: list => Storage.markers(list),
+      goneIds: list => Storage.goneIds(list),
+      state: () => ({habits: State.habits.map(h => h.id), deleted: State.deleted, archive: State.archive.map(a => a.id), domains: State.domains, dayNotes: State.dayNotes}),
+      purge: id => Habits.purge(id),
+      archive: id => Habits.delete(id)
+    };
+  }
   window.__booted = true;
   document.addEventListener('visibilitychange', () => Lock.onVisibility());
 });
