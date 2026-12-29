@@ -131,7 +131,10 @@ async function run(engine,label){
     assert.equal(await state(logTest.p,'placeholder',day(-5)),'none');
     await logTest.ctx.close();emit('legacy session placeholders do not create partial or timed evidence and undo removes aggregate complete');
     const {p,ctx}=await setup([legacy,l,m],{'at-least':pin(l),'at-most':pin(m)});await nav(p);
-    assert.deepEqual(await counts(p),['3','0','2','1','غير مثبت']);assert.match(await p.locator('[data-decision-coverage]').textContent(),/تغطية جزئية/);
+    // A habit saved before the schedule journal existed is counted on its current
+    // schedule, the same rule Habits.adherence30() and the home screen use, so the
+    // unlogged days are counted here instead of being called unproven.
+    assert.deepEqual(await counts(p),['3','0','2','1','11']);assert.match(await p.locator('[data-decision-coverage]').textContent(),/بلا سجل جدول/);
     await p.locator('#decisionHabit').selectOption('Legacy');
     assert.deepEqual(await p.locator('.decision-detail li').allTextContents(),['ثاني Z1','أول Aلا تسجيل مؤكد']);
     assert.match(await p.locator('[data-decision-unavailable]').textContent(),/4 من الأيام.*معروف: 3/);
@@ -296,9 +299,12 @@ async function run(engine,label){
     assert.equal((await read('saturdayEdit')).target,null);
     assert.equal((await read('saturdayEdit')).available,6);
     assert.equal((await read('midweekEdit')).target,null);assert.equal((await read('lastPartial')).target,null);
-    assert.equal(await read('importedQuota'),undefined);
+    // importedQuota has no journal at all, so it is counted on its current
+    // schedule like the home screen does; only a journaled-but-incomplete habit
+    // stays unproven.
+    assert.ok((await read('importedQuota')).available>0);
     const open=await p.evaluate(()=>Object.fromEntries([...HabitsApp.readStatsDecision().byHabit].map(([k,h])=>[k,h.open?.target??null])));
-    assert.equal(open.saturdayEdit,4);assert.equal(open.midweekEdit,4);assert.equal(open.importedQuota,null);assert.equal(open.todaySaturdayEdit,null);
+    assert.equal(open.saturdayEdit,4);assert.equal(open.midweekEdit,4);assert.equal(open.importedQuota,3);assert.equal(open.todaySaturdayEdit,null);
     assert.equal((await counts(p))[3],'0');
     await ctx.close();emit('weekly first/last partial week, date-only Saturday and midweek edits both unverified, no unpinned credit, open goal only when pinned');
    }
@@ -356,7 +362,8 @@ async function run(engine,label){
     const next=h('fresh',{id:'fresh',completions:{[day(-1)]:'completed'}});
     await p.evaluate(async data=>HabitsApp.ReleaseData.import(new File([JSON.stringify(data)],'synthetic.json',{type:'application/json'})),core([next]));
     await p.locator('#p6Apply').click();await p.waitForFunction(()=>HabitsApp.readStatsDecision().byHabit.has('fresh'));
-    assert.deepEqual(await counts(p),['1','0','0','0','غير مثبت']);
+    // The imported habit has no journal, so its day is counted on its current schedule.
+    assert.deepEqual(await counts(p),['1','0','0','0','5']);
     const remote=h('sync-added',{completions:{[day(-1)]:'completed',[day(-2)]:'completed'}});
     await p.evaluate(async remote=>{
       // Fake only the transport: exercise preview, merge, commit and live state replacement.
@@ -365,7 +372,7 @@ async function run(engine,label){
       await ReleaseData.previewSync();
     },remote);
     await p.locator('#p6Apply').click();await p.waitForFunction(()=>HabitsApp.readStatsDecision().byHabit.has('sync-added'));
-    assert.deepEqual(await counts(p),['3','0','0','0','غير مثبت']);
+    assert.deepEqual(await counts(p),['3','0','0','0','9']);
     emit('100 items × 60 stored days, 390/1920 layout and ARIA; live import and mock-transport sync preview/merge/commit invalidate the same open panel');
     await ctx.close();
    }
