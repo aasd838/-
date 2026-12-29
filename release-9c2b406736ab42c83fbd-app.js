@@ -7618,19 +7618,25 @@ const StatsPatterns = {
     for (const h of model.byHabit.values()) {
       const dates=[...h.records.keys()].sort();
       let run=[];
-      for (const d of dates) {
-        const st=h.records.get(d).state;
-        if (this.missed(st)) {run.push(d);continue;}
-        if (run.length>=3) {
-          const returned=this.done(st);
-          all.push({habit:h.id,name:h.name,from:run[0],to:run.at(-1),length:run.length,returned,returnDay:returned?d:null,days:returned?this.dayDiff(run.at(-1),d):null});
-        }
-        run=[];
+      const close=i=>{
+        if (run.length<3) return;
+        // The break ends at the first completed scheduled day after it, whatever
+        // lies between; with none before the range end it is a range-end break.
+        let returnDay=null;
+        for (let j=i;j<dates.length;j++) {const st=h.records.get(dates[j]).state;if (this.done(st)) {returnDay=dates[j];break;}}
+        all.push({habit:h.id,name:h.name,from:run[0],to:run.at(-1),length:run.length,
+          returned:Boolean(returnDay),returnDay,days:returnDay?this.dayDiff(run.at(-1),returnDay):null,
+          endedAtRange:!returnDay});
+      };
+      for (let i=0;i<dates.length;i++) {
+        const st=h.records.get(dates[i]).state;
+        if (this.missed(st)) {run.push(dates[i]);continue;}
+        close(i);run=[];
       }
       // A run that reaches the range end has ended too: it counts in the break
       // base and in the two-day share as a non-return, and it stays out of the
       // average because it has no time to return.
-      if (run.length>=3) all.push({habit:h.id,name:h.name,from:run[0],to:run.at(-1),length:run.length,returned:false,returnDay:null,days:null,endedAtRange:true});
+      close(dates.length);
     }
     const returned=all.filter(b=>b.returned);
     const within2=returned.filter(b=>b.days<=2).length;
@@ -7646,7 +7652,9 @@ const StatsPatterns = {
     for (const subject of model.subjectsList || []) {
       const h=subject.h, relapses=(h && h.relapses && typeof h.relapses==='object') ? h.relapses : {};
       const habit=model.byHabit.get(h.id);
-      if (!habit) continue;
+      // A slip is a negative habit's own record. A missed day on any other
+      // habit is an ordinary miss, not a relapse, and must never be counted here.
+      if (!habit || h.hType!=='negative') continue;
       for (const d of [...habit.records.keys()].sort()) {
         const st=habit.records.get(d).state;
         if (st!=='fail') continue;

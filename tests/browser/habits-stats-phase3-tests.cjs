@@ -235,6 +235,38 @@ async function run(engine,label){
       assert.ok(over<=1,`overflow ${over}`);
       await ctx.close();emit('S12 the patterns section fits 320 without horizontal overflow');
     }
+
+    // S13 slips belong to negative habits only: ordinary misses on a normal
+    // habit never enter the slip block.
+    {
+      const neg=habit('mx1','سلبية','2026-11-26',{hType:'negative'});
+      const days=[day(-20),day(-15),day(-9),day(-6),day(-4)];
+      days.forEach(d=>{neg.completions[d]='slipped';});
+      neg.relapses={};
+      days.forEach(d=>{neg.relapses[d]={reason:'ضغط',prep:'',at:at(d)};});
+      const normal=habit('mx2','عادية','2026-11-26');
+      normal.completions[day(-3)]='missed';normal.completions[day(-1)]='missed';
+      const {p,ctx}=await setup({habits:[neg,normal],life:{mx1:life(neg),mx2:life(normal)},moods:{}});await nav(p);
+      const t=await block(p,'slips');
+      assert.match(t,/٥/);
+      assert.doesNotMatch(t,/من ٧/);
+      assert.doesNotMatch(t,/NaN|undefined/);
+      await ctx.close();emit('S13 only negative habits contribute slips: five of five, the two normal misses ignored');
+    }
+    // S14 a controlled boundary: five ended breaks, exactly one reaching the range end.
+    {
+      const h=habit('bd','حد','2026-09-27');
+      for(let n=-88;n<=-1;n++) h.completions[day(n)]='completed';
+      for(const [start,len] of [[-80,3],[-70,3],[-60,5],[-50,3],[-12,12]]) for(let i=0;i<len;i++) delete h.completions[day(start+i)];
+      const {p,ctx}=await setup({habits:[h],life:{bd:life(h)},moods:{}});await nav(p,90);
+      const t=await block(p,'breaks');
+      assert.match(t,/٥/);
+      assert.match(t,/رجعت في ٤/);
+      assert.match(t,/انقطاع واحد/);
+      const atRange=(t.match(/عند نهاية الفترة/g)||[]).length;
+      assert.equal(atRange,1,`boundary breaks named ${atRange}`);
+      await ctx.close();emit('S14 one range-end break is named once, and four returns carry the average');
+    }
     assert.deepEqual(errors,[]);
   } finally {await browser.close();await new Promise(ok=>srv.close(ok));}
 }
