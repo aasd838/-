@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-7cc06b06e88c11ccdf33">
+<html lang="ar" dir="rtl" data-release-build="release-b761f1f96af1636bf257">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء عادات ثابتة">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-7cc06b06e88c11ccdf33-manifest.webmanifest">
-<link rel="icon" href="release-7cc06b06e88c11ccdf33-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-7cc06b06e88c11ccdf33-icon-180.png">
-<link rel="stylesheet" href="release-7cc06b06e88c11ccdf33-styles.css">
+<link rel="manifest" href="release-b761f1f96af1636bf257-manifest.webmanifest">
+<link rel="icon" href="release-b761f1f96af1636bf257-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-b761f1f96af1636bf257-icon-180.png">
+<link rel="stylesheet" href="release-b761f1f96af1636bf257-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -86,7 +86,6 @@
     </div>
     <div id="habitList"></div>
     <div id="moodCard"></div>
-    <div id="dayNoteCard"></div>
     <button type="button" class="chip weekly-review-entry" id="openWeeklyReview" aria-haspopup="dialog" aria-controls="responseOverlay">المراجعة الأسبوعية</button>
   </div>
   <div id="otherView"></div>
@@ -153,18 +152,6 @@
         <button type="button" class="segmented-btn" data-htype="negative">سلبية</button>
         <button type="button" class="segmented-btn" data-htype="window">نافذة زمنية</button>
       </div>
-    </div>
-    <div class="modal-section">
-      <label class="modal-label" for="habitDomainSelect">المجال — اختياري</label>
-      <select class="text-input" id="habitDomainSelect" aria-describedby="habitDomainHint"></select>
-      <div class="chip-row" id="habitDomainCustomRow" hidden>
-        <input type="text" class="text-input" id="habitDomainCustom" maxlength="20" placeholder="اكتب اسم المجال، مثل: صحة نفسية">
-        <button type="button" class="chip" id="habitDomainAdd">أضف</button>
-      </div>
-      <div class="field-hint" id="habitDomainHint">المجال يجمع العادات في الإحصائيات: أين أنت قوي وأين تتعثر.</div>
-      <label class="modal-label spaced-label" for="habitMinutesInput">المدة المقدرة بالدقائق — اختياري</label>
-      <input type="number" class="text-input" id="habitMinutesInput" min="1" max="600" step="5" inputmode="numeric" placeholder="مثال: 20">
-      <div class="field-hint">تُستخدم في «الوقت المستثمر» بالإحصائيات. اتركها فارغة إن لم تكن المدة معروفة.</div>
     </div>
     <details id="frequencyDisclosure" class="modal-advanced editor-primary-row">
       <summary><span>التكرار</span><span id="editorFrequencySummary" class="editor-row-value"></span></summary>
@@ -340,10 +327,7 @@
     </details>
     </details>
     <div class="modal-section" id="deleteSection" style="display:none">
-      <button type="button" class="modal-btn danger" id="editorDelete" style="width:100%; text-align:center; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600;">أرشفة العادة</button>
-      <div class="field-hint" id="editorArchiveHint">تخرج من القائمة والتذكيرات، ويبقى سجلها في الإحصائيات. أرقامك السابقة لا تتغيّر، وتقدر ترجعها من تراجع.</div>
-      <button type="button" class="modal-btn danger" id="editorPurge" style="width:100%; text-align:center; padding:14px; margin-top:8px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600;">حذف نهائي</button>
-      <div class="field-hint" id="editorPurgeHint">يمسح سجل العادة من هذا الجهاز نهائياً، وتتغيّر أرقام الإحصائيات: التوازن، الوقت المستثمر، أسباب التخطي، والالتزام الكلي. النسخ الاحتياطية القديمة والإنجازات المكتسبة ما بتتغيّر.</div>
+      <button type="button" class="modal-btn danger" id="editorDelete" style="width:100%; text-align:center; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600;">حذف العادة</button>
     </div>
   </div>
 </div>
@@ -669,12 +653,12 @@
     </section>
   </div>
 </dialog>
-<script src="release-7cc06b06e88c11ccdf33-phase1.js"></script>
-<script src="release-7cc06b06e88c11ccdf33-sync-client.js"></script>
-<script src="release-7cc06b06e88c11ccdf33-app.js"></script>
-<script src="release-7cc06b06e88c11ccdf33-qr.js"></script>
-<script src="release-7cc06b06e88c11ccdf33-version.js"></script>
-<script src="release-7cc06b06e88c11ccdf33-push.js"></script>
-<script src="release-7cc06b06e88c11ccdf33-boot.js"></script>
+<script src="release-b761f1f96af1636bf257-phase1.js"></script>
+<script src="release-b761f1f96af1636bf257-sync-client.js"></script>
+<script src="release-b761f1f96af1636bf257-app.js"></script>
+<script src="release-b761f1f96af1636bf257-qr.js"></script>
+<script src="release-b761f1f96af1636bf257-version.js"></script>
+<script src="release-b761f1f96af1636bf257-push.js"></script>
+<script src="release-b761f1f96af1636bf257-boot.js"></script>
 </body>
 </html>

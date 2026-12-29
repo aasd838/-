@@ -1,6 +1,6 @@
 /* Compiled by build-local.cjs; cache and routes are scoped per local stage. */
 'use strict';
-const BUILD = "release-7cc06b06e88c11ccdf33";
+const BUILD = "release-3717a1f222c19048f559";
 const PRECACHE = ["phase1.js","styles.css","qr.js","icon.svg","icon-180.png","icon-192.png","icon-512.png","shell.html","manifest.webmanifest","sync-client.js","push.js","app.js","version.js","boot.js","plex-arabic-400.woff2","plex-arabic-600.woff2","plex-arabic-700.woff2","plex-OFL.txt"];
 const root = new URL(self.registration.scope);
 const versioned = file => new URL(`${BUILD}-${file}`, root);
@@ -11,7 +11,7 @@ const allowed = new Set(PRECACHE.map(file => versioned(file).href));
 // worker takes control. Finish its exact versioned requests from the
 // previous complete cache. Do not use that cache for a new shell or alias.
 const previousAssets = new Map();
-for (const build of ["release-ca4bcf3c03250900e23b", "release-62c393f959a3b7daa63e", "release-fa3eaedfe53aef21cd1f", "release-4742cb06d6f3f1fdea05", "release-ef80229c4ca0c39e12fd", "release-6bc16160eb834126cf3a", "release-e3a6bab934d417cdddbd", "release-27fed63e8b8a5f669171", "release-1c7a9d79586486648927", "release-8e1ca678e2049dff8ca8", "release-afd3afb033ec4e334c95", "release-226275629527453fb411", "release-d02bd2629fece2dc3934", "release-d03acdc061eb004244f6", "release-d287d7acf35afdebf6cc", "release-6ad087ff4466dfe1a96f", "release-69d1a0177be3924bf58a", "release-c99bb95b1362cad089da", "release-8dc25a3bd64b6a2930f0", "release-7e2e9d2d22f2da374ded", "release-43555724b981ceb9e68a", "release-a7cac7c4c4825875e376", "release-e7b0727a45ef3be68119"]) {
+for (const build of ["release-b761f1f96af1636bf257", "release-ca4bcf3c03250900e23b", "release-62c393f959a3b7daa63e", "release-fa3eaedfe53aef21cd1f", "release-4742cb06d6f3f1fdea05", "release-ef80229c4ca0c39e12fd", "release-6bc16160eb834126cf3a", "release-e3a6bab934d417cdddbd", "release-27fed63e8b8a5f669171", "release-1c7a9d79586486648927", "release-8e1ca678e2049dff8ca8", "release-afd3afb033ec4e334c95", "release-226275629527453fb411", "release-d02bd2629fece2dc3934", "release-d03acdc061eb004244f6", "release-d287d7acf35afdebf6cc", "release-6ad087ff4466dfe1a96f", "release-69d1a0177be3924bf58a", "release-c99bb95b1362cad089da", "release-8dc25a3bd64b6a2930f0", "release-7e2e9d2d22f2da374ded", "release-43555724b981ceb9e68a", "release-a7cac7c4c4825875e376", "release-e7b0727a45ef3be68119"]) {
   const previousCache = `habits-pro-production-release:${root.pathname}:${build}`;
   for (const file of PRECACHE) previousAssets.set(new URL(`${build}-${file}`, root).href, previousCache);
 }

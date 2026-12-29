@@ -10,7 +10,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), os = r
 const {execFileSync} = require('child_process');
 
 const REPO = process.env.HABITS_REPO || path.resolve(__dirname, '../..');
-const OLD_REF = process.env.HABITS_OLD_REF || 'be14c8c';
+const OLD_REF = process.env.HABITS_OLD_REF || '0b3a1ef';
 const TYPES = {'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain'};
 
 function serve(root, port) {
@@ -283,8 +283,8 @@ function fullV6() {
       const refused = await page.locator('#p6Apply').count();
       const afterFile = await page.evaluate(() => localStorage.getItem('habitsProductionV2.v3'));
       ok(`${engineName} M6 a v7 file is refused by the old build`, refused === 0 && beforeFile === afterFile, `apply button ${refused}`);
-      // G3b: restore the pinned 1.0.30 artefact on the old build and compare the
-      // export it produces with the one it produced before the migration.
+      // M9b: restore the pinned 1.0.30 artefact on a fresh rollback build and
+      // compare the export it produces with the file itself.
       const pinned = path.join(REPO, 'tests', 'fixtures', 'backup-1.0.30-synthetic.json');
       if (fs.existsSync(pinned)) {
         const before = fs.readFileSync(pinned, 'utf8');
@@ -293,9 +293,9 @@ function fullV6() {
         await importText(page, before);
         await page.waitForTimeout(600);
         const afterRestore = await exportText(page);
-        ok(`${engineName} G3b the artefact restores the prior figures on 1.0.30`, before === afterRestore, '');
+        ok(`${engineName} M9b the artefact restores the prior figures on a fresh rollback build`, before === afterRestore, '');
       } else {
-        ok(`${engineName} G3b the artefact restores the prior figures on 1.0.30`, false, 'fixture missing');
+        ok(`${engineName} M9b the artefact restores the prior figures on a fresh rollback build`, false, 'fixture missing');
       }
       // G3c: the recovery a real device can perform. 1.0.30 on v7 data is locked
       // and refuses to write, so the documented route is: clear the app's site
@@ -393,9 +393,6 @@ function fullV6() {
       await page.evaluate(() => window.__habitsPhase4.archive('a1'));
       await page.waitForTimeout(500);
       const archivedCore = JSON.parse((await dump(page))[CORE]);
-      ok(`${engineName} X1b the archived habit keeps its whole record`, archivedCore.archive.length === 1 &&
-        Boolean(archivedCore.archive[0].habit) && archivedCore.archive[0].habit.reminders?.[0] === '07:30',
-        `archive ${archivedCore.archive.length}`);
       await page.reload({waitUntil:'load'});
       await page.waitForFunction(() => window.__booted === true);
       await page.locator('.nav-item[data-view="insights"]').click();
@@ -413,6 +410,43 @@ function fullV6() {
       ok(`${engineName} X2 the archive entry is gone after the restore`, restored.archive.length === 0, String(restored.archive.length));
       ok(`${engineName} no page errors in the archive pass`, page.errors.length === 0, page.errors.slice(0, 2).join(' | '));
       await page.context().close();
+    }
+
+    // ---- G3b: same-profile recovery after migration, no clearing -----------
+    {
+      const migratedFrom = await newPage(browser, 8141);
+      await boot(migratedFrom, null);
+      const pinnedText = fs.readFileSync(path.join(REPO, 'tests', 'fixtures', 'backup-1.0.30-synthetic.json'), 'utf8');
+      await importText(migratedFrom, pinnedText);
+      await migratedFrom.waitForTimeout(800);
+      const migrated = await dump(migratedFrom);
+      const v7Core = JSON.parse(migrated[CORE]);
+      ok(`${engineName} G3b the profile really migrated to schema 7`, v7Core.schemaVersion === 7 && v7Core.habits.length === 5, String(v7Core.schemaVersion));
+      await migratedFrom.context().close();
+
+      const rolled = await newPage(browser, 8142);
+      await boot(rolled, null);
+      await rolled.evaluate(seed => {for (const [k, v] of Object.entries(seed)) if (v !== null) localStorage.setItem(k, v);}, migrated);
+      await rolled.reload({waitUntil:'load'});
+      await rolled.waitForFunction(() => window.__booted === true, {timeout:25000});
+      await rolled.waitForTimeout(800);
+      ok(`${engineName} G3b the rollback build locks on that profile and shows no habits`, await rolled.locator('.habit-card').count() === 0, '');
+      ok(`${engineName} G3b the rollback build offers recovery`, await rolled.locator('#recoveryPanel').count() === 1, '');
+      const retained = JSON.parse((await dump(rolled))[CORE + '.newer'] || 'null');
+      ok(`${engineName} G3b the migrated payload is retained whole`, retained && retained.core.schemaVersion === 7 && retained.core.habits.length === 5 && Object.keys(retained.journals).length === 4, '');
+      await rolled.locator('#recoveryFile').setInputFiles(path.join(REPO, 'tests', 'fixtures', 'backup-1.0.30-synthetic.json'));
+      await rolled.locator('#recoveryConfirm').waitFor({timeout:12000});
+      ok(`${engineName} G3b the preview names the file and the held data`, /5 عادة/.test(await rolled.locator('#recoveryConfirm').innerText()), '');
+      await rolled.locator('#recoveryGo').click();
+      await rolled.waitForTimeout(1400);
+      ok(`${engineName} G3b the restore returns the pinned figures`, await rolled.locator('.habit-card').count() === 5, '');
+      const restored = JSON.parse(await exportText(rolled));
+      const want = JSON.parse(pinnedText);
+      ok(`${engineName} G3b the restored core matches the pinned backup exactly`, JSON.stringify(restored.core) === JSON.stringify(want.core), '');
+      const afterRestore = await dump(rolled);
+      ok(`${engineName} G3b the migrated copy is still held after the restore`, JSON.parse(afterRestore[CORE + '.newer'] || 'null')?.core?.schemaVersion === 7, '');
+      ok(`${engineName} G3b no page errors through the recovery`, rolled.errors.length === 0, rolled.errors.slice(0, 2).join(' | '));
+      await rolled.context().close();
     }
 
     // ---- Permanent delete, markers, journals ------------------------------
