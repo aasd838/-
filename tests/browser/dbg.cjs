@@ -1,0 +1,18 @@
+const {chromium}=require('playwright');const server=require('node:http');const fs=require('node:fs');const cp=require('node:child_process');const path=require('node:path');
+const repo='/workspace/habits4';const base='e14e155c4f27effe8a20af17872e22441407167e';const r2='release-d287d7acf35afdebf6cc';
+const oldPaths=cp.execFileSync('git',['-C',repo,'ls-tree','-r','--name-only',base],{encoding:'utf8'}).trim().split('\n');
+const old=Object.fromEntries(['index.html','sw.js',...oldPaths.filter(f=>f.startsWith(`${r2}-`))].map(f=>[f,cp.execFileSync('git',['-C',repo,'show',`${base}:${f}`])]));
+const formats={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
+const site=server.createServer((req,res)=>{const part=new URL(req.url,'http://l.test').pathname;if(!part.startsWith('/-/')){res.writeHead(404).end();return;}const name=part.slice(3)||'index.html';const body=old[name];if(!body){res.writeHead(404).end();return;}res.writeHead(200,{'content-type':formats[path.extname(name)]||'application/octet-stream'});res.end(body);});
+(async()=>{await new Promise(r=>site.listen(0,r));const port=site.address().port;const b=await chromium.launch();const z=await b.newPage();
+await z.goto(`http://127.0.0.1:${port}/-/`);
+await z.evaluate(()=>localStorage.setItem('habitsProductionV2.v3',JSON.stringify({schemaVersion:7,habits:[],unlockedAchievements:[],moods:{},reviews:{},dayNotes:{},archive:[],domains:[],deleted:[]})));
+await z.reload();await z.waitForFunction(()=>window.__booted===true);await z.waitForTimeout(1200);
+await z.locator('#settingsBtn').click();await z.waitForTimeout(300);
+const has=await z.evaluate(()=>({importFile:!!document.getElementById('importFile'),backup:!!document.getElementById('settingsBackup'),d:document.getElementById('settingsBackup')?.open}));
+console.log('settings',JSON.stringify(has));
+await z.evaluate(()=>{const d=document.getElementById('settingsBackup');if(d)d.open=true;});
+await z.locator('#importFile').setInputFiles(path.join(repo,'tests','fixtures','backup-1.0.30-synthetic.json'));
+await z.waitForTimeout(2500);
+console.log('after',await z.evaluate(()=>({preview:!!document.querySelector('#p6DataPreview'),open:document.querySelector('#p6DataPreview')?.open,apply:!!document.getElementById('p6Apply'),toast:[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' | ')})));
+await b.close();site.close();})();

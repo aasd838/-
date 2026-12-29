@@ -297,6 +297,28 @@ function fullV6() {
       } else {
         ok(`${engineName} G3b the artefact restores the prior figures on 1.0.30`, false, 'fixture missing');
       }
+      // G3c: the recovery a real device can perform. 1.0.30 on v7 data is locked
+      // and refuses to write, so the documented route is: clear the app's site
+      // data, then import the backup. Prove that route end to end.
+      {
+        const pinned = path.join(REPO, 'tests', 'fixtures', 'backup-1.0.30-synthetic.json');
+        const want = JSON.parse(fs.readFileSync(pinned, 'utf8'));
+        const text7 = JSON.stringify({format:'habits-pro-isolated-backup-1', core:{schemaVersion:7, habits:[], unlockedAchievements:[], moods:{}, reviews:{}, dayNotes:{}, archive:[], domains:[], deleted:[]}, journals:{rescue:{}, flex:{}, connected:{}, achievements:{}}});
+        await page.evaluate(() => localStorage.clear());
+        await boot(page, null);
+        await importText(page, text7).catch(() => null);
+        await page.waitForTimeout(300);
+        const lockedCards = await page.locator('.habit-card').count();
+        await page.evaluate(() => localStorage.clear());
+        await boot(page, null);
+        await importText(page, fs.readFileSync(pinned, 'utf8'));
+        await page.waitForTimeout(400);
+        const restored = JSON.parse(await exportText(page));
+        const sameHabits = JSON.stringify(restored.core.habits) === JSON.stringify(want.core.habits);
+        const sameJournals = JOURNALS.every(k => canon(JSON.stringify(restored.journals[k.slice(P.length)] || {})) === canon(JSON.stringify(want.journals[k.slice(P.length)] || {})));
+        ok(`${engineName} G3c clearing site data then importing the artefact restores every habit on 1.0.30`, sameHabits && sameJournals,
+          `lockedCards=${lockedCards} habits=${sameHabits} journals=${sameJournals}`);
+      }
       await page.context().close();
     }
 
