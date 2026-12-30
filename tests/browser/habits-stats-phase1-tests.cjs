@@ -260,17 +260,26 @@ async function run(engine,label){
       assert.ok(o.neutral.count>=3,`neutral ${o.neutral.count}`);
       await ctx.close();emit('T12 skips and freeze: two skips neutral, the third a recorded failure, the frozen day outside the denominator');
     }
-    // T13 range control: 90 and custom, and a custom range over 90 is refused.
+    // T13 range control: 90 and custom. Stage 5 lifted the old 90-day cap on a
+    // custom range on purpose (plan item 9), so a full year is accepted now and
+    // the only refusal left is the ten-year bound.
     {
       const f=F1(),{p,ctx}=await setup(f);await nav(p);
       await p.locator('[data-decision-days="90"]').click();await p.waitForTimeout(200);
       const o90=await proj(p,{from:day(-90),to:day(-1)});
       assert.equal(o90.days,90);assert.equal(o90.to,day(-1));
       await p.locator('[data-decision-custom]').click();await p.waitForTimeout(150);
-      await p.locator('#decisionFrom').fill(day(-120));
+      await p.locator('#decisionFrom').fill(day(-365));
+      await p.locator('#decisionTo').fill(day(-1));
+      await p.locator('[data-decision-apply]').click();await p.waitForTimeout(300);
+      const oYear=await p.evaluate(()=>{const d=HabitsApp.readStatsDecision();return {days:d.days,last:d.rows.at(-1).d};});
+      assert.equal(oYear.days,365,'a custom range of a full year is accepted');
+      assert.equal(oYear.last,day(-1),'the accepted range ends yesterday');
+      assert.equal(await p.locator('[data-decision-custom-note]').innerText(),'','no refusal for a year-long custom range');
+      await p.locator('#decisionFrom').fill(day(-4000));
       await p.locator('#decisionTo').fill(day(-1));
       await p.locator('[data-decision-apply]').click();await p.waitForTimeout(200);
-      assert.match(await p.locator('[data-decision-custom-note]').innerText(),/٩٠/);
+      assert.match(await p.locator('[data-decision-custom-note]').innerText(),/عشر/,'a range beyond ten years is refused');
       await p.locator('#decisionFrom').fill(day(-14));
       await p.locator('#decisionTo').fill(day(-1));
       await p.locator('[data-decision-apply]').click();await p.waitForTimeout(250);
@@ -278,7 +287,7 @@ async function run(engine,label){
       assert.equal(custom.days,14);
       assert.equal(await p.evaluate(()=>HabitsApp.readStatsDecision().end),day(0));
       assert.equal(await p.evaluate(()=>HabitsApp.readStatsDecision().rows.at(-1).d),day(-1));
-      await ctx.close();emit('T13 range control: 7/30/90 and a 14-day custom range end yesterday; a 120-day custom range is refused with a message');
+      await ctx.close();emit('T13 range control: 7/30/90 and a 14-day custom range end yesterday; a year-long custom range is accepted, beyond ten years is refused');
     }
     // T14/T15 resume affordance and the no-write witness.
     {
