@@ -157,6 +157,482 @@
     const bars=o.weeks.map(w=>{const pct=w.pct===null?0:w.pct;return `<div class="decision-week-bar" role="img" aria-label="أسبوع ${this.ar(w.from)}: ${w.pct===null?'بلا أيام مجدولة':`${this.ar(w.pct)}%`}"><span style="height:${Math.max(2,pct)}%"></span><small>${this.arDate(w.from)}</small></div>`;}).join('');
     return `<section class="insight-card decision-rhythm" aria-labelledby="decisionRhythmTitle"><h3 class="decision-sub" id="decisionRhythmTitle">الإيقاع الأسبوعي</h3><div class="decision-rhythm-bars">${bars}</div><p class="insight-note">نسبة الالتزام لكل أسبوع، من السبت إلى الجمعة.</p></section>`;
   },
+  // Stage 5: the year as points. One column per closed day, read from the derived
+  // table, so scrolling a year never re-derives the history. A day with nothing
+  // scheduled is a gap in the line, not a zero, and the totals underneath are the
+  // table's own counts, so the picture and the number cannot disagree.
+  yearPoints(cache, info) {
+    const rows = [];
+    for (const d of Object.keys(cache.d).sort()) {
+      const row = cache.d[d];
+      let done = 0, mini = 0, sched = 0;
+      for (let i = 0; i < row.length; i++) {
+        const c = row[i];
+        if (c === 'c') { done++; sched++; }
+        else if (c === 'm') { mini++; sched++; }
+        else if (c === 'p' || c === 'f' || c === 'n') sched++;
+      }
+      rows.push({ d, done, mini, sched });
+    }
+    const W = Math.max(rows.length, 1), H = 170;
+    // The vertical scale is the data's own range, widened by five points each way
+    // and never narrower than twenty: a year of 60 to 80 percent adherence in a
+    // fixed 0 to 100 frame is a flat band over a lot of empty space. The range is
+    // printed under the chart so the scale is never a guess.
+    const ratios = rows.filter(r => r.sched).map(r => r.done / r.sched);
+    let lo = ratios.length ? Math.max(0, Math.floor(Math.min(...ratios) * 10) / 10 - 0.05) : 0;
+    let hi = ratios.length ? Math.min(1, Math.ceil(Math.max(...ratios) * 10) / 10 + 0.05) : 1;
+    if (hi - lo < 0.2) hi = Math.min(1, lo + 0.2);
+    if (hi - lo < 0.2) lo = Math.max(0, hi - 0.2);
+    const py = v => H - 5 - Math.round(((v - lo) / (hi - lo)) * (H - 10));
+    const runs = [];
+    let run = null;
+    rows.forEach((r, i) => {
+      if (!r.sched) { run = null; return; }
+      const y = py(r.done / r.sched);
+      if (!run) { run = []; runs.push(run); }
+      run.push(`${i},${y}`);
+    });
+    // Raw days as faint dots, and a seven-day rolling average over them as the
+    // line: a year of single days at phone width is a comb, not a reading. The
+    // average is only drawn where all seven days carry a schedule.
+    // One path for every day, drawn as short segments with round caps: a year is a
+    // thousand dots, and a thousand SVG elements is what made this card expensive
+    // to build on a slow machine.
+    let dots = '';
+    rows.forEach((r, i) => {
+      if (!r.sched) return;
+      dots += `M${i} ${py(r.done / r.sched)}h0.01`;
+    });
+    const avg = [];
+    let avgRun = null;
+    rows.forEach((r, i) => {
+      if (i < 6) return;
+      const window = rows.slice(i - 6, i + 1);
+      if (!window.every(x => x.sched)) { avgRun = null; return; }
+      const done = window.reduce((sum, x) => sum + x.done, 0);
+      const sched = window.reduce((sum, x) => sum + x.sched, 0);
+      const y = py(done / sched);
+      if (!avgRun) { avgRun = []; avg.push(avgRun); }
+      avgRun.push(`${i},${y}`);
+    });
+    const lines = avg.map(points => points.length === 1
+      ? `<circle cx="${points[0].split(',')[0]}" cy="${points[0].split(',')[1]}" r="2" class="decision-year-dot"/>`
+      : `<polyline points="${points.join(' ')}" fill="none" class="decision-year-line"/>`).join('');
+    // Month names are placed by space, not by index: a label is kept only when it
+    // clears the previous one by most of a label width, so four to six names sit
+    // under the year at phone width and none of them touch or run off the edge.
+    // Month names are chosen by room, not by a fixed count: a year gets four or
+    // five, and a profile spanning three years still gets four or five rather
+    // than one per quarter. Each is measured against the previous one so none of
+    // them touch, and each is placed at its month's centre as a fraction of the
+    // chart, so it stays 11 px at any card width.
+    const monthSpans = [];
+    let seen = '';
+    rows.forEach((r, i) => {
+      const m = r.d.slice(0, 7);
+      if (m === seen) return;
+      seen = m;
+      let end = i;
+      while (end + 1 < rows.length && rows[end + 1].d.slice(0, 7) === m) end++;
+      monthSpans.push({m, start: i, end});
+    });
+    const wanted = Math.min(5, monthSpans.length);
+    const step = Math.max(1, Math.ceil(monthSpans.length / Math.max(wanted, 1)));
+    const months = [];
+    let lastRight = -Infinity;
+    monthSpans.forEach((span, index) => {
+      if (index % step !== 0) return;
+      const label = this.ar(MONTHS[Number(span.m.slice(5)) - 1]);
+      const half = label.length * 5.5 + 6;
+      const x = Math.min(W - half, Math.max(half, Math.round((span.start + span.end) / 2)));
+      if (x - half < lastRight + 8) return;
+      months.push(`<span style="left:${Math.round((x / W) * 1000) / 10}%">${label}</span>`);
+      lastRight = x + half;
+    });
+    const counts = StatsDaily.counts(cache, cache.from, cache.to);
+    const scheduled = counts.c + counts.m + counts.p + counts.f + counts.n;
+    const done = counts.c;
+    const pct = scheduled ? Math.round(done / scheduled * 100) : null;
+    return `<section class="insight-card decision-year" aria-labelledby="decisionYearTitle">
+      <h2 class="insight-card-title" id="decisionYearTitle">السنة بالنقاط</h2>
+      <p class="insight-note">كل نقطة باهتة يوم مغلق، والخط متوسط آخر سبعة أيام. الأيام بلا عادة مجدولة تبقى فراغًا لا صفرًا. المحور من ${this.ar(Math.round(lo * 100))}٪ إلى ${this.ar(Math.round(hi * 100))}٪.</p>
+      <svg viewBox="0 0 ${W} ${H + 20}" class="decision-year-chart" role="img" aria-label="نسبة الالتزام لكل يوم في السنة">
+        <line x1="0" y1="${H - 5}" x2="${W}" y2="${H - 5}" class="decision-year-axis"/>
+        <line x1="0" y1="${py(lo + (hi - lo) / 2)}" x2="${W}" y2="${py(lo + (hi - lo) / 2)}" class="decision-year-guide"/>
+        <path d="${dots}" class="decision-year-dots"/>
+        ${lines}
+      </svg>
+      <div class="decision-year-months" aria-hidden="true">${months.join('')}</div>
+      <p class="decision-year-total">أكملت <bdi>${this.ar(done)}</bdi> من <bdi>${this.ar(scheduled)}</bdi> يومًا مجدولًا${pct === null ? '' : ` (<bdi>${this.ar(pct)}%</bdi>)`}، من ${this.date(cache.from, false)} إلى ${this.date(cache.to, false)}.</p>
+      <div class="decision-toggle" role="group" aria-label="مشاركة الأرقام">
+        <button type="button" class="chip" data-decision-csv>صدّر CSV</button>
+        <button type="button" class="chip" data-decision-image>صورة للمشاركة</button>
+      </div>
+      <p class="insight-note" data-decision-share-note>الصورة تخرج من التطبيق عند مشاركتها. لا تحتوي مفتاح المزامنة ولا معرّف الجهاز ولا أي عادة محذوفة.</p>
+      <p class="insight-note" data-decision-year-stamp>الجدول المجمّع: ${this.ar(Object.keys(cache.d).length)} يومًا${info && info.rebuilt ? '، حُسب الآن من السجلات' : '، محفوظ على هذا الجهاز'}.</p>
+    </section>`;
+  },
+  // Stage 5: the automatic weekly summary. It is computed from the table on every
+  // render, so it can never disagree with it and needs no stored copy: the week
+  // boundary is the app's own Saturday-to-Friday rule, and nothing else about the
+  // clock is involved.
+  weekSummary(cache) {
+    const weeks = new Map();
+    for (const d of Object.keys(cache.d).sort()) {
+      const start = DateUtils.format(Habits._weekStart(DateUtils.parse(d)));
+      let w = weeks.get(start);
+      if (!w) { w = { week: start, from: d, to: d, done: 0, mini: 0, scheduled: 0 }; weeks.set(start, w); }
+      w.to = d;
+      const row = cache.d[d];
+      for (let i = 0; i < row.length; i++) {
+        const c = row[i];
+        if (c === 'c') { w.done++; w.scheduled++; }
+        else if (c === 'm') { w.mini++; w.scheduled++; }
+        else if (c === 'p' || c === 'f' || c === 'n') w.scheduled++;
+      }
+    }
+    const today = DateUtils.format(new Date());
+    const openWeek = DateUtils.format(Habits._weekStart(DateUtils.parse(today)));
+    const closed = [...weeks.values()].filter(w => w.week < openWeek && w.scheduled > 0);
+    if (!closed.length) return `<section class="insight-card decision-weeks" data-decision-weeks aria-labelledby="decisionWeeksTitle">
+      <h2 class="insight-card-title" id="decisionWeeksTitle">الملخص الأسبوعي</h2>
+      <p class="insight-note" data-decision-weeks-empty>لا أسبوع كامل بعد. يبدأ الأسبوع السبت وينتهي الجمعة، ويظهر ملخّصه بعد انتهائه.</p>
+    </section>`;
+    const last = closed.slice(-4).reverse();
+    const rows = last.map(w => {
+      const pct = Math.round(w.done / w.scheduled * 100);
+      return `<li><span>${this.date(w.from, false)} — ${this.date(w.to, false)}</span><bdi>${this.ar(pct)}%</bdi><small><bdi>${this.ar(w.done)}</bdi> من <bdi>${this.ar(w.scheduled)}</bdi> يومًا مجدولًا</small></li>`;
+    }).join('');
+    const best = last.reduce((a, b) => (b.done / b.scheduled > a.done / a.scheduled ? b : a), last[0]);
+    const sentence = last.length > 1 ? `أفضل أسبوع في هذه الفترة هو ${this.date(best.from, false)} — ${this.date(best.to, false)}.` : '';
+    return `<section class="insight-card decision-weeks" data-decision-weeks aria-labelledby="decisionWeeksTitle">
+      <h2 class="insight-card-title" id="decisionWeeksTitle">الملخص الأسبوعي</h2>
+      <p class="insight-note">أسبوع كامل من السبت إلى الجمعة، من نفس أرقام الجدول. لا يُحفظ ملخّص منفصل، فيُعاد بناؤه من البيانات في كل مرة.</p>
+      <ul class="pattern-list" data-decision-week-list>${rows}</ul>
+      ${sentence ? `<p class="insight-note" data-decision-week-best>${sentence}</p>` : ''}
+    </section>`;
+  },
+  // Stage 5: the same table, out of the app. The CSV and the image are built from
+  // the table the screen shows, never from anything else, and carry only the
+  // chosen range: no sync key, no device id, no address, no purged habit.
+  statsCsv(cache) {
+    const header = ['date', 'done', 'mini', 'scheduled', ...cache.m.map(h => h.name)];
+    const lines = [header.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')];
+    for (const d of Object.keys(cache.d).sort()) {
+      const row = cache.d[d];
+      let done = 0, mini = 0, sched = 0;
+      const cells = [];
+      for (let i = 0; i < row.length; i++) {
+        const c = row[i];
+        if (c === 'c') { done++; sched++; }
+        else if (c === 'm') { mini++; sched++; }
+        else if (c === 'p' || c === 'f' || c === 'n') sched++;
+        cells.push(StatsDaily.NAMES[c] || '');
+      }
+      lines.push([`"${d}"`, done, mini, sched, ...cells].join(','));
+    }
+    // A BOM so Excel reads the Arabic names as UTF-8 instead of mojibake.
+    return '\ufeff' + lines.join('\r\n') + '\r\n';
+  },
+  exportStatsCsv(cache) {
+    const blob = new Blob([this.statsCsv(cache)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `habits-stats-${cache.from}-${cache.to}.csv`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+  // The shareable image is the year chart as pixels: the same points, the same
+  // totals, nothing else. It leaves the app only when the reader shares it, and
+  // the notice next to the button says so before it does.
+  shareImage(cache) {
+    try {
+      const width = 1080, height = 620, pad = 56;
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('canvas');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      const days = Object.keys(cache.d).sort();
+      const rows = days.map(d => {
+        const row = cache.d[d];
+        let done = 0, sched = 0;
+        for (let i = 0; i < row.length; i++) {
+          const c = row[i];
+          if (c === 'c') { done++; sched++; }
+          else if (c === 'm' || c === 'p' || c === 'f' || c === 'n') sched++;
+        }
+        return { d, done, sched };
+      });
+      const top = 176, chartH = 250, chartW = width - pad * 2;
+      const x = i => pad + (rows.length > 1 ? (i / (rows.length - 1)) * chartW : chartW / 2);
+      const y = v => top + chartH - Math.round(v * chartH);
+      // baseline
+      ctx.strokeStyle = '#dfe7e3'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(pad, top + chartH); ctx.lineTo(pad + chartW, top + chartH); ctx.stroke();
+      // the days themselves, faint
+      ctx.fillStyle = 'rgba(15,107,79,.45)';
+      rows.forEach((r, i) => {
+        if (!r.sched) return;
+        ctx.beginPath(); ctx.arc(x(i), y(r.done / r.sched), 2, 0, Math.PI * 2); ctx.fill();
+      });
+      // the seven-day average, drawn at the size the reader sees
+      ctx.strokeStyle = '#0f6b4f'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      let started = false;
+      rows.forEach((r, i) => {
+        if (i < 6) return;
+        const w = rows.slice(i - 6, i + 1);
+        if (!w.every(v => v.sched)) { started = false; return; }
+        const done = w.reduce((a, v) => a + v.done, 0), sched = w.reduce((a, v) => a + v.sched, 0);
+        if (!started) { ctx.beginPath(); ctx.moveTo(x(i), y(done / sched)); started = true; }
+        else ctx.lineTo(x(i), y(done / sched));
+      });
+      if (started) ctx.stroke();
+      // month labels, measured so they never collide
+      ctx.font = '500 22px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = '#5b6b65';
+      ctx.textAlign = 'center';
+      let lastRight = -Infinity, seen = '', index = 0;
+      rows.forEach((r, i) => {
+        const m = r.d.slice(0, 7);
+        if (m === seen) return;
+        seen = m;
+        let end = i;
+        while (end + 1 < rows.length && rows[end + 1].d.slice(0, 7) === m) end++;
+        if (index++ % 2) return;
+        const label = MONTHS[Number(m.slice(5)) - 1];
+        const cx = x((i + end) / 2);
+        const w = ctx.measureText(label).width;
+        if (cx - w / 2 < lastRight + 16) return;
+        ctx.fillText(label, cx, top + chartH + 34);
+        lastRight = cx + w / 2;
+      });
+      const counts = StatsDaily.counts(cache, cache.from, cache.to);
+      const scheduled = counts.c + counts.m + counts.p + counts.f + counts.n;
+      const pct = scheduled ? Math.round(counts.c / scheduled * 100) : null;
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0f3d2e';
+      ctx.font = '700 40px system-ui, -apple-system, sans-serif';
+      ctx.fillText('السنة بالنقاط', width - pad, 92);
+      ctx.font = '400 26px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`${counts.c} / ${scheduled}${pct === null ? '' : `  (${pct}%)`}`, width - pad, 516);
+      ctx.fillStyle = '#5b6b65';
+      ctx.fillText(`${cache.from} → ${cache.to}`, width - pad, 560);
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url; a.download = `habits-year-${cache.from}-${cache.to}.png`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      return true;
+    } catch (err) {
+      // A share that fails silently is worse than no button.
+      UI.toast('تعذّر تجهيز الصورة. جرّب مرة أخرى، أو استخدم «صدّر CSV».', 'error');
+      return false;
+    }
+  },
+  // Stage 5: the stations of building a habit. They are signals, not a promise:
+  // every one is labelled an estimate, and the 66-day station carries the caution
+  // that the literature gives a range from 18 to 254 days, never one number.
+  STATIONS: [7, 21, 30, 66, 90],
+  streakOf(cache, habitId) {
+    const days = Object.keys(cache.d).sort();
+    let run = 0;
+    for (let i = days.length - 1; i >= 0; i--) {
+      const state = StatsDaily.code(cache, days[i], habitId);
+      if (state === 'complete' || state === 'mini') { run++; continue; }
+      if (state === 'rest' || state === 'open') continue;
+      break;
+    }
+    return run;
+  },
+  stationsCard(cache) {
+    const rows = [];
+    for (const h of State.habits) {
+      if (!cache.h.includes(h.id)) continue;
+      const streak = this.streakOf(cache, h.id);
+      if (streak < 1) continue;
+      const passed = this.STATIONS.filter(n => streak >= n);
+      const next = this.STATIONS.find(n => streak < n) || null;
+      rows.push({ id: h.id, name: h.name, streak, passed: passed.length ? passed[passed.length - 1] : 0, next });
+    }
+    rows.sort((a, b) => b.streak - a.streak);
+    const list = rows.slice(0, 6).map(r => `<li><span>${escapeHtml(r.name)}</span><bdi>${this.ar(r.streak)}</bdi><small>${r.next ? `المحطة القادمة ${this.ar(r.next)} يومًا (تقدير)` : 'تجاوزت آخر محطة'}</small></li>`).join('');
+    return `<section class="insight-card decision-stations" aria-labelledby="decisionStationsTitle">
+      <h2 class="insight-card-title" id="decisionStationsTitle">محطات بناء العادة</h2>
+      <p class="insight-note">محطات (٧، ٢١، ٣٠، ٦٦، ٩٠ يومًا) موسومة كتقديرات، لا وعدًا.</p>
+      ${rows.length ? `<ul class="pattern-list" data-decision-station-list>${list}</ul>` : '<p class="insight-note">لا سلسلة حالية في هذه الفترة.</p>'}
+      <p class="insight-note" data-decision-station-caution>الـ ٦٦ يومًا إشارة شائعة، والأدبيات تعطي مدى من ١٨ إلى ٢٥٤ يومًا حسب العادة والشخص. لا نعرض ٦٦ يومًا كزمن لتكوين العادة.</p>
+    </section>`;
+  },
+  // Stage 5: the cumulative goal and its arrival estimate. The goal is the one
+  // piece of real data stage 5 adds; the arrival date is derived from the rate of
+  // the last thirty closed days and is always shown with what it rests on.
+  goalCard(cache) {
+    const counts = StatsDaily.counts(cache, cache.from, cache.to);
+    const total = counts.c;
+    const goal = State.goal;
+    const rateWindow = 30;
+    const recent = StatsDaily.counts(cache, StatsDecision.shift(cache.to, -(rateWindow - 1)), cache.to);
+    const recentDays = Math.min(rateWindow, recent.days || rateWindow);
+    const perDay = recentDays ? recent.c / recentDays : 0;
+    if (!goal) {
+      return `<section class="insight-card decision-goal" aria-labelledby="decisionGoalTitle">
+        <h2 class="insight-card-title" id="decisionGoalTitle">الهدف التراكمي</h2>
+        <p class="insight-note">هدف واحد على مجموع أيامك المكتملة في كل العادات. عندك الآن <bdi>${this.ar(total)}</bdi> يومًا مكتملًا.</p>
+        <label for="decisionGoalTarget" class="insight-note">الهدف بالأيام</label>
+        <input id="decisionGoalTarget" class="text-input" type="number" inputmode="numeric" min="1" max="100000" step="1" data-decision-goal-target/>
+        <button type="button" class="chip" data-decision-goal-save>احفظ الهدف</button>
+        <p class="insight-note" data-decision-goal-note hidden></p>
+      </section>`;
+    }
+    const remaining = Math.max(0, goal.target - total);
+    const reached = remaining === 0;
+    const daysLeft = !reached && perDay > 0 ? Math.ceil(remaining / perDay) : null;
+    const arrival = daysLeft !== null ? StatsDecision.shift(DateUtils.format(new Date()), daysLeft) : null;
+    const line = reached
+      ? `وصلت إلى الهدف: <bdi>${this.ar(total)}</bdi> من <bdi>${this.ar(goal.target)}</bdi> يومًا مكتملًا.`
+      : daysLeft === null
+        ? `باقي <bdi>${this.ar(remaining)}</bdi> يومًا مكتملًا من <bdi>${this.ar(goal.target)}</bdi>. لا معدّل في آخر ثلاثين يومًا، فلا تاريخ وصول.`
+        : `باقي <bdi>${this.ar(remaining)}</bdi> يومًا مكتملًا من <bdi>${this.ar(goal.target)}</bdi>. بمعدّل آخر ثلاثين يومًا (<bdi>${this.ar(Math.round(perDay * 10) / 10)}</bdi> يومًا مكتملًا في اليوم) يصل تقديريًا في ${this.date(arrival, false)}.`;
+    return `<section class="insight-card decision-goal" aria-labelledby="decisionGoalTitle">
+      <h2 class="insight-card-title" id="decisionGoalTitle">الهدف التراكمي</h2>
+      <p class="decision-goal-line" data-decision-goal-line>${line}</p>
+      <p class="insight-note">${reached ? '' : 'التاريخ تقدير من معدّلك الفعلي، وليس وعدًا: يتغيّر بتغيّر الأيام.'}</p>
+      <div class="decision-toggle" role="group" aria-label="الهدف">
+        <label for="decisionGoalTarget" class="insight-note">تغيير الهدف</label>
+        <input id="decisionGoalTarget" class="text-input" type="number" inputmode="numeric" min="1" max="100000" step="1" value="${this.ar(goal.target)}" data-decision-goal-target/>
+        <button type="button" class="chip" data-decision-goal-save>احفظ</button>
+        <button type="button" class="chip" data-decision-goal-clear>امسح الهدف</button>
+      </div>
+      <p class="insight-note" data-decision-goal-note hidden></p>
+    </section>`;
+  },
+  // Stage 5: when the work actually happened. Only a stamp recorded on the day
+  // itself is a sample: a completion backfilled later carries today's clock on an
+  // older day and is excluded, so the figure can never be built from memory. The
+  // coverage line is always printed, and below 14 stamped days or half the logged
+  // days there is no figure at all.
+  timeSamples(cache) {
+    const bands = [[0, 4], [4, 8], [8, 12], [12, 16], [16, 20], [20, 24]];
+    const counts = bands.map(() => 0);
+    let stamped = 0, eligible = 0, archived = 0;
+    const take = (habit, dayOk) => {
+      // recordAt is the app's own source stamp for a completion; times is the older
+      // same-day path. Read both, preferring recordAt, so the card cannot show an
+      // empty coverage on a profile that only carries the source stamp.
+      const stamps = {};
+      for (const field of ['times', 'recordAt']) {
+        const map = habit && habit[field];
+        if (!map || typeof map !== 'object') continue;
+        for (const [d, t] of Object.entries(map)) if (!(d in stamps) || field === 'recordAt') stamps[d] = t;
+      }
+      for (const [d, t] of Object.entries(stamps)) {
+        if (!dayOk(d)) continue;
+        eligible++;
+        const when = Number(t);
+        if (!Number.isFinite(when) || when <= 0) continue;
+        const at = new Date(when);
+        if (DateUtils.format(at) !== d) continue;
+        stamped++;
+        const hour = at.getHours();
+        const at2 = bands.findIndex(([a, b]) => hour >= a && hour < b);
+        if (at2 >= 0) counts[at2]++;
+      }
+    };
+    const logged = (id, d) => {
+      const state = StatsDaily.code(cache, d, id);
+      return state === 'complete' || state === 'mini' || state === 'partial';
+    };
+    for (const h of State.habits) take(h, d => logged(h.id, d));
+    for (const e of State.archive) {
+      if (!e || !e.habit || !e.habit.times) continue;
+      const codes = e.days || {};
+      take(e.habit, d => codes[d] === 'c' || codes[d] === 'm' || codes[d] === 'p');
+      archived++;
+    }
+    return { counts, bands, stamped, eligible, archived, coverage: eligible ? Math.round(stamped / eligible * 100) : 0 };
+  },
+  timeCard(cache) {
+    const t = this.timeSamples(cache);
+    const enough = t.stamped >= 14 && t.coverage >= 50;
+    const top = t.counts.reduce((best, n, i) => (n > t.counts[best] ? i : best), 0);
+    const band = i => `${this.ar(t.bands[i][0])}–${this.ar(t.bands[i][1])}`;
+    const bars = t.counts.map((n, i) => `<li><span>${band(i)}</span><bdi>${this.ar(n)}</bdi><i class="decision-time-bar" style="--share:${t.stamped ? Math.round(n / t.stamped * 100) : 0}%"></i></li>`).join('');
+    const coverage = `<p class="insight-note" data-decision-time-coverage>التغطية: <bdi>${this.ar(t.stamped)}</bdi> من <bdi>${this.ar(t.eligible)}</bdi> يومًا مسجّلًا (<bdi>${this.ar(t.coverage)}%</bdi>)${t.archived ? `، مع ${this.ar(t.archived)} عادة في الأرشيف` : ''}.</p>`;
+    if (!enough) {
+      return `<section class="insight-card decision-time" aria-labelledby="decisionTimeTitle">
+        <h2 class="insight-card-title" id="decisionTimeTitle">وقت اليوم</h2>
+        <p class="insight-note" data-decision-time-gate>لا يكفي بعد لعرض وقت اليوم: يحتاج ١٤ يومًا بوقت مسجّل في يومه، وتغطية ٥٠% على الأقل.</p>
+        ${coverage}
+      </section>`;
+    }
+    return `<section class="insight-card decision-time" aria-labelledby="decisionTimeTitle">
+      <h2 class="insight-card-title" id="decisionTimeTitle">وقت اليوم</h2>
+      <p class="insight-note">متى تُسجّل عادتك عادةً. الوقت يُحسب من تسجيل اليوم نفسه فقط، والتسجيل المتأخر لا يُحتسب وقتًا.</p>
+      <ul class="decision-time-list" data-decision-time-list>${bars}</ul>
+      <p class="decision-time-top" data-decision-time-top>أكثر فترة تسجيلًا عندك ${band(top)} (<bdi>${this.ar(t.counts[top])}</bdi> من <bdi>${this.ar(t.stamped)}</bdi>).</p>
+      ${coverage}
+    </section>`;
+  },
+  // Stage 5: two complete periods side by side. Only periods the table holds
+  // whole are offered, so a partial month at either edge can never be compared
+  // with a full one, and the comparison is computed when the reader picks it,
+  // never on every render.
+  completePeriods(cache, mode) {
+    const out = [];
+    if (!cache || !cache.d) return out;
+    const days = Object.keys(cache.d).sort();
+    const from = cache.from, to = cache.to;
+    const seen = new Set();
+    for (const d of days) {
+      const key = mode === 'year' ? d.slice(0, 4) : d.slice(0, 7);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const first = mode === 'year' ? `${key}-01-01` : `${key}-01`;
+      const [y, m] = mode === 'year' ? [Number(key), 1] : [Number(key.slice(0, 4)), Number(key.slice(5))];
+      const lastDate = new Date(Date.UTC(y, mode === 'year' ? 11 : m - 1, mode === 'year' ? 31 : new Date(Date.UTC(y, m, 0)).getUTCDate()));
+      const last = lastDate.toISOString().slice(0, 10);
+      if (first >= from && last <= to) {
+        out.push({ key, from: first, to: last, label: mode === 'year' ? this.ar(key) : `${MONTHS[m - 1]} ${this.ar(y)}` });
+      }
+    }
+    return out;
+  },
+  compareCard(cache, sel) {
+    const mode = sel && sel.mode === 'year' ? 'year' : 'month';
+    const periods = this.completePeriods(cache, mode);
+    const chosen = sel && sel[mode] ? sel[mode] : null;
+    const a = chosen && chosen.a, b = chosen && chosen.b;
+    const options = periods.map(p => `<option value="${p.key}">${p.label}</option>`).join('');
+    const pick = (which, value) => `<select class="text-input" data-decision-compare-${which}>${periods.map(p => `<option value="${p.key}"${p.key === value ? ' selected' : ''}>${p.label}</option>`).join('')}</select>`;
+    const body = periods.length < 2
+      ? `<p class="insight-note" data-decision-compare-note>لا توجد فترتان كاملتان بعد. تحتاج شهرين كاملين على الأقل${mode === 'year' ? '، أو سنتين' : ''}، والأشهر الناقصة في الطرفين لا تدخل المقارنة.</p>`
+      : `${pick('a', a || periods[periods.length - 2].key)}${pick('b', b || periods[periods.length - 1].key)}<div data-decision-compare-result>${this.compareText(cache, mode, periods, a || periods[periods.length - 2].key, b || periods[periods.length - 1].key)}</div>`;
+    return `<section class="insight-card decision-compare" aria-labelledby="decisionCompareTitle">
+      <h2 class="insight-card-title" id="decisionCompareTitle">فترة مقابل فترة</h2>
+      <div class="decision-toggle" role="group" aria-label="نوع المقارنة">
+        <button type="button" data-decision-compare-mode="month" aria-pressed="${mode === 'month'}">شهر بشهر</button>
+        <button type="button" data-decision-compare-mode="year" aria-pressed="${mode === 'year'}">سنة بسنة</button>
+      </div>
+      ${body}
+    </section>`;
+  },
+  compareText(cache, mode, periods, aKey, bKey) {
+    const a = periods.find(p => p.key === aKey), b = periods.find(p => p.key === bKey);
+    if (!a || !b || a.key === b.key) return '<p class="insight-note">اختر فترتين مختلفتين.</p>';
+    const side = p => {
+      const c = StatsDaily.counts(cache, p.from, p.to);
+      const scheduled = c.c + c.m + c.p + c.f + c.n;
+      return { label: p.label, done: c.c, scheduled, pct: scheduled ? Math.round(c.c / scheduled * 100) : null };
+    };
+    const x = side(a), y = side(b);
+    if (x.pct === null || y.pct === null) return '<p class="insight-note">إحدى الفترتين بلا أيام مجدولة.</p>';
+    const delta = y.pct - x.pct;
+    const word = delta === 0 ? 'بلا تغيير' : delta > 0 ? `أعلى بـ ${this.ar(delta)} نقطة` : `أقل بـ ${this.ar(Math.abs(delta))} نقطة`;
+    return `<p class="decision-compare-line" data-decision-compare-line>${y.label}: <bdi>${this.ar(y.done)}</bdi> من <bdi>${this.ar(y.scheduled)}</bdi> (<bdi>${this.ar(y.pct)}%</bdi>)، مقابل ${x.label}: <bdi>${this.ar(x.done)}</bdi> من <bdi>${this.ar(x.scheduled)}</bdi> (<bdi>${this.ar(x.pct)}%</bdi>). ${y.label} ${word}.</p>`;
+  },
   insightLine(o) {return o.sentence?`<p class="decision-insight" data-decision-sentence>${this.ar(o.sentence)}</p>`:'';},
   customBar() {
     const on=!!this.custom;

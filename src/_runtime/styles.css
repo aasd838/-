@@ -1501,3 +1501,27 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .pattern-list li > bdi {font-weight:700}
 .pattern-list li > small {grid-column:1 / -1;color:var(--text-2);font-size:.74rem;line-height:1.5}
 .pattern-insufficient {margin:0;font-size:.82rem;color:var(--orange)}
+
+/* Stage 5: the year as points. The line is the reading; the axis is a rule, not
+   a frame, and month names sit under it without touching each other. */
+.decision-year-chart {display:block;width:100%;height:auto;margin:10px 0 4px;direction:ltr}
+.decision-year-line {stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.decision-year-dot {fill:var(--accent)}
+.decision-year-axis {stroke:var(--border);stroke-width:1;vector-effect:non-scaling-stroke}
+.decision-year-dots {fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;opacity:.32}
+.decision-year-months {position:relative;height:18px;margin:2px 0 6px;direction:ltr}
+.decision-year-months span {position:absolute;transform:translateX(-50%);font-size:11px;line-height:18px;color:var(--text-2);white-space:nowrap}
+.decision-year-guide {stroke:#cbd8d2;stroke-width:1;stroke-dasharray:4 5}
+.decision-year-total {margin:6px 0 0;font-size:.9rem;color:var(--text)}
+.decision-year-total bdi {font-weight:700}
+.decision-year-dot {opacity:.35}
+.decision-year-line {stroke-width:2}
+.decision-compare select {margin:6px 6px 0 0;max-width:46%}
+.decision-compare-line {margin:10px 0 0;font-size:.88rem;line-height:1.7;color:var(--text)}
+.decision-time-list {list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.decision-time-list li {display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center;font-size:.84rem}
+.decision-time-bar {grid-column:1 / -1;display:block;height:6px;border-radius:4px;background:var(--card-2);position:relative}
+.decision-time-bar::after {content:"";position:absolute;inset:0 auto 0 0;width:var(--share);background:var(--accent);border-radius:4px}
+.decision-time-top {margin:10px 0 0;font-size:.88rem;color:var(--text)}
+.decision-goal-line {margin:8px 0 0;font-size:.9rem;line-height:1.75;color:var(--text)}
+.decision-goal .text-input {max-width:120px;margin:4px 6px 0 0}

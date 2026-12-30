@@ -5,7 +5,7 @@ const {runInNewContext}=require('node:vm');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const root=resolve(__dirname,'../..');
-const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.33-phase4-fields.json'),'utf8'));
+const {build}=JSON.parse(readFileSync(resolve(root,'tests/_pins/runtime-1.0.34-phase5-daily.json'),'utf8'));
 const runtime=readFileSync(resolve(root,`${build}-app.js`),'utf8');
 const range=(start,end)=>{
   const a=runtime.indexOf(start), b=runtime.indexOf(end,a);

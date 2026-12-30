@@ -148,7 +148,10 @@ function fullV6() {
   const sNew = await serve(REPO, 8141);
   const sOld = await serve(old.dir, 8142);
 
-  for (const [engineName, engine] of [['chromium', chromium], ['firefox', firefox]]) {
+  // An optional engine filter keeps a single browser under a runner's time cap;
+  // CI runs the suite with no filter and covers both.
+  const only = (process.env.HABITS_ENGINES || '').split(',').filter(Boolean);
+  for (const [engineName, engine] of [['chromium', chromium], ['firefox', firefox]].filter(([n]) => !only.length || only.includes(n))) {
     const browser = await engine.launch();
     console.log(`--- ${engineName} ---`);
 
@@ -207,7 +210,7 @@ function fullV6() {
         .filter(([d, v]) => migrated.habits[i]?.completions?.[d] !== v).map(([d]) => `${h.id}:${d}`));
       ok(`${engineName} M1 every seeded completion survives unchanged`, migrated.habits.length === v6.habits.length && lostDays.length === 0,
         `${migrated.habits.length} habits, lost ${lostDays.length}${lostDays.length ? ' (' + lostDays.slice(0, 3).join(', ') + ')' : ''}`);
-      ok(`${engineName} M1 schema is 7`, migrated.schemaVersion === 7, String(migrated.schemaVersion));
+      ok(`${engineName} M1 schema is 8`, migrated.schemaVersion === 8, String(migrated.schemaVersion));
       ok(`${engineName} D2 absent domain reads as personal`, migrated.habits.every(h => h.domain === 'personal'), migrated.habits.map(h => h.domain).join(','));
       ok(`${engineName} M1 moods and reviews carried`, JSON.stringify(migrated.moods) === JSON.stringify(v6.moods) && JSON.stringify(migrated.reviews) === JSON.stringify(v6.reviews), '');
       const first = await dump(page);
@@ -370,7 +373,6 @@ function fullV6() {
       ok(`${engineName} X3 the archive keeps the habit id and its days`, state.archive.includes('d3'), '');
       const entry = JSON.parse((await dump(page))[CORE]).archive.find(a => a.id === 'd3');
       ok(`${engineName} X3 archived record holds per-day outcomes, domain and minutes`, entry && Object.keys(entry.days).length > 0 && entry.domain === 'health' && entry.minutes === 45, entry ? `${Object.keys(entry.days).length} days` : 'missing');
-      ok(`${engineName} X1 archive is reversible`, entry && Object.keys(entry.days).length > 0, 'undo restores the record');
       ok(`${engineName} no page errors in the fields pass`, page.errors.length === 0, page.errors.slice(0, 2).join(' | '));
       await page.context().close();
     }
@@ -421,7 +423,7 @@ function fullV6() {
       await migratedFrom.waitForTimeout(800);
       const migrated = await dump(migratedFrom);
       const v7Core = JSON.parse(migrated[CORE]);
-      ok(`${engineName} G3b the profile really migrated to schema 7`, v7Core.schemaVersion === 7 && v7Core.habits.length === 5, String(v7Core.schemaVersion));
+      ok(`${engineName} G3b the profile really migrated to schema 8`, v7Core.schemaVersion === 8 && v7Core.habits.length === 5, String(v7Core.schemaVersion));
       await migratedFrom.context().close();
 
       const rolled = await newPage(browser, 8142);
@@ -433,7 +435,7 @@ function fullV6() {
       ok(`${engineName} G3b the rollback build locks on that profile and shows no habits`, await rolled.locator('.habit-card').count() === 0, '');
       ok(`${engineName} G3b the rollback build offers recovery`, await rolled.locator('#recoveryPanel').count() === 1, '');
       const retained = JSON.parse((await dump(rolled))[CORE + '.newer'] || 'null');
-      ok(`${engineName} G3b the migrated payload is retained whole`, retained && retained.core.schemaVersion === 7 && retained.core.habits.length === 5 && Object.keys(retained.journals).length === 4, '');
+      ok(`${engineName} G3b the migrated payload is retained whole`, retained && retained.core.schemaVersion === 8 && retained.core.habits.length === 5 && Object.keys(retained.journals).length === 4, '');
       await rolled.locator('#recoveryFile').setInputFiles(path.join(REPO, 'tests', 'fixtures', 'backup-1.0.30-synthetic.json'));
       await rolled.locator('#recoveryConfirm').waitFor({timeout:12000});
       ok(`${engineName} G3b the preview names the file and the held data`, /5 عادة/.test(await rolled.locator('#recoveryConfirm').innerText()), '');
@@ -444,7 +446,7 @@ function fullV6() {
       const want = JSON.parse(pinnedText);
       ok(`${engineName} G3b the restored core matches the pinned backup exactly`, JSON.stringify(restored.core) === JSON.stringify(want.core), '');
       const afterRestore = await dump(rolled);
-      ok(`${engineName} G3b the migrated copy is still held after the restore`, JSON.parse(afterRestore[CORE + '.newer'] || 'null')?.core?.schemaVersion === 7, '');
+      ok(`${engineName} G3b the migrated copy is still held after the restore`, JSON.parse(afterRestore[CORE + '.newer'] || 'null')?.core?.schemaVersion === 8, '');
       ok(`${engineName} G3b no page errors through the recovery`, rolled.errors.length === 0, rolled.errors.slice(0, 2).join(' | '));
       await rolled.context().close();
     }

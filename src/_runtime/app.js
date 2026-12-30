@@ -54,7 +54,8 @@ const State = {
   domains: [],  // Stage 4: custom habit domains: [{ id, label }] — the five presets live in code
   dayNotes: {}, // Stage 4: one short note per day in the general data: { 'YYYY-MM-DD': text }
   archive: [],  // Stage 4: deleted habits, so deleting one changes no earlier number
-  deleted: []   // Stage 4: [{id, at, revived?}] — an id, a time, nothing else. A permanent delete must not return through sync.
+  deleted: [],  // Stage 4: [{id, at, revived?}] — an id, a time, nothing else. A permanent delete must not return through sync.
+  goal: null    // Stage 5: the cumulative goal {target, setAt}, real data and the reason for schema 8. The arrival date is derived, never stored.
 };
 
 /* أجزاء يقدر المستخدم يخفيها: مصدر واحد للإعداد والعرض والمزامنة. الإخفاء عرض فقط، البيانات ما بتتأثر */
@@ -177,7 +178,7 @@ const DateUtils = {
   }
 };
 
-const SCHEMA_VERSION = 7; // 7: مجالات العادات، المدة المقدرة، أسباب التخطي، ملاحظة اليوم، أرشيف العادات. 6: خطط الإنقاذ والتجميد. 5: إيقاف مؤقت، تكديس، مزاج، مراجعة أسبوعية. 4: تسجيلات متعددة، تذكيرات متعددة، جداول جديدة، حد أقصى، مؤقت
+const SCHEMA_VERSION = 8; // 8: الهدف التراكمي (المرحلة 5) — حقل واحد افتراضي، لا إعادة حساب. 7: مجالات العادات، المدة المقدرة، أسباب التخطي، ملاحظة اليوم، أرشيف العادات. 6: خطط الإنقاذ والتجميد. 5: إيقاف مؤقت، تكديس، مزاج، مراجعة أسبوعية. 4: تسجيلات متعددة، تذكيرات متعددة، جداول جديدة، حد أقصى، مؤقت
 const LEGACY_KEY_V2 = `${DATA_PREFIX}.v2`;
 const BACKUP_KEY = `${DATA_PREFIX}.v3.backup`;
 // معرّفات الإنجازات القديمة التي تغيّرت (المسافة في المعرّف كانت خطأ)
@@ -997,6 +998,16 @@ const Storage = {
       } catch (err) {}
     }
   },
+  // Stage 5: the cumulative goal is the only new core data in schema 8. It is one
+  // target over the completed days of every habit; nothing derived is stored, so
+  // the migration adds a field and recomputes nothing.
+  normalizeGoal(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const target = Math.round(Number(v.target));
+    if (!Number.isInteger(target) || target < 1 || target > 100000) return null;
+    const setAt = typeof v.setAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.setAt) ? v.setAt : null;
+    return { target, setAt };
+  },
   _migrate(data, fromVersion) {
     if (!data || typeof data !== 'object') throw new Error('بنية البيانات غير صحيحة');
     const gone = new Set(Storage.goneIds(data.deleted));
@@ -1005,12 +1016,12 @@ const Storage = {
       ? data.unlockedAchievements.map(id => ACHIEVEMENT_ID_FIX[id] || id)
       : [];
     return {habits,unlockedAchievements:ach,moods:data.moods,reviews:data.reviews,
-      dayNotes:data.dayNotes,archive:data.archive,domains:data.domains,deleted:data.deleted,
+      dayNotes:data.dayNotes,archive:data.archive,domains:data.domains,deleted:data.deleted,goal:this.normalizeGoal(data.goal),
       ...(STABILIZE_OPT_IN?{settings:data.settings}:{}),schemaVersion:SCHEMA_VERSION,fromVersion};
   },
   // بيانات عامة غير مرتبطة بعادة معينة (المزاج والمراجعات): مصدر واحد للحفظ والتصدير والمزامنة
   // بيانات إضافية تُحفظ وتُصدَّر وتتزامن. الإعدادات (الثيم والأصوات) تتبع صاحبها لتلفون جديد. الرقم السري محلي ولا يدخل هنا
-  extras() { return { moods: State.moods, reviews: State.reviews, dayNotes: State.dayNotes, archive: State.archive, domains: State.domains, deleted: State.deleted, settings: { theme: Settings.data.theme, sound: Settings.data.sound, haptic: Settings.data.haptic, riskAlert: Settings.data.riskAlert, ...Object.fromEntries(HIDE_OPTIONS.map(o => [o.key, Settings.data[o.key]])) } }; },
+  extras() { return { moods: State.moods, reviews: State.reviews, dayNotes: State.dayNotes, archive: State.archive, domains: State.domains, deleted: State.deleted, goal: State.goal, settings: { theme: Settings.data.theme, sound: Settings.data.sound, haptic: Settings.data.haptic, riskAlert: Settings.data.riskAlert, ...Object.fromEntries(HIDE_OPTIONS.map(o => [o.key, Settings.data[o.key]])) } }; },
   applyExtras(d, explicit = false) {
     const moods = {}, reviews = {};
     if (d && d.moods && typeof d.moods === 'object') Object.keys(d.moods).forEach(k => { const v = Number(d.moods[k]); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isInteger(v) && v >= 1 && v <= 5) moods[k] = v; });
@@ -1047,6 +1058,7 @@ const Storage = {
     // marker for an id wins, which is what lets a deliberate restore override one.
     State.deleted = Storage.markers(d && d.deleted).slice(-200);
     State.moods = moods; State.reviews = reviews;
+    State.goal = this.normalizeGoal(d && d.goal);
     const incoming=Settings.valid(d?.settings);delete incoming.lastExport;
     if (explicit) {Settings.data={...Settings.data,...incoming};Settings.save();}
     else Settings.data={...Settings.defaults,...incoming,...Settings.persisted};
@@ -3211,7 +3223,7 @@ const ReleaseData = {
       const text=typeof v==='string'?v.trim():'';
       if (/^\d{4}-\d{2}-\d{2}$/.test(k) && text) notes[k]=text.slice(0,DAY_NOTE_MAX);
     }
-    const result={format:this.format,core:{schemaVersion:SCHEMA_VERSION,habits:core.habits,unlockedAchievements:[...new Set((core.unlockedAchievements || []).filter(s=>typeof s==='string').map(s=>ACHIEVEMENT_ID_FIX[s] || s))].sort(),moods:core.moods || {},reviews:core.reviews || {},dayNotes:notes,archive:core.archive || [],domains:core.domains || [],deleted:core.deleted || [],settings:core.settings || {}},journals:{}};
+    const result={format:this.format,core:{schemaVersion:SCHEMA_VERSION,habits:core.habits,unlockedAchievements:[...new Set((core.unlockedAchievements || []).filter(s=>typeof s==='string').map(s=>ACHIEVEMENT_ID_FIX[s] || s))].sort(),moods:core.moods || {},reviews:core.reviews || {},dayNotes:notes,archive:core.archive || [],domains:core.domains || [],deleted:core.deleted || [],goal:Storage.normalizeGoal(core.goal),settings:core.settings || {}},journals:{}};
     if (![result.core.moods,result.core.reviews,result.core.settings,result.core.dayNotes].every(v=>this.object(v)) || !Array.isArray(result.core.archive) || !Array.isArray(result.core.domains) || !Array.isArray(result.core.deleted)) throw Error('extras');
     if (native && Object.keys(this.journalKeys()).some(k=>!Object.hasOwn(journals,k))) throw Error('journals');
     for (const k of Object.keys(this.journalKeys())) {
@@ -3300,6 +3312,30 @@ const ReleaseData = {
   merge(local,remote,ancestor) {
     const conflicts=[];
     const union=(a,b,base,path)=>{
+      // The cumulative goal is one decision, not two fields. It is merged whole,
+      // with the ordinary three-way rule: a side that never set one is not a
+      // disagreement, and a side that changed it wins over an unchanged one.
+      if (path.length===2 && path[0]==='core' && path[1]==='goal') {
+        const hasA=a!==undefined&&a!==null, hasB=b!==undefined&&b!==null;
+        const baseSet=base!==undefined&&base!==null;
+        if (hasA&&hasB&&this.same(a,b)) return structuredClone(a);
+        if (!hasA&&!hasB) return null;
+        // A side that cleared the goal made a decision, not a gap. With an
+        // ancestor, a clear beats a goal the other side never touched, and it is
+        // a real disagreement when the other side changed the goal.
+        if (!hasA) {
+          if (baseSet && !this.same(b,base)) {conflicts.push(path.join(' \u203a '));return null;}
+          return baseSet ? null : structuredClone(b);
+        }
+        if (!hasB) {
+          if (baseSet && !this.same(a,base)) {conflicts.push(path.join(' \u203a '));return structuredClone(a);}
+          return baseSet ? null : structuredClone(a);
+        }
+        if (baseSet && this.same(a,base)) return structuredClone(b);
+        if (baseSet && this.same(b,base)) return structuredClone(a);
+        conflicts.push(path.join(' \u203a '));
+        return structuredClone(a);
+      }
       if (a===undefined || b===undefined) {
         if (base!==undefined) conflicts.push(path.join(' › ')); // no silent resurrection of an undo or removal
         return structuredClone(a===undefined?b:a);
@@ -3524,12 +3560,21 @@ const ReleaseData = {
       const raw=JSON.parse(await file.text()), validated=this.validate(raw);
       this.stage(raw.format===this.format?'import':'migration',validated);
     }
-    catch (_) {if(_.message==='garden-data'){Garden.reportDataBlock();return;}this.message('الملف غير صالح أو غير مدعوم. لم تتغيّر بياناتك.');}
+    catch (_) {
+      if(_.message==='garden-data'){Garden.reportDataBlock();return;}
+      // Stage 5: name which side is newer, and give the route that exists here.
+      if (Storage._locked) return this.message('بياناتك على هذا الجهاز من إصدار أحدث، فلا يمكن الاستيراد الآن. استخدم لوحة الاسترجاع أو حدّث التطبيق. لم نغيّر بياناتك.');
+      if (_.message==='version') return this.message('هذا الملف من إصدار أحدث من تطبيقك. حدّث التطبيق أولًا. لم نغيّر بياناتك.');
+      this.message('الملف غير صالح أو غير مدعوم. لم تتغيّر بياناتك.');
+    }
   },
   rollback() {
     if(!Garden.allowData())return;
     try {const pointer=localStorage.getItem(this.backup);const raw=pointer?.startsWith(this.backup+'.')?localStorage.getItem(pointer):null;if (!raw) throw Error('empty');this.stage('rollback',this.parse(raw));}
-    catch (_) {this.message('لم نجد نسخة تراجع كاملة صالحة.');}
+    catch (_) {
+      if (Storage._locked) return this.message('بياناتك الحالية من إصدار أحدث، فلا يمكن الاسترجاع الآن. استخدم لوحة الاسترجاع أو حدّث التطبيق. لم نغيّر بياناتك.');
+      this.message('لم نجد نسخة تراجع كاملة صالحة.');
+    }
   },
   noteDropped(n) {
     this.dialog.querySelector('#p6DroppedReadings')?.remove();
@@ -6771,6 +6816,27 @@ const StatsPanel = {
   // and the month pager are session state, and the per-habit year vector is
   // cached so reopening a card never recomputes the whole history.
   cardSort:'adherence', habitMonths:new Map(), openCards:new Set(), yearCache:new Map(), yearBuilds:0,
+  yearBuildPending:false, yearBuildMs:null,
+  // The comparison is a reader choice, held for the session only: nothing about
+  // it is stored, and it is computed when it changes, not on every render.
+  compareSel:null,
+  // A cold table shows this while the build runs on the next frame.
+  yearLoadingCard() {
+    return `<section class="insight-card decision-year" data-decision-year-loading aria-busy="true" aria-labelledby="decisionYearLoading">
+      <h2 class="insight-card-title" id="decisionYearLoading">السنة بالنقاط</h2>
+      <p class="insight-note" data-decision-year-progress>جارٍ تجهيز جدول السنة من سجلاتك…</p>
+    </section>`;
+  },
+  // The year cards read one derived table. They are rendered from a single place
+  // so the deferred first build can fill just this block instead of the whole view.
+  yearCards(cache, info) {
+    return this.yearPoints(cache, info)+this.yearRest(cache);
+  },
+  // The cards under the chart are a second frame's work: the opening gate is the
+  // table itself, so nothing else is allowed in front of it.
+  yearRest(cache) {
+    return this.compareCard(cache, this.compareSel)+this.weekSummary(cache)+this.goalCard(cache)+this.stationsCard(cache)+this.timeCard(cache);
+  },
   // The chosen range is remembered per device in its own key. It is a display
   // preference, not habit data: it never enters the core, the journals or the
   // settings object, and it is written only when the reader changes the range.
@@ -6781,7 +6847,7 @@ const StatsPanel = {
     try {
       const v=JSON.parse(localStorage.getItem(this.rangeKey)||'null');
       const days=Number(v?.days);
-      return [7,30,90].includes(days)?days:null;
+      return [7,30,90,365].includes(days)?days:null;
     } catch(_) {return null;}
   },
   restoreRange() {const days=this.savedRange();if(days){this.days=days;this.custom=null;}},
@@ -6813,8 +6879,11 @@ const StatsPanel = {
     const c=this.custom;
     if (c && ItemHistory.validDay(c.from) && ItemHistory.validDay(c.to) && c.from<=c.to && c.to<today) {
       const days=Math.round((DateUtils.parse(c.to)-DateUtils.parse(c.from))/86400000)+1;
-      if (days>=1 && days<=90) return {days,end:StatsDecision.shift(c.to,1)};
+      // Stage 5 lifts the 90-day ceiling: a range longer than 90 days is a year
+      // range and is built with the wider span the engine already allows.
+      if (days>=1 && days<=StatsDaily.MAX_DAYS) return {days,end:StatsDecision.shift(c.to,1),year:days>90};
     }
+    if (this.days>90) return {days:Math.min(this.days,StatsDaily.MAX_DAYS),end:today,year:true};
     return {days:this.days,end:today};
   },
   snapshot() {
@@ -6855,7 +6924,7 @@ const StatsPanel = {
   get(now=new Date()) {
     const today=DateUtils.format(now), range=this.range(today), s=this.snapshot(), c=this.cache;
     if (c && c.model.today===today && c.model.days===range.days && c.model.end===range.end && +now<c.model.next && c.habits===State.habits && c.tracks===s.tracks && c.flex===s.flex && c.connected===s.connected && c.rescue===s.rescue && c.raw===s.raw) return c.model;
-    const base={now:+now,today,days:range.days,end:range.end,subjects:s.subjects,flex:s.flex||{},connected:s.connected||{},rescue:s.rescue||{}};
+    const base={now:+now,today,days:range.days,end:range.end,year:range.year===true,subjects:s.subjects,flex:s.flex||{},connected:s.connected||{},rescue:s.rescue||{}};
     this.yearCache.clear();
     const model=StatsDecision.build(base);
     // Phase 3 reads the same model plus the journals it needs: the mood entries,
@@ -6864,7 +6933,9 @@ const StatsPanel = {
     model.subjectsList=s.subjects.map(x=>({h:x.h,life:x.life}));
     model.moods=State.moods;
     model.flex=s.flex||{};
-    const previous=StatsDecision.build({...base,end:model.from});
+    // A year range never pays for a second full-year build: its comparison is
+    // computed when the reader asks for it, from the table it already has.
+    const previous=range.year?null:StatsDecision.build({...base,end:model.from});
     const overview=StatsDecision.overview(model,previous,{weekdayNames:WEEKDAY_LABELS});
     // The comeback line is about the last 30 days even when the range is shorter.
     if (range.days<30) {const wide=StatsDecision.build({...base,days:30,end:today});overview.comeback=StatsDecision.comebacks(wide);}
@@ -6892,12 +6963,57 @@ const StatsPanel = {
     const comebackHabit=o.comeback && scheduledToday.find(h=>h.id===o.comeback.habit);
     const resumeId=(comebackHabit || scheduledToday[0] || State.habits.find(h=>h.id===o.comeback?.habit) || {}).id || '';
     const missingNote=(o.unprovenDays?' بعض الأيام جدولها غير مثبت.':'')+(rows.some(r=>r.windowUnproven)?' وقت النوافذ التاريخي غير مثبت.':'');
-    summary.innerHTML=`<header class="decision-heading"><div><h2 id="decisionTitle">حصيلة التسجيل</h2><p>العادات الحالية · من ${dates}</p></div><div class="decision-toggle" role="group" aria-label="فترة الإحصائيات">${[7,30,90].map(n=>`<button type="button" data-decision-days="${n}" aria-pressed="${!this.custom&&n===this.days}">${this.ar(n)} ${n===7?'أيام':'يومًا'}</button>`).join('')}<button type="button" data-decision-custom aria-pressed="${!!this.custom}">مخصص</button></div></header>
+    const yearRange=model.days>90;
+    // The year card reads the derived table. A cold table is built after the frame
+    // that shows the progress line, so a phone logging a habit and opening the year
+    // never waits on the build with a blank screen.
+    let yearCache=null, yearPending=false;
+    if (yearRange) {
+      const stamp=StatsDaily.stamp(this.snapshot(),model.today);
+      const cached=StatsDaily.read();
+      if (StatsDaily.valid(cached,stamp)) yearCache=cached;
+      else {
+        yearPending=true;
+        if (!this.yearBuildPending) {
+          this.yearBuildPending=true;
+          setTimeout(()=>{
+            this.yearBuildPending=false;
+            const started=performance.now();
+            const built=StatsDaily.get(this.snapshot(),DateUtils.format(new Date()));
+            const cache=built && built.cache;
+            this.yearBuildMs=Math.round(performance.now()-started);
+            if (State.currentView!=='insights') return;
+            // Only the year cards are rebuilt: the rest of the view is already on
+            // screen, and a full render here would cost more than the build itself.
+            const host=document.querySelector('[data-decision-year-loading]');
+            if (!host || !cache) { this.render(); return; }
+            host.insertAdjacentHTML('beforebegin', this.yearPoints(cache,{rebuilt:true}));
+            host.remove();
+            setTimeout(()=>{
+              if (State.currentView!=='insights') return;
+              const card=document.querySelector('.decision-year');
+              if (card) card.insertAdjacentHTML('afterend', this.yearRest(cache));
+            },0);
+            // The rest of the screen follows the table in its own frame, so the
+            // order a reader sees is: progress line, table, then everything else.
+            setTimeout(()=>{
+              if (State.currentView!=='insights') return;
+              const summaryEl=document.querySelector('.decision-summary');
+              if (summaryEl && this.pendingTailHtml) summaryEl.insertAdjacentHTML('beforeend', this.pendingTailHtml);
+              if (this.fillRest) this.fillRest();
+            },0);
+          },0);
+        }
+      }
+    }
+    const headHtml=`<header class="decision-heading"><div><h2 id="decisionTitle">حصيلة التسجيل</h2><p>العادات الحالية · من ${dates}</p></div><div class="decision-toggle" role="group" aria-label="فترة الإحصائيات">${[7,30,90,365].map(n=>`<button type="button" data-decision-days="${n}" aria-pressed="${!this.custom&&n===this.days}">${n===365?'سنة':`${this.ar(n)} ${n===7?'أيام':'يومًا'}`}</button>`).join('')}<button type="button" data-decision-custom aria-pressed="${!!this.custom}">مخصص</button></div></header>
       ${this.customBar()}
       <p class="insight-note decision-coverage" data-decision-coverage>${this.coverageText(o)}</p>
       ${this.metrics(o,{streak})}
       ${this.comebackLine(o,resumeId,streak)}
       <p class="insight-note decision-current-line">الأرقام تشمل العادات الحالية.</p>
+      ${yearRange?(yearCache?this.yearCards(yearCache,{rebuilt:false}):this.yearLoadingCard()):''}`;
+    const tailHtml=`
       ${this.heatmap(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
@@ -6906,25 +7022,78 @@ const StatsPanel = {
       ${this.insightLine(o)}
       ${confirmed?this.chart(rows):'<p class="decision-empty">لا توجد نتائج مسجّلة في الأيام المغلقة لهذه الفترة.</p>'}
       <button type="button" class="chip decision-numbers" data-decision-numbers aria-expanded="${this.numbers}" aria-controls="decisionDaily">${this.numbers?'أخفِ الأرقام':'عرض الأرقام'}</button><div id="decisionDaily" ${this.numbers?'':'hidden'}>${this.numbers?this.table(rows,o.proven):''}</div>`;
-    weekly.innerHTML=this.weekdayCard(o)+this.rhythm(o)+this.weekly(model,from,through);
-    habits.innerHTML=this.habitCards(model);
-    if (patterns) patterns.innerHTML=this.patternsCard(model);
-    if (fields) fields.innerHTML=this.fieldsCard(model);
-    const options=[...model.byHabit.values()];
-    detail.hidden=!options.length;
-    const chosen=options.find(h=>h.id===this.selected);
-    if (!chosen) this.selected='';
-    detail.innerHTML=`<h2 class="insight-card-title" id="decisionHabitTitle">تفاصيل عادة</h2><label for="decisionHabit" class="insight-note">اختر عادة لعرض تفاصيلها</label><select id="decisionHabit" class="text-input"><option value="">اختر عادة</option>${options.map(h=>`<option value="${escapeAttr(h.id)}"${chosen===h?' selected':''}>${escapeHtml(h.name)}</option>`).join('')}</select>${this.detail(chosen,from,through)}`;
+    // Everything below the year card is filled in one place, so the cold path can
+    // hold it back until the table is on screen.
+    const fillRest=()=>{
+      weekly.innerHTML=this.weekdayCard(o)+this.rhythm(o)+this.weekly(model,from,through);
+      habits.innerHTML=this.habitCards(model);
+      if (patterns) patterns.innerHTML=this.patternsCard(model);
+      if (fields) fields.innerHTML=this.fieldsCard(model);
+      const options=[...model.byHabit.values()];
+      detail.hidden=!options.length;
+      const chosen=options.find(h=>h.id===this.selected);
+      if (!chosen) this.selected='';
+      detail.innerHTML=`<h2 class="insight-card-title" id="decisionHabitTitle">تفاصيل عادة</h2><label for="decisionHabit" class="insight-note">اختر عادة لعرض تفاصيلها</label><select id="decisionHabit" class="text-input"><option value="">اختر عادة</option>${options.map(h=>`<option value="${escapeAttr(h.id)}"${chosen===h?' selected':''}>${escapeHtml(h.name)}</option>`).join('')}</select>${this.detail(chosen,from,through)}`;
+    };
+    // A cold year view paints the progress line first, then the table, and only
+    // then the rest of the screen: the opening gate is the time to the table, so
+    // nothing heavy is allowed in front of it.
+    this.pendingTailHtml=tailHtml;
+    this.fillRest=fillRest;
+    if (yearRange && yearPending) {
+      summary.innerHTML=headHtml;
+      return;
+    }
+    summary.innerHTML=headHtml+tailHtml;
+    fillRest();
   }
 };
 
 // @@INLINE:stats-patterns.js@@
 // @@INLINE:stats-fields.js@@
+// @@INLINE:stats-daily.js@@
+// @@INLINE:recovery.js@@
 const Events = {
   init() {
     StatsPanel.restoreRange();
     this.on('click', '[data-decision-days]', function () { StatsPanel.days=Number(this.dataset.decisionDays);StatsPanel.custom=null;StatsPanel.numbers=false;StatsPanel.rememberRange();StatsPanel.render(); });
     this.on('click', '[data-decision-numbers]', function () { StatsPanel.numbers=!StatsPanel.numbers;StatsPanel.render(); });
+    this.on('click', '[data-decision-compare-mode]', function () {
+      const mode=this.dataset.decisionCompareMode==='year'?'year':'month';
+      StatsPanel.compareSel={...(StatsPanel.compareSel||{}),mode,[mode]:null};
+      StatsPanel.render();
+    });
+    this.on('click', '[data-decision-csv]', function () {
+      const cache=StatsDaily.read();
+      if (cache) StatsPanel.exportStatsCsv(cache);
+    });
+    this.on('click', '[data-decision-image]', function () {
+      const cache=StatsDaily.read();
+      if (!cache) return UI.toast('لا يوجد جدول بعد. افتح السنة أولًا.','error');
+      StatsPanel.shareImage(cache);
+    });
+    this.on('click', '[data-decision-goal-save]', function () {
+      const input=document.querySelector('[data-decision-goal-target]');
+      const note=document.querySelector('[data-decision-goal-note]');
+      const target=Math.round(Number(input&&input.value));
+      if (!Number.isInteger(target)||target<1||target>100000) {if(note){note.hidden=false;note.textContent='اكتب عددًا صحيحًا أكبر من صفر.';}return;}
+      State.goal={target,setAt:DateUtils.format(new Date())};
+      Storage.saveNow();
+      UI.render();
+    });
+    this.on('click', '[data-decision-goal-clear]', function () {
+      State.goal=null;
+      Storage.saveNow();
+      UI.render();
+    });
+    this.on('change', '[data-decision-compare-a], [data-decision-compare-b]', function () {
+      const mode=StatsPanel.compareSel?.mode==='year'?'year':'month';
+      const a=document.querySelector('[data-decision-compare-a]')?.value, b=document.querySelector('[data-decision-compare-b]')?.value;
+      StatsPanel.compareSel={...(StatsPanel.compareSel||{}),mode,[mode]:{a,b}};
+      const cache=StatsDaily.read();
+      const slot=document.querySelector('[data-decision-compare-result]');
+      if (cache&&slot) slot.innerHTML=StatsPanel.compareText(cache,mode,StatsPanel.completePeriods(cache,mode),a,b);
+    });
     this.on('click', '[data-decision-table]', function () { StatsPanel.showTable=!StatsPanel.showTable;StatsPanel.render(); });
     this.on('click', '[data-decision-custom]', function () {
       if (StatsPanel.custom) StatsPanel.custom=null;
@@ -6939,7 +7108,7 @@ const Events = {
       if (to>=DateUtils.format(new Date())) return say('المدى ينتهي أمس، لا اليوم.');
       if (from>to) return say('تاريخ البداية بعد النهاية.');
       const days=Math.round((DateUtils.parse(to)-DateUtils.parse(from))/86400000)+1;
-      if (days>90) return say('أقصى مدى ٩٠ يومًا. اختر مدى أقصر.');
+      if (days>StatsDaily.MAX_DAYS) return say('أقصى مدى عشر سنوات. اختر مدى أقصر.');
       StatsPanel.custom={from,to};StatsPanel.numbers=false;StatsPanel.rememberRange();StatsPanel.render();
     });
     this.on('click', '[data-decision-resume]', function () { const id=this.dataset.habitId; if (id && State.habits.some(h=>h.id===id)) UI.openDetail(id); });
@@ -7000,6 +7169,7 @@ const Events = {
     this.on('click', '#settingsClose', () => UI.closeSettings());
     this.on('click', '#exportRow', () => {
       if(!Garden.allowData())return;
+      if (Storage._locked) {UI.toast('بياناتك على هذا الجهاز من إصدار أحدث، فلا يمكن تصديرها من هنا. صدّرها من لوحة الاسترجاع في أعلى الشاشة، أو حدّث التطبيق. لم نغيّر بياناتك.','error');return;}
       try {if (STABILIZE_OPT_IN) ReleaseData.download();else Storage.exportJSON();UI.toast('تم تصدير JSON ✓', 'success');}
       catch (_) {if(_.message==='garden-data'){Garden.reportDataBlock();return;}UI.toast('تعذّر تجهيز نسخة كاملة. لم نغيّر أي بيانات.','error');}
     });
@@ -7732,7 +7902,7 @@ const StatsEngine = {
 };
 const statsFixture=location.hostname==='127.0.0.1' && window.__habitsStatsFixture===true;
 if (statsFixture) window.StatsEngine=StatsEngine;
-window.HabitsApp = { ...(statsFixture?{readStatsDecision:()=>structuredClone(StatsPanel.get()),readStatsCards:()=>structuredClone(StatsPanel.cardData(StatsPanel.get())),readHabitYear:id=>{const y=StatsPanel.habitYear(id),h=y&&y.byHabit.get(id);return h?{born:h.born,today:y.today,states:Object.fromEntries(h.states)}:null;},statsYearBuilds:()=>StatsPanel.yearBuilds}:{}), ...(STABILIZE_OPT_IN ? {ReleaseData,StablePolicies,Analytics} : {}), ...(TRACKS_OPT_IN ? {TrustedBadges,LegacyTrackMap} : {}), ...(CONNECT_OPT_IN ? {Connect} : {}), ...(FLEX_OPT_IN ? {Flex} : {}), ...(RESCUE_OPT_IN ? {Rescue} : {}), State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
+window.HabitsApp = { ...(statsFixture?{readStatsDecision:()=>structuredClone(StatsPanel.get()),readStatsCards:()=>structuredClone(StatsPanel.cardData(StatsPanel.get())),readHabitYear:id=>{const y=StatsPanel.habitYear(id),h=y&&y.byHabit.get(id);return h?{born:h.born,today:y.today,states:Object.fromEntries(h.states)}:null;},statsYearBuilds:()=>StatsPanel.yearBuilds,statsYearBuildMs:()=>StatsPanel.yearBuildMs,statsCsv:()=>{const c=StatsDaily.read();return c?StatsPanel.statsCsv(c):null;},readDaily:()=>{const c=StatsDaily.read();return c?{days:Object.keys(c.d).length,from:c.from,to:c.to,counts:StatsDaily.counts(c,c.from,c.to),bytes:StatsDaily.size(),stamp:c.fp}:null;},dailyBytes:()=>StatsDaily.size(),dailyClear:()=>StatsDaily.clear(),dailySource:()=>StatsDaily.hash(StatsDaily.source(StatsPanel.snapshot(),DateUtils.format(new Date()))),dailyStamp:()=>StatsDaily.hash(StatsDaily.source(StatsPanel.snapshot(),DateUtils.format(new Date())))}:{}), ...(STABILIZE_OPT_IN ? {ReleaseData,StablePolicies,Analytics} : {}), ...(TRACKS_OPT_IN ? {TrustedBadges,LegacyTrackMap} : {}), ...(CONNECT_OPT_IN ? {Connect} : {}), ...(FLEX_OPT_IN ? {Flex} : {}), ...(RESCUE_OPT_IN ? {Rescue} : {}), State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
 Object.defineProperty(window.HabitsApp, 'isolatedQuantitySlice', {get:()=>QuantitySlice.enabled()?QuantitySlice:undefined});
 
 /* DOMContentLoaded: التهيئة الأولى */
@@ -7755,6 +7925,11 @@ window.addEventListener('DOMContentLoaded', function() {
   (function(){ const mq = window.matchMedia('(orientation: landscape) and (max-height: 500px)'); let last = 0; const top = () => Math.max(document.body.scrollTop, window.scrollY, document.scrollingElement ? document.scrollingElement.scrollTop : 0); const on = () => { if (!mq.matches) { document.body.classList.remove('header-hidden'); return; } const y = top(); if (y > 60 && y > last + 4) document.body.classList.add('header-hidden'); else if (y < last - 4 || y <= 60) document.body.classList.remove('header-hidden'); last = y; }; document.addEventListener('scroll', on, {passive:true, capture:true}); mq.addEventListener?.('change', on); document.addEventListener('focusin', e => { if (e.target.closest?.('.header')) document.body.classList.remove('header-hidden'); }); })();
   (function(){ const hd=document.querySelector('.header'); if(!hd) return; const set=()=>document.documentElement.style.setProperty('--header-h', Math.ceil(hd.getBoundingClientRect().height)+8+'px'); set(); if (window.ResizeObserver) new ResizeObserver(set).observe(hd); window.addEventListener('resize', set); })();
   UI.render();
+  // Stage 5: every build from 1.0.34 on carries the recovery panel, so a profile
+  // from a newer version is never a dead end that only looks like an empty app.
+  // A panel that fails must never leave the app half-booted: boot finishes, and
+  // the failure is logged rather than swallowed into a blank screen.
+  try { Recovery.start(); } catch (err) { console.error('تعذّر عرض لوحة الاسترجاع:', err); }
   UI.restoreDrafts();
   Notifications.scheduleAll();
   // Only the Phase 6 loopback proof registers a local offline worker.

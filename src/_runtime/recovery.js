@@ -6,6 +6,9 @@
 // replace it after a confirmation that names what is in the file and what it
 // will replace. The copy is never restored silently, and it can be put back or
 // removed from Settings for as long as it exists.
+// The panel never states a version of its own: the build carries it, read when the
+// panel is drawn (version.js may load after this module).
+const recoveryVersion = () => (typeof self !== 'undefined' && self.APP_VERSION) ? self.APP_VERSION : '';
 const Recovery = {
   NEWER_KEY: STORAGE_KEY + '.newer',
   FORMAT: 'habits-pro-retained-1',
@@ -69,6 +72,7 @@ const Recovery = {
     return Number.isFinite(v) ? v : null;
   },
   panel() {
+    const version = recoveryVersion();
     const main = document.getElementById('main-content');
     if (!main || document.getElementById('recoveryPanel')) return;
     const held = this.retained();
@@ -79,8 +83,8 @@ const Recovery = {
     box.setAttribute('role', 'region');
     box.setAttribute('aria-label', 'استرجاع البيانات');
     box.innerHTML = `<b>بياناتك من إصدار أحدث</b>
-      <p id="recoveryHeld">على هذا الجهاز ${now.habits} عادة و${now.days} يوم مسجّل من إصدار أحدث، ولم تُمسّ. هذا إصدار الاسترجاع 1.0.32.</p>
-      <p>يمكنك تصدير بيانات الإصدار الأحدث كما هي للقراءة فقط، أو استعادة نسخة احتياطية أقدم أخذتها من 1.0.30. الاستعادة تحفظ نسخة كاملة من بيانات الإصدار الأحدث — العادات والسجلات الأربعة — على هذا الجهاز قبل أي كتابة.</p>
+      <p id="recoveryHeld">على هذا الجهاز ${now.habits} عادة و${now.days} يوم مسجّل من إصدار أحدث، ولم تُمسّ. هذا إصدار الاسترجاع ${version}.</p>
+      <p>يمكنك تصدير بيانات الإصدار الأحدث كما هي للقراءة فقط، أو استعادة نسخة احتياطية أقدم من إصدار سابق. الاستعادة تحفظ نسخة كاملة من بيانات الإصدار الأحدث — العادات والسجلات الأربعة — على هذا الجهاز قبل أي كتابة.</p>
       <div class="chip-row">
         <button type="button" class="chip" id="recoveryExportNewer">تصدير بيانات الإصدار الأحدث</button>
         <button type="button" class="chip plan-chip" id="recoveryPick">استعادة نسخة أقدم…</button>

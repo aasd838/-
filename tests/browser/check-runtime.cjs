@@ -30,11 +30,14 @@ const prevPrevPins = require('../_pins/runtime-1.0.29-stats-fix.json');
 const prevActivePins = require('../_pins/runtime-1.0.30-phase3-patterns.json');
 const stage2Pins = require('../_pins/runtime-1.0.28-stats-stage2.json');
 const recoveryPins=require('../_pins/runtime-1.0.32-recovery.json');
-const newPins = require('../_pins/runtime-1.0.33-phase4-fields.json');
+const newPins = require('../_pins/runtime-1.0.34-phase5-daily.json');
 const current = newPins.build;
 const activeBaseline = 'release-d02bd2629fece2dc3934';
 const checkpoint = '5fe9b59b55b3b33f28c58fdc637c819543da602d';
 const previous = 'release-d03acdc061eb004244f6';
+// Stage 5 replaces 1.0.33, so its files stay on disk for the same reason the
+// other retained builds do: a worker already handing out those URLs must finish.
+const replacedBuild = 'release-3717a1f222c19048f559';
 const activeRecovery='94cf3131ae49035084b7d7f7d3b4a4db58ff036a';
 const activeRecoveryHashes={'index.html':'4f297396b61910f85d29a710aab314d7e5d0fcf7399f17f994a1f215d2c35513','sw.js':'b38d0d55ba5fb316469f5c6554f8cc09fe390dc33916c06302734056dec1467a'};
 const expected = {'index.html':'0d9c9afb2f8476132565d5279f27cddf404f833ffd7e912cfbea41f77f8b1b72','sw.js':'ffc18f8b73d1a24630d231c82325390b36533bd290e19909d5b3a32be2e9dc4a'};
@@ -105,7 +108,7 @@ assert.equal(build,current); assert.equal(assets.length,18); assert.equal(old.le
 assert.ok(old.includes('release-ca4bcf3c03250900e23b'),'the installed 1.0.30 build stays in the worker bridge');
 assert.deepEqual(old.slice(0,14),[recoveryPins.build,prevActivePins.build,prevPrevPins.build,stage2Pins.build,r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding,activeBaseline]);
 assert.equal(newPins.build,current);
-assert.equal(newPins.version,'1.0.33');
+assert.equal(newPins.version,'1.0.34');
 assert.deepEqual(Object.keys(newPins.sha256).sort(),['index.html','sw.js',...assets.map(f=>`${current}-${f}`)].sort());
 for (const [file,sha] of Object.entries(newPins.sha256)) {
   assert.ok(lstatSync(path.join(root,file)).isFile(),`new pin is not a regular file: ${file}`);
@@ -119,7 +122,7 @@ assert.ok(!read(`${current}-manifest.webmanifest`).toString().includes('@@HABITS
 const expectedRetained=[activeBaseline,previous].flatMap(b=>assets.map(f=>`${b}-${f}`));
 // The build this release replaces stays on disk so its worker can still finish
 // the requests it handed out before the update.
-const retainedBuilds=[activeBaseline,previous,stage2Pins.build,prevPrevPins.build,prevActivePins.build,recoveryPins.build];
+const retainedBuilds=[activeBaseline,previous,replacedBuild,stage2Pins.build,prevPrevPins.build,prevActivePins.build,recoveryPins.build];
 const retainedAssets=retainedBuilds.flatMap(b=>assets.map(f=>`${b}-${f}`));
 assert.deepEqual([...refs].sort(),['.gitignore','README.md','index.html','sw.js',...expectedRetained].sort());
 const preRefs = tracked(preRetirement);
@@ -138,5 +141,18 @@ const retiredBridge=bridge.filter(f=>!refSet.has(f) && !publishedAssets.includes
 const explicit=readFileSync(path.join(__dirname,'retired-fallback-urls.txt'),'utf8').trimEnd().split('\n');
 assert.equal(explicit.length,162);
 assert.deepEqual(explicit,retiredBridge,'retired bridge URL list drifted from the exact reviewed 162-path set');
-assert.deepEqual(readdirSync(root).filter(f=>f.startsWith('release-')).sort(),[...retainedAssets,...publishedAssets,...assets.map(f=>`${current}-${f}`)].sort(),'unexpected release footprint');
+// The stale build output left in the root by earlier rebuilds is carried, not
+// deleted: removing it waits for the actual-device and edge-case checks the repo
+// tidy workstream owns, so its exact path list is frozen here. This release adds
+// only its own twenty files, and anything else still fails.
+const carriedStale=readFileSync(path.join(__dirname,'carried-release-footprint.txt'),'utf8').trimEnd().split('\n').sort();
+assert.equal(carriedStale.length,270,'the carried stale release list is frozen');
+const footprintOnDisk=readdirSync(root).filter(f=>f.startsWith('release-')).sort();
+// The two recovery/ entries in the carried list belong to the recovery entry's own
+// check in _build/build.py, not to the root footprint.
+const footprintExpected=[...retainedAssets,...publishedAssets,...assets.map(f=>`${current}-${f}`),...carriedStale.filter(f=>!f.startsWith('recovery/'))].sort();
+const footprintExtra=footprintOnDisk.filter(f=>!footprintExpected.includes(f));
+const footprintMissing=footprintExpected.filter(f=>!footprintOnDisk.includes(f));
+assert.deepEqual(footprintExtra,[],'unexpected release footprint: '+footprintExtra.slice(0,6).join(', '));
+assert.deepEqual(footprintMissing,[],'missing release footprint: '+footprintMissing.slice(0,6).join(', '));
 console.log('DEFAULT CI PASS: 110 baseline paths byte-exact; 20 new entry/asset hashes; 234 retained bridges across 13 builds, 162 exact retired fallbacks, 404 retired URLs absent; published 1.0.19 through the 1.0.24 About recovery hashes verified');
