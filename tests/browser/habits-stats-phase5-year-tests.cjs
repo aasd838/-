@@ -371,6 +371,36 @@ async function run(engine,label){
       await ctx.close();
       emit('L3 the sync version refusal reads as an update instruction, not an outage');
     }
+    // W1 the weekly summary is built from the table, one row per closed week, and
+    // rebuilding it twice gives the same numbers.
+    {
+      const {fixture}=Y1();
+      const {p,ctx}=await setup(fixture);
+      await openYear(p);
+      const first=(await p.locator('[data-decision-week-list]').innerText()).replace(/\s+/g,' ');
+      const rows=await p.locator('[data-decision-week-list] li').count();
+      assert.ok(rows>=2&&rows<=4,'the last closed weeks, four at most, saw '+rows);
+      // force a rebuild: navigate away and back
+      await p.locator('.nav-item[data-view="home"]').click();
+      await openYear(p);
+      const second=(await p.locator('[data-decision-week-list]').innerText()).replace(/\s+/g,' ');
+      assert.equal(second,first,'the same data rebuilds the same summary');
+      const best=await p.locator('[data-decision-week-best]').count();
+      assert.equal(best,1,'the best week is named once');
+      await ctx.close();
+      emit(`W1 ${rows} closed weeks, rebuilt identically from the same data`);
+    }
+    // W2 a profile younger than one week has no closed week and says so.
+    {
+      // Born today: the current week has not closed, so there is nothing to summarise yet.
+      const h=habit('wk','بدأت اليوم',day(0));
+      const {p,ctx}=await setup({habits:[h],life:{wk:life(h)}});
+      await openYear(p);
+      const empty=await p.locator('[data-decision-weeks-empty]').count();
+      assert.equal(empty,1,'no closed week is claimed before one has closed');
+      await ctx.close();
+      emit('W2 a habit born today has no closed week and says so');
+    }
     // Y4 the table never enters the export or the sync payload.
     {
       const {fixture}=Y1();

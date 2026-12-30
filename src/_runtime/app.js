@@ -6934,7 +6934,7 @@ const StatsPanel = {
       ${this.metrics(o,{streak})}
       ${this.comebackLine(o,resumeId,streak)}
       <p class="insight-note decision-current-line">الأرقام تشمل العادات الحالية.</p>
-      ${yearRange?this.yearPoints(yearDaily.cache,{rebuilt:yearDaily.rebuilt})+this.compareCard(yearDaily.cache,this.compareSel)+this.goalCard(yearDaily.cache)+this.stationsCard(yearDaily.cache)+this.timeCard(yearDaily.cache):''}
+      ${yearRange?this.yearPoints(yearDaily.cache,{rebuilt:yearDaily.rebuilt})+this.compareCard(yearDaily.cache,this.compareSel)+this.weekSummary(yearDaily.cache)+this.goalCard(yearDaily.cache)+this.stationsCard(yearDaily.cache)+this.timeCard(yearDaily.cache):''}
       ${this.heatmap(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>

@@ -243,6 +243,46 @@
       <p class="insight-note" data-decision-year-stamp>الجدول المجمّع: ${this.ar(Object.keys(cache.d).length)} يومًا${info && info.rebuilt ? '، حُسب الآن من السجلات' : '، محفوظ على هذا الجهاز'}.</p>
     </section>`;
   },
+  // Stage 5: the automatic weekly summary. It is computed from the table on every
+  // render, so it can never disagree with it and needs no stored copy: the week
+  // boundary is the app's own Saturday-to-Friday rule, and nothing else about the
+  // clock is involved.
+  weekSummary(cache) {
+    const weeks = new Map();
+    for (const d of Object.keys(cache.d).sort()) {
+      const start = DateUtils.format(Habits._weekStart(DateUtils.parse(d)));
+      let w = weeks.get(start);
+      if (!w) { w = { week: start, from: d, to: d, done: 0, mini: 0, scheduled: 0 }; weeks.set(start, w); }
+      w.to = d;
+      const row = cache.d[d];
+      for (let i = 0; i < row.length; i++) {
+        const c = row[i];
+        if (c === 'c') { w.done++; w.scheduled++; }
+        else if (c === 'm') { w.mini++; w.scheduled++; }
+        else if (c === 'p' || c === 'f' || c === 'n') w.scheduled++;
+      }
+    }
+    const today = DateUtils.format(new Date());
+    const openWeek = DateUtils.format(Habits._weekStart(DateUtils.parse(today)));
+    const closed = [...weeks.values()].filter(w => w.week < openWeek && w.scheduled > 0);
+    if (!closed.length) return `<section class="insight-card decision-weeks" aria-labelledby="decisionWeeksTitle">
+      <h2 class="insight-card-title" id="decisionWeeksTitle">الملخص الأسبوعي</h2>
+      <p class="insight-note" data-decision-weeks-empty>لا أسبوع كامل بعد. يبدأ الأسبوع السبت وينتهي الجمعة، ويظهر ملخّصه بعد انتهائه.</p>
+    </section>`;
+    const last = closed.slice(-4).reverse();
+    const rows = last.map(w => {
+      const pct = Math.round(w.done / w.scheduled * 100);
+      return `<li><span>${this.date(w.from, false)} — ${this.date(w.to, false)}</span><bdi>${this.ar(pct)}%</bdi><small><bdi>${this.ar(w.done)}</bdi> من <bdi>${this.ar(w.scheduled)}</bdi> يومًا مجدولًا</small></li>`;
+    }).join('');
+    const best = last.reduce((a, b) => (b.done / b.scheduled > a.done / a.scheduled ? b : a), last[0]);
+    const sentence = last.length > 1 ? `أفضل أسبوع في هذه الفترة هو ${this.date(best.from, false)} — ${this.date(best.to, false)}.` : '';
+    return `<section class="insight-card decision-weeks" aria-labelledby="decisionWeeksTitle">
+      <h2 class="insight-card-title" id="decisionWeeksTitle">الملخص الأسبوعي</h2>
+      <p class="insight-note">أسبوع كامل من السبت إلى الجمعة، من نفس أرقام الجدول. لا يُحفظ ملخّص منفصل، فيُعاد بناؤه من البيانات في كل مرة.</p>
+      <ul class="pattern-list" data-decision-week-list>${rows}</ul>
+      ${sentence ? `<p class="insight-note" data-decision-week-best>${sentence}</p>` : ''}
+    </section>`;
+  },
   // Stage 5: the same table, out of the app. The CSV and the image are built from
   // the table the screen shows, never from anything else, and carry only the
   // chosen range: no sync key, no device id, no address, no purged habit.
