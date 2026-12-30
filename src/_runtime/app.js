@@ -6958,6 +6958,7 @@ const StatsPanel = {
 // @@INLINE:stats-patterns.js@@
 // @@INLINE:stats-fields.js@@
 // @@INLINE:stats-daily.js@@
+// @@INLINE:recovery.js@@
 const Events = {
   init() {
     StatsPanel.restoreRange();
@@ -7829,6 +7830,9 @@ window.addEventListener('DOMContentLoaded', function() {
   (function(){ const mq = window.matchMedia('(orientation: landscape) and (max-height: 500px)'); let last = 0; const top = () => Math.max(document.body.scrollTop, window.scrollY, document.scrollingElement ? document.scrollingElement.scrollTop : 0); const on = () => { if (!mq.matches) { document.body.classList.remove('header-hidden'); return; } const y = top(); if (y > 60 && y > last + 4) document.body.classList.add('header-hidden'); else if (y < last - 4 || y <= 60) document.body.classList.remove('header-hidden'); last = y; }; document.addEventListener('scroll', on, {passive:true, capture:true}); mq.addEventListener?.('change', on); document.addEventListener('focusin', e => { if (e.target.closest?.('.header')) document.body.classList.remove('header-hidden'); }); })();
   (function(){ const hd=document.querySelector('.header'); if(!hd) return; const set=()=>document.documentElement.style.setProperty('--header-h', Math.ceil(hd.getBoundingClientRect().height)+8+'px'); set(); if (window.ResizeObserver) new ResizeObserver(set).observe(hd); window.addEventListener('resize', set); })();
   UI.render();
+  // Stage 5: every build from 1.0.34 on carries the recovery panel, so a profile
+  // from a newer version is never a dead end that only looks like an empty app.
+  Recovery.start();
   UI.restoreDrafts();
   Notifications.scheduleAll();
   // Only the Phase 6 loopback proof registers a local offline worker.
