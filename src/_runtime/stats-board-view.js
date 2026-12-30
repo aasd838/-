@@ -238,6 +238,49 @@
       <p class="insight-note" data-decision-year-stamp>الجدول المجمّع: ${this.ar(Object.keys(cache.d).length)} يومًا${info && info.rebuilt ? '، حُسب الآن من السجلات' : '، محفوظ على هذا الجهاز'}.</p>
     </section>`;
   },
+  // Stage 5: the cumulative goal and its arrival estimate. The goal is the one
+  // piece of real data stage 5 adds; the arrival date is derived from the rate of
+  // the last thirty closed days and is always shown with what it rests on.
+  goalCard(cache) {
+    const counts = StatsDaily.counts(cache, cache.from, cache.to);
+    const total = counts.c;
+    const goal = State.goal;
+    const rateWindow = 30;
+    const recent = StatsDaily.counts(cache, StatsDecision.shift(cache.to, -(rateWindow - 1)), cache.to);
+    const recentDays = Math.min(rateWindow, recent.days || rateWindow);
+    const perDay = recentDays ? recent.c / recentDays : 0;
+    if (!goal) {
+      return `<section class="insight-card decision-goal" aria-labelledby="decisionGoalTitle">
+        <h2 class="insight-card-title" id="decisionGoalTitle">الهدف التراكمي</h2>
+        <p class="insight-note">هدف واحد على مجموع أيامك المكتملة في كل العادات. عندك الآن <bdi>${this.ar(total)}</bdi> يومًا مكتملًا.</p>
+        <label for="decisionGoalTarget" class="insight-note">الهدف بالأيام</label>
+        <input id="decisionGoalTarget" class="text-input" type="number" inputmode="numeric" min="1" max="100000" step="1" data-decision-goal-target/>
+        <button type="button" class="chip" data-decision-goal-save>احفظ الهدف</button>
+        <p class="insight-note" data-decision-goal-note hidden></p>
+      </section>`;
+    }
+    const remaining = Math.max(0, goal.target - total);
+    const reached = remaining === 0;
+    const daysLeft = !reached && perDay > 0 ? Math.ceil(remaining / perDay) : null;
+    const arrival = daysLeft !== null ? StatsDecision.shift(DateUtils.format(new Date()), daysLeft) : null;
+    const line = reached
+      ? `وصلت إلى الهدف: <bdi>${this.ar(total)}</bdi> من <bdi>${this.ar(goal.target)}</bdi> يومًا مكتملًا.`
+      : daysLeft === null
+        ? `باقي <bdi>${this.ar(remaining)}</bdi> يومًا مكتملًا من <bdi>${this.ar(goal.target)}</bdi>. لا معدّل في آخر ثلاثين يومًا، فلا تاريخ وصول.`
+        : `باقي <bdi>${this.ar(remaining)}</bdi> يومًا مكتملًا من <bdi>${this.ar(goal.target)}</bdi>. بمعدّل آخر ثلاثين يومًا (<bdi>${this.ar(Math.round(perDay * 10) / 10)}</bdi> يومًا مكتملًا في اليوم) يصل تقديريًا في ${this.date(arrival, false)}.`;
+    return `<section class="insight-card decision-goal" aria-labelledby="decisionGoalTitle">
+      <h2 class="insight-card-title" id="decisionGoalTitle">الهدف التراكمي</h2>
+      <p class="decision-goal-line" data-decision-goal-line>${line}</p>
+      <p class="insight-note">${reached ? '' : 'التاريخ تقدير من معدّلك الفعلي، وليس وعدًا: يتغيّر بتغيّر الأيام.'}</p>
+      <div class="decision-toggle" role="group" aria-label="الهدف">
+        <label for="decisionGoalTarget" class="insight-note">تغيير الهدف</label>
+        <input id="decisionGoalTarget" class="text-input" type="number" inputmode="numeric" min="1" max="100000" step="1" value="${this.ar(goal.target)}" data-decision-goal-target/>
+        <button type="button" class="chip" data-decision-goal-save>احفظ</button>
+        <button type="button" class="chip" data-decision-goal-clear>امسح الهدف</button>
+      </div>
+      <p class="insight-note" data-decision-goal-note hidden></p>
+    </section>`;
+  },
   // Stage 5: when the work actually happened. Only a stamp recorded on the day
   // itself is a sample: a completion backfilled later carries today's clock on an
   // older day and is excluded, so the figure can never be built from memory. The

@@ -6925,7 +6925,7 @@ const StatsPanel = {
       ${this.metrics(o,{streak})}
       ${this.comebackLine(o,resumeId,streak)}
       <p class="insight-note decision-current-line">الأرقام تشمل العادات الحالية.</p>
-      ${yearRange?this.yearPoints(yearDaily.cache,{rebuilt:yearDaily.rebuilt})+this.compareCard(yearDaily.cache,this.compareSel)+this.timeCard(yearDaily.cache):''}
+      ${yearRange?this.yearPoints(yearDaily.cache,{rebuilt:yearDaily.rebuilt})+this.compareCard(yearDaily.cache,this.compareSel)+this.goalCard(yearDaily.cache)+this.timeCard(yearDaily.cache):''}
       ${this.heatmap(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
@@ -6958,6 +6958,20 @@ const Events = {
       const mode=this.dataset.decisionCompareMode==='year'?'year':'month';
       StatsPanel.compareSel={...(StatsPanel.compareSel||{}),mode,[mode]:null};
       StatsPanel.render();
+    });
+    this.on('click', '[data-decision-goal-save]', function () {
+      const input=document.querySelector('[data-decision-goal-target]');
+      const note=document.querySelector('[data-decision-goal-note]');
+      const target=Math.round(Number(input&&input.value));
+      if (!Number.isInteger(target)||target<1||target>100000) {if(note){note.hidden=false;note.textContent='اكتب عددًا صحيحًا أكبر من صفر.';}return;}
+      State.goal={target,setAt:DateUtils.format(new Date())};
+      Storage.saveNow();
+      UI.render();
+    });
+    this.on('click', '[data-decision-goal-clear]', function () {
+      State.goal=null;
+      Storage.saveNow();
+      UI.render();
     });
     this.on('change', '[data-decision-compare-a], [data-decision-compare-b]', function () {
       const mode=StatsPanel.compareSel?.mode==='year'?'year':'month';

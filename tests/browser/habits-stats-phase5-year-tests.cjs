@@ -217,6 +217,48 @@ async function run(engine,label){
       await ctx.close();
       emit('T3 thirteen stamped days at 100% coverage still say it is not enough');
     }
+    // G1 the cumulative goal is set, persisted in the core and estimated from the rate.
+    {
+      const {fixture,expect}=Y1();
+      const {p,ctx}=await setup(fixture);
+      await openYear(p);
+      assert.equal(await p.locator('[data-decision-goal-target]').count(),1,'no goal yet, so the card offers one');
+      await p.fill('[data-decision-goal-target]',String(expect.complete+30));
+      await p.click('[data-decision-goal-save]');
+      await p.waitForSelector('[data-decision-goal-line]');
+      const line=(await p.locator('[data-decision-goal-line]').innerText()).replace(/\s+/g,' ');
+      assert.match(line,new RegExp(ar(30)),'the remaining count is named');
+      assert.match(line,/يصل تقديريًا/);
+      const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('habitsProductionV2.v3')).goal);
+      assert.equal(saved.target,expect.complete+30,'the goal is core data');
+      assert.match(String(saved.setAt),/^\d{4}-\d{2}-\d{2}$/);
+      const snap=await p.evaluate(()=>window.HabitsApp.ReleaseData.snapshot().core.goal);
+      assert.equal(snap.target,expect.complete+30,'the goal travels in the export');
+      await p.reload();
+      await p.waitForFunction(b=>window.__booted&&APP_BUILD===b,build);
+      const after=await p.evaluate(()=>window.HabitsApp.State.goal);
+      assert.equal(after.target,expect.complete+30,'the goal survives a reload');
+      await ctx.close();
+      emit(`G1 a goal of ${expect.complete+30} saves to the core, exports, and estimates an arrival`);
+    }
+    // G2 a goal already met says so instead of estimating.
+    {
+      const {fixture}=Y1();
+      const {p,ctx}=await setup(fixture);
+      await openYear(p);
+      await p.fill('[data-decision-goal-target]','100');
+      await p.click('[data-decision-goal-save]');
+      await p.waitForSelector('[data-decision-goal-line]');
+      const line=(await p.locator('[data-decision-goal-line]').innerText()).replace(/\s+/g,' ');
+      assert.match(line,/وصلت إلى الهدف/);
+      assert.doesNotMatch(line,/يصل تقديريًا/);
+      await p.click('[data-decision-goal-clear]');
+      await p.waitForSelector('[data-decision-goal-target]');
+      const cleared=await p.evaluate(()=>JSON.parse(localStorage.getItem('habitsProductionV2.v3')).goal);
+      assert.equal(cleared,null,'clearing writes null, not a stale target');
+      await ctx.close();
+      emit('G2 a met goal says it is met, and clearing it writes null');
+    }
     // Y4 the table never enters the export or the sync payload.
     {
       const {fixture}=Y1();
