@@ -6787,6 +6787,9 @@ const StatsPanel = {
   // and the month pager are session state, and the per-habit year vector is
   // cached so reopening a card never recomputes the whole history.
   cardSort:'adherence', habitMonths:new Map(), openCards:new Set(), yearCache:new Map(), yearBuilds:0,
+  // The comparison is a reader choice, held for the session only: nothing about
+  // it is stored, and it is computed when it changes, not on every render.
+  compareSel:null,
   // The chosen range is remembered per device in its own key. It is a display
   // preference, not habit data: it never enters the core, the journals or the
   // settings object, and it is written only when the reader changes the range.
@@ -6922,7 +6925,7 @@ const StatsPanel = {
       ${this.metrics(o,{streak})}
       ${this.comebackLine(o,resumeId,streak)}
       <p class="insight-note decision-current-line">الأرقام تشمل العادات الحالية.</p>
-      ${yearRange?this.yearPoints(yearDaily.cache,{rebuilt:yearDaily.rebuilt}):''}
+      ${yearRange?this.yearPoints(yearDaily.cache,{rebuilt:yearDaily.rebuilt})+this.compareCard(yearDaily.cache,this.compareSel):''}
       ${this.heatmap(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
@@ -6951,6 +6954,19 @@ const Events = {
     StatsPanel.restoreRange();
     this.on('click', '[data-decision-days]', function () { StatsPanel.days=Number(this.dataset.decisionDays);StatsPanel.custom=null;StatsPanel.numbers=false;StatsPanel.rememberRange();StatsPanel.render(); });
     this.on('click', '[data-decision-numbers]', function () { StatsPanel.numbers=!StatsPanel.numbers;StatsPanel.render(); });
+    this.on('click', '[data-decision-compare-mode]', function () {
+      const mode=this.dataset.decisionCompareMode==='year'?'year':'month';
+      StatsPanel.compareSel={...(StatsPanel.compareSel||{}),mode,[mode]:null};
+      StatsPanel.render();
+    });
+    this.on('change', '[data-decision-compare-a], [data-decision-compare-b]', function () {
+      const mode=StatsPanel.compareSel?.mode==='year'?'year':'month';
+      const a=document.querySelector('[data-decision-compare-a]')?.value, b=document.querySelector('[data-decision-compare-b]')?.value;
+      StatsPanel.compareSel={...(StatsPanel.compareSel||{}),mode,[mode]:{a,b}};
+      const cache=StatsDaily.read();
+      const slot=document.querySelector('[data-decision-compare-result]');
+      if (cache&&slot) slot.innerHTML=StatsPanel.compareText(cache,mode,StatsPanel.completePeriods(cache,mode),a,b);
+    });
     this.on('click', '[data-decision-table]', function () { StatsPanel.showTable=!StatsPanel.showTable;StatsPanel.render(); });
     this.on('click', '[data-decision-custom]', function () {
       if (StatsPanel.custom) StatsPanel.custom=null;

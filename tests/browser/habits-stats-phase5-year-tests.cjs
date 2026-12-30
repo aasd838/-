@@ -123,6 +123,50 @@ async function run(engine,label){
       await ctx.close();
       emit('Y3 a v7 profile becomes v8 with an empty goal and every day intact');
     }
+    // C1 only complete months are offered, and a comparison reads from the table.
+    {
+      const {fixture}=Y1();
+      const {p,ctx}=await setup(fixture);
+      await openYear(p);
+      const opts=await p.locator('[data-decision-compare-a] option').evaluateAll(os=>os.map(o=>o.value));
+      assert.ok(opts.length>=2,'complete months must be offered');
+      assert.equal(opts[0],'2024-01','the partial first month is not offered');
+      assert.equal(opts.at(-1),'2026-11','the partial last month is not offered');
+      await p.selectOption('[data-decision-compare-a]','2026-03');
+      await p.selectOption('[data-decision-compare-b]','2026-04');
+      const line=(await p.locator('[data-decision-compare-line]').innerText()).replace(/\s+/g,' ');
+      const expect=(y,m)=>{let done=0;for(let n=-1095;n<=-1;n++){const d=day(n);if(!d.startsWith(`${y}-${m}`))continue;for(let i=0;i<10;i++)if((((n%3)+3)%3)!==i%3)done++;}return {done,scheduled:new Date(Date.UTC(Number(y),Number(m),0)).getUTCDate()*10};};
+      const a=expect('2026','03'), b=expect('2026','04');
+      assert.match(line,new RegExp(ar(b.done)+' من '+ar(b.scheduled)),'the later month carries its own count');
+      assert.match(line,new RegExp(ar(a.done)+' من '+ar(a.scheduled)),'the earlier month carries its own count');
+      assert.match(line,new RegExp(ar(Math.round(b.done/b.scheduled*100))+'%'));
+      await ctx.close();
+      emit(`C1 complete months only, 2026-03 vs 2026-04 with ${a.done}/${a.scheduled} and ${b.done}/${b.scheduled}`);
+    }
+    // C2 a year comparison offers only complete calendar years.
+    {
+      const {fixture}=Y1();
+      const {p,ctx}=await setup(fixture);
+      await openYear(p);
+      await p.locator('[data-decision-compare-mode="year"]').click();
+      const opts=await p.locator('[data-decision-compare-a] option').evaluateAll(os=>os.map(o=>o.value));
+      assert.deepEqual(opts,['2024','2025'],'only the two whole years are offered');
+      const line=(await p.locator('[data-decision-compare-line]').innerText()).replace(/\s+/g,' ');
+      assert.match(line,/٢٠٢٥/);assert.match(line,/٢٠٢٤/);
+      await ctx.close();
+      emit('C2 a year comparison offers 2024 and 2025 only, never the partial 2026');
+    }
+    // C3 a three-week profile has no complete period pair and says so.
+    {
+      const {p,ctx}=await setup(Y2());
+      await openYear(p);
+      const note=await p.locator('[data-decision-compare-note]').innerText();
+      assert.match(note.replace(/\s+/g,' '),/لا توجد فترتان كاملتان/);
+      const selects=await p.locator('[data-decision-compare-a]').count();
+      assert.equal(selects,0,'no picker is offered without two complete periods');
+      await ctx.close();
+      emit('C3 three weeks of data says there is no complete pair instead of comparing partials');
+    }
     // Y4 the table never enters the export or the sync payload.
     {
       const {fixture}=Y1();

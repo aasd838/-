@@ -1513,3 +1513,5 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .decision-year-total bdi {font-weight:700}
 .decision-year-dot {opacity:.35}
 .decision-year-line {stroke-width:2}
+.decision-compare select {margin:6px 6px 0 0;max-width:46%}
+.decision-compare-line {margin:10px 0 0;font-size:.88rem;line-height:1.7;color:var(--text)}

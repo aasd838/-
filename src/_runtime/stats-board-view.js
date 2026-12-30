@@ -238,6 +238,63 @@
       <p class="insight-note" data-decision-year-stamp>الجدول المجمّع: ${this.ar(Object.keys(cache.d).length)} يومًا${info && info.rebuilt ? '، حُسب الآن من السجلات' : '، محفوظ على هذا الجهاز'}.</p>
     </section>`;
   },
+  // Stage 5: two complete periods side by side. Only periods the table holds
+  // whole are offered, so a partial month at either edge can never be compared
+  // with a full one, and the comparison is computed when the reader picks it,
+  // never on every render.
+  completePeriods(cache, mode) {
+    const out = [];
+    if (!cache || !cache.d) return out;
+    const days = Object.keys(cache.d).sort();
+    const from = cache.from, to = cache.to;
+    const seen = new Set();
+    for (const d of days) {
+      const key = mode === 'year' ? d.slice(0, 4) : d.slice(0, 7);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const first = mode === 'year' ? `${key}-01-01` : `${key}-01`;
+      const [y, m] = mode === 'year' ? [Number(key), 1] : [Number(key.slice(0, 4)), Number(key.slice(5))];
+      const lastDate = new Date(Date.UTC(y, mode === 'year' ? 11 : m - 1, mode === 'year' ? 31 : new Date(Date.UTC(y, m, 0)).getUTCDate()));
+      const last = lastDate.toISOString().slice(0, 10);
+      if (first >= from && last <= to) {
+        out.push({ key, from: first, to: last, label: mode === 'year' ? this.ar(key) : `${MONTHS[m - 1]} ${this.ar(y)}` });
+      }
+    }
+    return out;
+  },
+  compareCard(cache, sel) {
+    const mode = sel && sel.mode === 'year' ? 'year' : 'month';
+    const periods = this.completePeriods(cache, mode);
+    const chosen = sel && sel[mode] ? sel[mode] : null;
+    const a = chosen && chosen.a, b = chosen && chosen.b;
+    const options = periods.map(p => `<option value="${p.key}">${p.label}</option>`).join('');
+    const pick = (which, value) => `<select class="text-input" data-decision-compare-${which}>${periods.map(p => `<option value="${p.key}"${p.key === value ? ' selected' : ''}>${p.label}</option>`).join('')}</select>`;
+    const body = periods.length < 2
+      ? `<p class="insight-note" data-decision-compare-note>لا توجد فترتان كاملتان بعد. تحتاج شهرين كاملين على الأقل${mode === 'year' ? '، أو سنتين' : ''}، والأشهر الناقصة في الطرفين لا تدخل المقارنة.</p>`
+      : `${pick('a', a || periods[periods.length - 2].key)}${pick('b', b || periods[periods.length - 1].key)}<div data-decision-compare-result>${this.compareText(cache, mode, periods, a || periods[periods.length - 2].key, b || periods[periods.length - 1].key)}</div>`;
+    return `<section class="insight-card decision-compare" aria-labelledby="decisionCompareTitle">
+      <h2 class="insight-card-title" id="decisionCompareTitle">فترة مقابل فترة</h2>
+      <div class="decision-toggle" role="group" aria-label="نوع المقارنة">
+        <button type="button" data-decision-compare-mode="month" aria-pressed="${mode === 'month'}">شهر بشهر</button>
+        <button type="button" data-decision-compare-mode="year" aria-pressed="${mode === 'year'}">سنة بسنة</button>
+      </div>
+      ${body}
+    </section>`;
+  },
+  compareText(cache, mode, periods, aKey, bKey) {
+    const a = periods.find(p => p.key === aKey), b = periods.find(p => p.key === bKey);
+    if (!a || !b || a.key === b.key) return '<p class="insight-note">اختر فترتين مختلفتين.</p>';
+    const side = p => {
+      const c = StatsDaily.counts(cache, p.from, p.to);
+      const scheduled = c.c + c.m + c.p + c.f + c.n;
+      return { label: p.label, done: c.c, scheduled, pct: scheduled ? Math.round(c.c / scheduled * 100) : null };
+    };
+    const x = side(a), y = side(b);
+    if (x.pct === null || y.pct === null) return '<p class="insight-note">إحدى الفترتين بلا أيام مجدولة.</p>';
+    const delta = y.pct - x.pct;
+    const word = delta === 0 ? 'بلا تغيير' : delta > 0 ? `أعلى بـ ${this.ar(delta)} نقطة` : `أقل بـ ${this.ar(Math.abs(delta))} نقطة`;
+    return `<p class="decision-compare-line" data-decision-compare-line>${y.label}: <bdi>${this.ar(y.done)}</bdi> من <bdi>${this.ar(y.scheduled)}</bdi> (<bdi>${this.ar(y.pct)}%</bdi>)، مقابل ${x.label}: <bdi>${this.ar(x.done)}</bdi> من <bdi>${this.ar(x.scheduled)}</bdi> (<bdi>${this.ar(x.pct)}%</bdi>). ${y.label} ${word}.</p>`;
+  },
   insightLine(o) {return o.sentence?`<p class="decision-insight" data-decision-sentence>${this.ar(o.sentence)}</p>`:'';},
   customBar() {
     const on=!!this.custom;
