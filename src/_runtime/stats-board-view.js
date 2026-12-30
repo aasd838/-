@@ -265,7 +265,7 @@
     const today = DateUtils.format(new Date());
     const openWeek = DateUtils.format(Habits._weekStart(DateUtils.parse(today)));
     const closed = [...weeks.values()].filter(w => w.week < openWeek && w.scheduled > 0);
-    if (!closed.length) return `<section class="insight-card decision-weeks" aria-labelledby="decisionWeeksTitle">
+    if (!closed.length) return `<section class="insight-card decision-weeks" data-decision-weeks aria-labelledby="decisionWeeksTitle">
       <h2 class="insight-card-title" id="decisionWeeksTitle">الملخص الأسبوعي</h2>
       <p class="insight-note" data-decision-weeks-empty>لا أسبوع كامل بعد. يبدأ الأسبوع السبت وينتهي الجمعة، ويظهر ملخّصه بعد انتهائه.</p>
     </section>`;
@@ -276,7 +276,7 @@
     }).join('');
     const best = last.reduce((a, b) => (b.done / b.scheduled > a.done / a.scheduled ? b : a), last[0]);
     const sentence = last.length > 1 ? `أفضل أسبوع في هذه الفترة هو ${this.date(best.from, false)} — ${this.date(best.to, false)}.` : '';
-    return `<section class="insight-card decision-weeks" aria-labelledby="decisionWeeksTitle">
+    return `<section class="insight-card decision-weeks" data-decision-weeks aria-labelledby="decisionWeeksTitle">
       <h2 class="insight-card-title" id="decisionWeeksTitle">الملخص الأسبوعي</h2>
       <p class="insight-note">أسبوع كامل من السبت إلى الجمعة، من نفس أرقام الجدول. لا يُحفظ ملخّص منفصل، فيُعاد بناؤه من البيانات في كل مرة.</p>
       <ul class="pattern-list" data-decision-week-list>${rows}</ul>
@@ -318,40 +318,89 @@
   // totals, nothing else. It leaves the app only when the reader shares it, and
   // the notice next to the button says so before it does.
   shareImage(cache) {
-    const svg = document.querySelector('.decision-year-chart');
-    if (!svg) return false;
-    const text = svg.cloneNode(true);
-    text.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    const source = new XMLSerializer().serializeToString(text);
-    const img = new Image();
-    const canvas = document.createElement('canvas');
-    const width = 1080, height = 620;
-    canvas.width = width; canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    const draw = () => {
+    try {
+      const width = 1080, height = 620, pad = 56;
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('canvas');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, width, height);
-      ctx.drawImage(img, 40, 150, width - 80, 260);
+      const days = Object.keys(cache.d).sort();
+      const rows = days.map(d => {
+        const row = cache.d[d];
+        let done = 0, sched = 0;
+        for (let i = 0; i < row.length; i++) {
+          const c = row[i];
+          if (c === 'c') { done++; sched++; }
+          else if (c === 'm' || c === 'p' || c === 'f' || c === 'n') sched++;
+        }
+        return { d, done, sched };
+      });
+      const top = 176, chartH = 250, chartW = width - pad * 2;
+      const x = i => pad + (rows.length > 1 ? (i / (rows.length - 1)) * chartW : chartW / 2);
+      const y = v => top + chartH - Math.round(v * chartH);
+      // baseline
+      ctx.strokeStyle = '#dfe7e3'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(pad, top + chartH); ctx.lineTo(pad + chartW, top + chartH); ctx.stroke();
+      // the days themselves, faint
+      ctx.fillStyle = 'rgba(15,107,79,.45)';
+      rows.forEach((r, i) => {
+        if (!r.sched) return;
+        ctx.beginPath(); ctx.arc(x(i), y(r.done / r.sched), 2, 0, Math.PI * 2); ctx.fill();
+      });
+      // the seven-day average, drawn at the size the reader sees
+      ctx.strokeStyle = '#0f6b4f'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      let started = false;
+      rows.forEach((r, i) => {
+        if (i < 6) return;
+        const w = rows.slice(i - 6, i + 1);
+        if (!w.every(v => v.sched)) { started = false; return; }
+        const done = w.reduce((a, v) => a + v.done, 0), sched = w.reduce((a, v) => a + v.sched, 0);
+        if (!started) { ctx.beginPath(); ctx.moveTo(x(i), y(done / sched)); started = true; }
+        else ctx.lineTo(x(i), y(done / sched));
+      });
+      if (started) ctx.stroke();
+      // month labels, measured so they never collide
+      ctx.font = '500 22px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = '#5b6b65';
+      ctx.textAlign = 'center';
+      let lastRight = -Infinity, seen = '', index = 0;
+      rows.forEach((r, i) => {
+        const m = r.d.slice(0, 7);
+        if (m === seen) return;
+        seen = m;
+        let end = i;
+        while (end + 1 < rows.length && rows[end + 1].d.slice(0, 7) === m) end++;
+        if (index++ % 2) return;
+        const label = MONTHS[Number(m.slice(5)) - 1];
+        const cx = x((i + end) / 2);
+        const w = ctx.measureText(label).width;
+        if (cx - w / 2 < lastRight + 16) return;
+        ctx.fillText(label, cx, top + chartH + 34);
+        lastRight = cx + w / 2;
+      });
       const counts = StatsDaily.counts(cache, cache.from, cache.to);
       const scheduled = counts.c + counts.m + counts.p + counts.f + counts.n;
       const pct = scheduled ? Math.round(counts.c / scheduled * 100) : null;
-      ctx.fillStyle = '#0f3d2e';
-      ctx.font = '600 34px system-ui, sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText('السنة بالنقاط', width - 40, 80);
-      ctx.font = '400 24px system-ui, sans-serif';
-      ctx.fillText(`${counts.c} / ${scheduled}${pct === null ? '' : `  (${pct}%)`}`, width - 40, 500);
-      ctx.fillText(`${cache.from} → ${cache.to}`, width - 40, 540);
+      ctx.fillStyle = '#0f3d2e';
+      ctx.font = '700 40px system-ui, -apple-system, sans-serif';
+      ctx.fillText('السنة بالنقاط', width - pad, 92);
+      ctx.font = '400 26px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`${counts.c} / ${scheduled}${pct === null ? '' : `  (${pct}%)`}`, width - pad, 516);
+      ctx.fillStyle = '#5b6b65';
+      ctx.fillText(`${cache.from} → ${cache.to}`, width - pad, 560);
       const url = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = url; a.download = `habits-year-${cache.from}-${cache.to}.png`;
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       return true;
-    };
-    img.onload = draw;
-    img.onerror = () => false;
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source);
-    return true;
+    } catch (err) {
+      // A share that fails silently is worse than no button.
+      UI.toast('تعذّر تجهيز الصورة. جرّب مرة أخرى، أو استخدم «صدّر CSV».', 'error');
+      return false;
+    }
   },
   // Stage 5: the stations of building a habit. They are signals, not a promise:
   // every one is labelled an estimate, and the 66-day station carries the caution
@@ -440,8 +489,16 @@
     const counts = bands.map(() => 0);
     let stamped = 0, eligible = 0, archived = 0;
     const take = (habit, dayOk) => {
-      if (!habit || !habit.times || typeof habit.times !== 'object') return;
-      for (const [d, t] of Object.entries(habit.times)) {
+      // recordAt is the app's own source stamp for a completion; times is the older
+      // same-day path. Read both, preferring recordAt, so the card cannot show an
+      // empty coverage on a profile that only carries the source stamp.
+      const stamps = {};
+      for (const field of ['times', 'recordAt']) {
+        const map = habit && habit[field];
+        if (!map || typeof map !== 'object') continue;
+        for (const [d, t] of Object.entries(map)) if (!(d in stamps) || field === 'recordAt') stamps[d] = t;
+      }
+      for (const [d, t] of Object.entries(stamps)) {
         if (!dayOk(d)) continue;
         eligible++;
         const when = Number(t);

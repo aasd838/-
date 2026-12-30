@@ -3312,6 +3312,20 @@ const ReleaseData = {
   merge(local,remote,ancestor) {
     const conflicts=[];
     const union=(a,b,base,path)=>{
+      // The cumulative goal is one decision, not two fields. It is merged whole,
+      // with the ordinary three-way rule: a side that never set one is not a
+      // disagreement, and a side that changed it wins over an unchanged one.
+      if (path.length===2 && path[0]==='core' && path[1]==='goal') {
+        const hasA=a!==undefined&&a!==null, hasB=b!==undefined&&b!==null;
+        if (!hasA&&!hasB) return null;
+        if (hasA&&!hasB) return structuredClone(a);
+        if (!hasA&&hasB) return structuredClone(b);
+        if (this.same(a,b)) return structuredClone(a);
+        if (base!==undefined&&base!==null&&this.same(a,base)) return structuredClone(b);
+        if (base!==undefined&&base!==null&&this.same(b,base)) return structuredClone(a);
+        conflicts.push(path.join(' \u203a '));
+        return structuredClone(a);
+      }
       if (a===undefined || b===undefined) {
         if (base!==undefined) conflicts.push(path.join(' › ')); // no silent resurrection of an undo or removal
         return structuredClone(a===undefined?b:a);
@@ -3320,10 +3334,6 @@ const ReleaseData = {
       const field=path.at(-1);
       if (path.at(-2)==='receipts' && Number.isFinite(a) && Number.isFinite(b)) return Math.min(a,b);
       if (field==='unlockedAchievements') return [...new Set([...a,...b])].sort();
-      // The cumulative goal is one decision, not two fields: a merge never pairs
-      // one side's target with the other side's date. The local value stands and
-      // a real disagreement is surfaced like any other conflict.
-      if (field==='goal') {if (!this.same(a,b) && !this.same(a,base)) conflicts.push(path.join(' › '));return structuredClone(a);}
       // Ordered step lists are not automatically reordered. ID-keyed event
       // collections do merge, in canonical timestamp/ID order.
       if (['habits','urges','periods','actions','raises','domains'].includes(field) && this.indexable(a) && this.indexable(b)) {
@@ -6796,9 +6806,22 @@ const StatsPanel = {
   // and the month pager are session state, and the per-habit year vector is
   // cached so reopening a card never recomputes the whole history.
   cardSort:'adherence', habitMonths:new Map(), openCards:new Set(), yearCache:new Map(), yearBuilds:0,
+  yearBuildPending:false, yearBuildMs:null,
   // The comparison is a reader choice, held for the session only: nothing about
   // it is stored, and it is computed when it changes, not on every render.
   compareSel:null,
+  // A cold table shows this while the build runs on the next frame.
+  yearLoadingCard() {
+    return `<section class="insight-card decision-year" data-decision-year-loading aria-busy="true" aria-labelledby="decisionYearLoading">
+      <h2 class="insight-card-title" id="decisionYearLoading">السنة بالنقاط</h2>
+      <p class="insight-note" data-decision-year-progress>جارٍ تجهيز جدول السنة من سجلاتك…</p>
+    </section>`;
+  },
+  // The year cards read one derived table. They are rendered from a single place
+  // so the deferred first build can fill just this block instead of the whole view.
+  yearCards(cache, info) {
+    return this.yearPoints(cache, info)+this.compareCard(cache, this.compareSel)+this.weekSummary(cache)+this.goalCard(cache)+this.stationsCard(cache)+this.timeCard(cache);
+  },
   // The chosen range is remembered per device in its own key. It is a display
   // preference, not habit data: it never enters the core, the journals or the
   // settings object, and it is written only when the reader changes the range.
@@ -6926,15 +6949,42 @@ const StatsPanel = {
     const resumeId=(comebackHabit || scheduledToday[0] || State.habits.find(h=>h.id===o.comeback?.habit) || {}).id || '';
     const missingNote=(o.unprovenDays?' بعض الأيام جدولها غير مثبت.':'')+(rows.some(r=>r.windowUnproven)?' وقت النوافذ التاريخي غير مثبت.':'');
     const yearRange=model.days>90;
-    // The year card reads the derived table, built once per data state and reused.
-    const yearDaily=yearRange?StatsDaily.get(this.snapshot(),model.today):null;
+    // The year card reads the derived table. A cold table is built after the frame
+    // that shows the progress line, so a phone logging a habit and opening the year
+    // never waits on the build with a blank screen.
+    let yearCache=null, yearPending=false;
+    if (yearRange) {
+      const stamp=StatsDaily.stamp(this.snapshot(),model.today);
+      const cached=StatsDaily.read();
+      if (StatsDaily.valid(cached,stamp)) yearCache=cached;
+      else {
+        yearPending=true;
+        if (!this.yearBuildPending) {
+          this.yearBuildPending=true;
+          setTimeout(()=>{
+            this.yearBuildPending=false;
+            const started=performance.now();
+            const built=StatsDaily.get(this.snapshot(),DateUtils.format(new Date()));
+            const cache=built && built.cache;
+            this.yearBuildMs=Math.round(performance.now()-started);
+            if (State.currentView!=='insights') return;
+            // Only the year cards are rebuilt: the rest of the view is already on
+            // screen, and a full render here would cost more than the build itself.
+            const host=document.querySelector('[data-decision-year-loading]');
+            if (!host || !cache) { this.render(); return; }
+            host.insertAdjacentHTML('beforebegin', this.yearCards(cache,{rebuilt:true}));
+            host.remove();
+          },0);
+        }
+      }
+    }
     summary.innerHTML=`<header class="decision-heading"><div><h2 id="decisionTitle">حصيلة التسجيل</h2><p>العادات الحالية · من ${dates}</p></div><div class="decision-toggle" role="group" aria-label="فترة الإحصائيات">${[7,30,90,365].map(n=>`<button type="button" data-decision-days="${n}" aria-pressed="${!this.custom&&n===this.days}">${n===365?'سنة':`${this.ar(n)} ${n===7?'أيام':'يومًا'}`}</button>`).join('')}<button type="button" data-decision-custom aria-pressed="${!!this.custom}">مخصص</button></div></header>
       ${this.customBar()}
       <p class="insight-note decision-coverage" data-decision-coverage>${this.coverageText(o)}</p>
       ${this.metrics(o,{streak})}
       ${this.comebackLine(o,resumeId,streak)}
       <p class="insight-note decision-current-line">الأرقام تشمل العادات الحالية.</p>
-      ${yearRange?this.yearPoints(yearDaily.cache,{rebuilt:yearDaily.rebuilt})+this.compareCard(yearDaily.cache,this.compareSel)+this.weekSummary(yearDaily.cache)+this.goalCard(yearDaily.cache)+this.stationsCard(yearDaily.cache)+this.timeCard(yearDaily.cache):''}
+      ${yearRange?(yearCache?this.yearCards(yearCache,{rebuilt:false}):this.yearLoadingCard()):''}
       ${this.heatmap(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
@@ -6975,7 +7025,8 @@ const Events = {
     });
     this.on('click', '[data-decision-image]', function () {
       const cache=StatsDaily.read();
-      if (cache) StatsPanel.shareImage(cache);
+      if (!cache) return UI.toast('لا يوجد جدول بعد. افتح السنة أولًا.','error');
+      StatsPanel.shareImage(cache);
     });
     this.on('click', '[data-decision-goal-save]', function () {
       const input=document.querySelector('[data-decision-goal-target]');
@@ -7807,7 +7858,7 @@ const StatsEngine = {
 };
 const statsFixture=location.hostname==='127.0.0.1' && window.__habitsStatsFixture===true;
 if (statsFixture) window.StatsEngine=StatsEngine;
-window.HabitsApp = { ...(statsFixture?{readStatsDecision:()=>structuredClone(StatsPanel.get()),readStatsCards:()=>structuredClone(StatsPanel.cardData(StatsPanel.get())),readHabitYear:id=>{const y=StatsPanel.habitYear(id),h=y&&y.byHabit.get(id);return h?{born:h.born,today:y.today,states:Object.fromEntries(h.states)}:null;},statsYearBuilds:()=>StatsPanel.yearBuilds,statsCsv:()=>{const c=StatsDaily.read();return c?StatsPanel.statsCsv(c):null;},readDaily:()=>{const c=StatsDaily.read();return c?{days:Object.keys(c.d).length,from:c.from,to:c.to,counts:StatsDaily.counts(c,c.from,c.to),bytes:StatsDaily.size(),stamp:c.fp}:null;},dailyBytes:()=>StatsDaily.size(),dailyClear:()=>StatsDaily.clear(),dailySource:()=>StatsDaily.hash(StatsDaily.source(StatsPanel.snapshot(),DateUtils.format(new Date()))),dailyStamp:()=>StatsDaily.hash(StatsDaily.source(StatsPanel.snapshot(),DateUtils.format(new Date())))}:{}), ...(STABILIZE_OPT_IN ? {ReleaseData,StablePolicies,Analytics} : {}), ...(TRACKS_OPT_IN ? {TrustedBadges,LegacyTrackMap} : {}), ...(CONNECT_OPT_IN ? {Connect} : {}), ...(FLEX_OPT_IN ? {Flex} : {}), ...(RESCUE_OPT_IN ? {Rescue} : {}), State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
+window.HabitsApp = { ...(statsFixture?{readStatsDecision:()=>structuredClone(StatsPanel.get()),readStatsCards:()=>structuredClone(StatsPanel.cardData(StatsPanel.get())),readHabitYear:id=>{const y=StatsPanel.habitYear(id),h=y&&y.byHabit.get(id);return h?{born:h.born,today:y.today,states:Object.fromEntries(h.states)}:null;},statsYearBuilds:()=>StatsPanel.yearBuilds,statsYearBuildMs:()=>StatsPanel.yearBuildMs,statsCsv:()=>{const c=StatsDaily.read();return c?StatsPanel.statsCsv(c):null;},readDaily:()=>{const c=StatsDaily.read();return c?{days:Object.keys(c.d).length,from:c.from,to:c.to,counts:StatsDaily.counts(c,c.from,c.to),bytes:StatsDaily.size(),stamp:c.fp}:null;},dailyBytes:()=>StatsDaily.size(),dailyClear:()=>StatsDaily.clear(),dailySource:()=>StatsDaily.hash(StatsDaily.source(StatsPanel.snapshot(),DateUtils.format(new Date()))),dailyStamp:()=>StatsDaily.hash(StatsDaily.source(StatsPanel.snapshot(),DateUtils.format(new Date())))}:{}), ...(STABILIZE_OPT_IN ? {ReleaseData,StablePolicies,Analytics} : {}), ...(TRACKS_OPT_IN ? {TrustedBadges,LegacyTrackMap} : {}), ...(CONNECT_OPT_IN ? {Connect} : {}), ...(FLEX_OPT_IN ? {Flex} : {}), ...(RESCUE_OPT_IN ? {Rescue} : {}), State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
 Object.defineProperty(window.HabitsApp, 'isolatedQuantitySlice', {get:()=>QuantitySlice.enabled()?QuantitySlice:undefined});
 
 /* DOMContentLoaded: التهيئة الأولى */

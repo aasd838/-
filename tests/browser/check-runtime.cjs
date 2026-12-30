@@ -35,6 +35,9 @@ const current = newPins.build;
 const activeBaseline = 'release-d02bd2629fece2dc3934';
 const checkpoint = '5fe9b59b55b3b33f28c58fdc637c819543da602d';
 const previous = 'release-d03acdc061eb004244f6';
+// Stage 5 replaces 1.0.33, so its files stay on disk for the same reason the
+// other retained builds do: a worker already handing out those URLs must finish.
+const replacedBuild = 'release-3717a1f222c19048f559';
 const activeRecovery='94cf3131ae49035084b7d7f7d3b4a4db58ff036a';
 const activeRecoveryHashes={'index.html':'4f297396b61910f85d29a710aab314d7e5d0fcf7399f17f994a1f215d2c35513','sw.js':'b38d0d55ba5fb316469f5c6554f8cc09fe390dc33916c06302734056dec1467a'};
 const expected = {'index.html':'0d9c9afb2f8476132565d5279f27cddf404f833ffd7e912cfbea41f77f8b1b72','sw.js':'ffc18f8b73d1a24630d231c82325390b36533bd290e19909d5b3a32be2e9dc4a'};
@@ -105,7 +108,7 @@ assert.equal(build,current); assert.equal(assets.length,18); assert.equal(old.le
 assert.ok(old.includes('release-ca4bcf3c03250900e23b'),'the installed 1.0.30 build stays in the worker bridge');
 assert.deepEqual(old.slice(0,14),[recoveryPins.build,prevActivePins.build,prevPrevPins.build,stage2Pins.build,r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding,activeBaseline]);
 assert.equal(newPins.build,current);
-assert.equal(newPins.version,'1.0.33');
+assert.equal(newPins.version,'1.0.34');
 assert.deepEqual(Object.keys(newPins.sha256).sort(),['index.html','sw.js',...assets.map(f=>`${current}-${f}`)].sort());
 for (const [file,sha] of Object.entries(newPins.sha256)) {
   assert.ok(lstatSync(path.join(root,file)).isFile(),`new pin is not a regular file: ${file}`);
@@ -119,7 +122,7 @@ assert.ok(!read(`${current}-manifest.webmanifest`).toString().includes('@@HABITS
 const expectedRetained=[activeBaseline,previous].flatMap(b=>assets.map(f=>`${b}-${f}`));
 // The build this release replaces stays on disk so its worker can still finish
 // the requests it handed out before the update.
-const retainedBuilds=[activeBaseline,previous,stage2Pins.build,prevPrevPins.build,prevActivePins.build,recoveryPins.build];
+const retainedBuilds=[activeBaseline,previous,replacedBuild,stage2Pins.build,prevPrevPins.build,prevActivePins.build,recoveryPins.build];
 const retainedAssets=retainedBuilds.flatMap(b=>assets.map(f=>`${b}-${f}`));
 assert.deepEqual([...refs].sort(),['.gitignore','README.md','index.html','sw.js',...expectedRetained].sort());
 const preRefs = tracked(preRetirement);

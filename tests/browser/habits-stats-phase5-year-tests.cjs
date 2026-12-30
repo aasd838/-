@@ -74,7 +74,7 @@ async function run(engine,label){
   const url=`http://127.0.0.1:${srv.address().port}/-/`;
   const browser=await engine.launch();
   const setup=async(fixture,opts={})=>{
-    const ctx=await browser.newContext({viewport:{width:opts.width||390,height:860},locale:'ar',timezoneId:'Africa/Khartoum'});
+    const ctx=await browser.newContext({viewport:{width:opts.width||390,height:860},locale:'ar',timezoneId:'Africa/Khartoum',acceptDownloads:true});
     await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
     const page=await ctx.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
     await page.clock.setFixedTime(new Date(opts.at||now));
@@ -437,18 +437,27 @@ async function run(engine,label){
         times.sort((a,b)=>a-b);
         return Math.round(times[2]*10)/10;
       });
+      // A cold build shows its progress line first and fills the table on the next
+      // frame, so the honest cold number is the time until the table is on screen.
       const cold=await p.evaluate(async()=>{
         window.HabitsApp.dailyClear();
         const t0=performance.now();
         document.querySelector('[data-decision-days="365"]').click();
-        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-        return Math.round((performance.now()-t0)*10)/10;
+        const deadline=t0+8000;
+        let shown=false;
+        while(performance.now()<deadline){
+          if(document.querySelector('[data-decision-year-stamp]')){shown=true;break;}
+          await new Promise(r=>setTimeout(r,4));
+        }
+        return {ms:Math.round((performance.now()-t0)*10)/10,shown,build:window.HabitsApp.statsYearBuildMs()};
       });
-      timings.push({engine:label,warm,cold});
+      timings.push({engine:label,warm,cold:cold.ms,build:cold.build});
       assert.ok(warm<150,`Gate A: a warm year view must stay under 150 ms, measured ${warm}`);
-      assert.ok(cold<8000,`a cold build must finish inside 8 s, measured ${cold}`);
+      assert.equal(cold.shown,true,'the cold table must arrive after the progress line');
+      assert.ok(cold.build!==null,'the first build reports its own duration');
+      assert.ok(cold.ms<150,`Gate A cold: the table must be on screen under 150 ms, measured ${cold.ms} (build ${cold.build})`);
       await ctx.close();
-      emit(`Y5 Gate A warm ${warm} ms, cold build ${cold} ms`);
+      emit(`Y5 Gate A warm ${warm} ms, cold to table ${cold.ms} ms with a ${cold.build} ms build`);
     }
     // Y6 Gate B: the same view at 4x CPU (Chromium only, like the decision suite).
     if(label==='Chromium'){
@@ -469,10 +478,47 @@ async function run(engine,label){
         times.sort((a,b)=>a-b);
         return Math.round(times[2]*10)/10;
       });
-      timings.push({engine:'Chromium 4x',warm,cold:null});
+      const cold=await p.evaluate(async()=>{
+        window.HabitsApp.dailyClear();
+        const t0=performance.now();
+        document.querySelector('[data-decision-days="365"]').click();
+        const deadline=t0+20000;
+        let shown=false;
+        while(performance.now()<deadline){
+          if(document.querySelector('[data-decision-year-stamp]')){shown=true;break;}
+          await new Promise(r=>setTimeout(r,4));
+        }
+        return {ms:Math.round((performance.now()-t0)*10)/10,shown,build:window.HabitsApp.statsYearBuildMs()};
+      });
+      timings.push({engine:'Chromium 4x',warm,cold:cold.ms,build:cold.build});
       assert.ok(warm<600,`Gate B: 4x CPU must stay under 600 ms, measured ${warm}`);
+      assert.equal(cold.shown,true,'the cold table must arrive at 4x CPU');
+      assert.ok(cold.ms<600,`Gate B cold: 4x CPU must put the table on screen under 600 ms, measured ${cold.ms} (build ${cold.build})`);
       await ctx.close();
-      emit(`Y6 Gate B at 4x CPU warm ${warm} ms`);
+      emit(`Y6 Gate B at 4x CPU warm ${warm} ms, cold to table ${cold.ms} ms with a ${cold.build} ms build`);
+    }
+    // Y7 the share image is a real picture: a 1080x620 PNG with a download, never
+    // a silent failure.
+    {
+      const {fixture}=Y1();
+      const {p,ctx}=await setup(fixture);
+      await openYear(p);
+      const failed=p.waitForEvent('console',{predicate:m=>/toast|خطأ/.test(m.text()),timeout:1500}).catch(()=>null);
+      const pending=p.waitForEvent('download',{timeout:8000});
+      await p.locator('[data-decision-image]').click();
+      const download=await pending;
+      const file=await download.path();
+      const bytes=fs.readFileSync(file);
+      const png=bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a';
+      const width=bytes.readUInt32BE(16), height=bytes.readUInt32BE(20);
+      const noisy=await failed;
+      assert.equal(png,true,'the share must be a PNG');
+      assert.equal(width,1080,'the share image is 1080 wide, saw '+width);
+      assert.equal(height,620,'the share image is 620 tall, saw '+height);
+      assert.ok(/^habits-year-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.png$/.test(download.suggestedFilename()),'the file is named for its range, saw '+download.suggestedFilename());
+      assert.equal(noisy,null,'the share must not log an error');
+      await ctx.close();
+      emit(`Y7 the share image downloads as a ${width}x${height} PNG named ${download.suggestedFilename()}`);
     }
     assert.deepEqual(errors,[],'no page errors');
   } finally {await browser.close();srv.close();}
