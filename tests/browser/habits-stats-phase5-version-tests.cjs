@@ -65,7 +65,6 @@ const v8core={schemaVersion:8,habits:[{id:'v8h',name:'من الإصدار الث
     assert.equal(locked,true,label+': the v7 client locks on a v8 profile');
     const before=await v7.evaluate(()=>localStorage.getItem('habitsProductionV2.v3'));
     // the v7 client refuses the newer core outright
-    console.log('STORE',await v7.evaluate(()=>{const c=JSON.parse(localStorage.getItem('habitsProductionV2.v3')||'null');return {schema:c&&c.schemaVersion,habits:c&&c.habits&&c.habits.length};}));
     const verdict=await v7.evaluate(core=>{try{window.HabitsApp.ReleaseData.validate({format:'habits-pro-isolated-backup-1',core,journals:{rescue:{},flex:{},connected:{},achievements:{}}});return 'accepted';}catch(e){return e.message;}},v8core);
     assert.equal(verdict,'version',label+': a v7 client must refuse a v8 core');
     await v7.waitForTimeout(1500);
