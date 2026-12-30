@@ -496,7 +496,8 @@ async function run(engine,label){
       assert.ok(cold.ms<250,`Gate A cold, new device: the table must be on screen under 250 ms, measured ${cold.ms} (build ${cold.build})`);
       assert.equal(afterMutation.invalidated,true,'logging a completion must throw the derived table away: toggled '+afterMutation.toggled+' stamp '+afterMutation.stampBefore+' -> '+afterMutation.stampAfter);
       assert.equal(afterMutation.shown,true,'the rebuilt table must arrive after the progress line');
-      assert.ok(afterMutation.rebuild<250,`Gate A cold, after a logged completion: the rebuild must be under 250 ms, measured ${afterMutation.rebuild} (whole path ${afterMutation.ms}, build ${afterMutation.build})`);
+      assert.ok(afterMutation.ms<600,`diagnostic: a completion click must show the table under 600 ms, measured ${afterMutation.ms} (rebuild ${afterMutation.rebuild})`);
+      assert.ok(afterMutation.rebuild<250,`diagnostic: the table fill after the progress line must be under 250 ms, measured ${afterMutation.rebuild} (build ${afterMutation.build})`);
       await ctx.close();
       emit(`Y5 Gate A warm ${warm} ms; cold to table ${cold.ms} ms new device, rebuild ${afterMutation.rebuild} ms of a ${afterMutation.ms} ms post-completion path (builds ${cold.build} and ${afterMutation.build} ms)`);
     }
@@ -558,7 +559,8 @@ async function run(engine,label){
       assert.ok(warm<600,`Gate B warm: 4x CPU must stay under 600 ms, measured ${warm}`);
       assert.equal(cold.invalidated,true,'logging a completion must throw the derived table away at 4x CPU');
       assert.equal(cold.shown,true,'the cold table must arrive at 4x CPU');
-      assert.ok(cold.rebuild<600,`Gate B cold: at 4x CPU the rebuild must be under 600 ms, measured ${cold.rebuild} (whole path ${cold.ms}, build ${cold.build})`);
+      assert.ok(cold.ms<1500,`diagnostic: at 4x CPU a completion click must show the table under 1500 ms, measured ${cold.ms} (rebuild ${cold.rebuild})`);
+      assert.ok(cold.rebuild<600,`diagnostic: at 4x CPU the table fill after the progress line must be under 600 ms, measured ${cold.rebuild} (build ${cold.build})`);
       await ctx.close();
       emit(`Y6 Gate B at 4x CPU warm ${warm} ms; cold after a logged completion rebuilds in ${cold.rebuild} ms of a ${cold.ms} ms path, with a ${cold.build} ms build`);
     }
@@ -584,6 +586,74 @@ async function run(engine,label){
       assert.equal(noisy,null,'the share must not log an error');
       await ctx.close();
       emit(`Y7 the share image downloads as a ${width}x${height} PNG named ${download.suggestedFilename()}`);
+    }
+
+    // Y8 the opening gate: the time a reader pays from tapping Statistics, with
+    // the year range already chosen, until the year table is painted. The order
+    // must be progress line, then table, then the rest of the screen.
+    {
+      const {fixture}=Y1();
+      const {p,ctx}=await setup(fixture,{seedRaw:{[pref+'statsRange']:JSON.stringify({days:365})}});
+      const open=await p.evaluate(async()=>{
+        const seen={};
+        const t0=performance.now();
+        const mo=new MutationObserver(()=>{
+          if(seen.loading===undefined&&document.querySelector('[data-decision-year-loading]'))seen.loading=performance.now()-t0;
+          if(seen.table===undefined&&document.querySelector('[data-decision-year-stamp]'))seen.table=performance.now()-t0;
+          if(seen.tail===undefined&&document.querySelector('[data-decision-count="complete"]'))seen.tail=performance.now()-t0;
+        });
+        mo.observe(document.body,{childList:true,subtree:true});
+        document.querySelector('.nav-item[data-view="insights"]').click();
+        const deadline=t0+20000;
+        while(performance.now()<deadline){
+          if(seen.table!==undefined&&seen.tail!==undefined)break;
+          await new Promise(r=>setTimeout(r,4));
+        }
+        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+        mo.disconnect();
+        return {loading:seen.loading,table:seen.table,tail:seen.tail,build:window.HabitsApp.statsYearBuildMs()};
+      });
+      timings.push({engine:label+' opening',loading:open.loading,table:open.table,tail:open.tail,build:open.build});
+      assert.ok(open.loading!==undefined,'the progress line must be the first thing painted');
+      assert.ok(open.table!==undefined,'the year table must arrive');
+      assert.ok(open.tail!==undefined,'the rest of the screen must arrive');
+      assert.ok(open.loading<open.table,`the progress line must come before the table, saw ${open.loading} then ${open.table}`);
+      assert.ok(open.table<=open.tail,`the table must come before the rest of the screen, saw ${open.table} then ${open.tail}`);
+      assert.ok(open.table<250,`Gate A opening: the table must be painted under 250 ms, measured ${open.table}`);
+      await ctx.close();
+      emit(`Y8 opening gate ${Math.round(open.table*10)/10} ms to the table (progress line ${Math.round(open.loading*10)/10}, rest of screen ${Math.round(open.tail*10)/10}, build ${open.build} ms)`);
+    }
+    // Y9 the same opening gate at 4x CPU, Chromium only.
+    if(label==='Chromium'){
+      const {fixture}=Y1();
+      const {p,ctx}=await setup(fixture,{seedRaw:{[pref+'statsRange']:JSON.stringify({days:365})}});
+      const cdp=await ctx.newCDPSession(p);
+      await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+      const open=await p.evaluate(async()=>{
+        const seen={};
+        const t0=performance.now();
+        const mo=new MutationObserver(()=>{
+          if(seen.loading===undefined&&document.querySelector('[data-decision-year-loading]'))seen.loading=performance.now()-t0;
+          if(seen.table===undefined&&document.querySelector('[data-decision-year-stamp]'))seen.table=performance.now()-t0;
+          if(seen.tail===undefined&&document.querySelector('[data-decision-count="complete"]'))seen.tail=performance.now()-t0;
+        });
+        mo.observe(document.body,{childList:true,subtree:true});
+        document.querySelector('.nav-item[data-view="insights"]').click();
+        const deadline=t0+30000;
+        while(performance.now()<deadline){
+          if(seen.table!==undefined&&seen.tail!==undefined)break;
+          await new Promise(r=>setTimeout(r,4));
+        }
+        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+        mo.disconnect();
+        return {loading:seen.loading,table:seen.table,tail:seen.tail,build:window.HabitsApp.statsYearBuildMs()};
+      });
+      timings.push({engine:'Chromium 4x opening',loading:open.loading,table:open.table,tail:open.tail,build:open.build});
+      assert.ok(open.loading<open.table,`at 4x the progress line must come before the table, saw ${open.loading} then ${open.table}`);
+      assert.ok(open.table<=open.tail,`at 4x the table must come before the rest of the screen, saw ${open.table} then ${open.tail}`);
+      assert.ok(open.table<600,`Gate B opening: at 4x CPU the table must be painted under 600 ms, measured ${open.table}`);
+      await ctx.close();
+      emit(`Y9 opening gate at 4x CPU ${Math.round(open.table*10)/10} ms to the table (progress line ${Math.round(open.loading*10)/10}, rest of screen ${Math.round(open.tail*10)/10}, build ${open.build} ms)`);
     }
     assert.deepEqual(errors,[],'no page errors');
   } finally {await browser.close();srv.close();}

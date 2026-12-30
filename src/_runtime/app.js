@@ -6984,17 +6984,26 @@ const StatsPanel = {
             if (!host || !cache) { this.render(); return; }
             host.insertAdjacentHTML('beforebegin', this.yearCards(cache,{rebuilt:true}));
             host.remove();
+            // The rest of the screen follows the table in its own frame, so the
+            // order a reader sees is: progress line, table, then everything else.
+            setTimeout(()=>{
+              if (State.currentView!=='insights') return;
+              const summaryEl=document.querySelector('.decision-summary');
+              if (summaryEl && this.pendingTailHtml) summaryEl.insertAdjacentHTML('beforeend', this.pendingTailHtml);
+              if (this.fillRest) this.fillRest();
+            },0);
           },0);
         }
       }
     }
-    summary.innerHTML=`<header class="decision-heading"><div><h2 id="decisionTitle">حصيلة التسجيل</h2><p>العادات الحالية · من ${dates}</p></div><div class="decision-toggle" role="group" aria-label="فترة الإحصائيات">${[7,30,90,365].map(n=>`<button type="button" data-decision-days="${n}" aria-pressed="${!this.custom&&n===this.days}">${n===365?'سنة':`${this.ar(n)} ${n===7?'أيام':'يومًا'}`}</button>`).join('')}<button type="button" data-decision-custom aria-pressed="${!!this.custom}">مخصص</button></div></header>
+    const headHtml=`<header class="decision-heading"><div><h2 id="decisionTitle">حصيلة التسجيل</h2><p>العادات الحالية · من ${dates}</p></div><div class="decision-toggle" role="group" aria-label="فترة الإحصائيات">${[7,30,90,365].map(n=>`<button type="button" data-decision-days="${n}" aria-pressed="${!this.custom&&n===this.days}">${n===365?'سنة':`${this.ar(n)} ${n===7?'أيام':'يومًا'}`}</button>`).join('')}<button type="button" data-decision-custom aria-pressed="${!!this.custom}">مخصص</button></div></header>
       ${this.customBar()}
       <p class="insight-note decision-coverage" data-decision-coverage>${this.coverageText(o)}</p>
       ${this.metrics(o,{streak})}
       ${this.comebackLine(o,resumeId,streak)}
       <p class="insight-note decision-current-line">الأرقام تشمل العادات الحالية.</p>
-      ${yearRange?(yearCache?this.yearCards(yearCache,{rebuilt:false}):this.yearLoadingCard()):''}
+      ${yearRange?(yearCache?this.yearCards(yearCache,{rebuilt:false}):this.yearLoadingCard()):''}`;
+    const tailHtml=`
       ${this.heatmap(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
@@ -7003,15 +7012,30 @@ const StatsPanel = {
       ${this.insightLine(o)}
       ${confirmed?this.chart(rows):'<p class="decision-empty">لا توجد نتائج مسجّلة في الأيام المغلقة لهذه الفترة.</p>'}
       <button type="button" class="chip decision-numbers" data-decision-numbers aria-expanded="${this.numbers}" aria-controls="decisionDaily">${this.numbers?'أخفِ الأرقام':'عرض الأرقام'}</button><div id="decisionDaily" ${this.numbers?'':'hidden'}>${this.numbers?this.table(rows,o.proven):''}</div>`;
-    weekly.innerHTML=this.weekdayCard(o)+this.rhythm(o)+this.weekly(model,from,through);
-    habits.innerHTML=this.habitCards(model);
-    if (patterns) patterns.innerHTML=this.patternsCard(model);
-    if (fields) fields.innerHTML=this.fieldsCard(model);
-    const options=[...model.byHabit.values()];
-    detail.hidden=!options.length;
-    const chosen=options.find(h=>h.id===this.selected);
-    if (!chosen) this.selected='';
-    detail.innerHTML=`<h2 class="insight-card-title" id="decisionHabitTitle">تفاصيل عادة</h2><label for="decisionHabit" class="insight-note">اختر عادة لعرض تفاصيلها</label><select id="decisionHabit" class="text-input"><option value="">اختر عادة</option>${options.map(h=>`<option value="${escapeAttr(h.id)}"${chosen===h?' selected':''}>${escapeHtml(h.name)}</option>`).join('')}</select>${this.detail(chosen,from,through)}`;
+    // Everything below the year card is filled in one place, so the cold path can
+    // hold it back until the table is on screen.
+    const fillRest=()=>{
+      weekly.innerHTML=this.weekdayCard(o)+this.rhythm(o)+this.weekly(model,from,through);
+      habits.innerHTML=this.habitCards(model);
+      if (patterns) patterns.innerHTML=this.patternsCard(model);
+      if (fields) fields.innerHTML=this.fieldsCard(model);
+      const options=[...model.byHabit.values()];
+      detail.hidden=!options.length;
+      const chosen=options.find(h=>h.id===this.selected);
+      if (!chosen) this.selected='';
+      detail.innerHTML=`<h2 class="insight-card-title" id="decisionHabitTitle">تفاصيل عادة</h2><label for="decisionHabit" class="insight-note">اختر عادة لعرض تفاصيلها</label><select id="decisionHabit" class="text-input"><option value="">اختر عادة</option>${options.map(h=>`<option value="${escapeAttr(h.id)}"${chosen===h?' selected':''}>${escapeHtml(h.name)}</option>`).join('')}</select>${this.detail(chosen,from,through)}`;
+    };
+    // A cold year view paints the progress line first, then the table, and only
+    // then the rest of the screen: the opening gate is the time to the table, so
+    // nothing heavy is allowed in front of it.
+    this.pendingTailHtml=tailHtml;
+    this.fillRest=fillRest;
+    if (yearRange && yearPending) {
+      summary.innerHTML=headHtml;
+      return;
+    }
+    summary.innerHTML=headHtml+tailHtml;
+    fillRest();
   }
 };
 
