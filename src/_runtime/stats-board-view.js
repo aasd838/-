@@ -174,7 +174,7 @@
       }
       rows.push({ d, done, mini, sched });
     }
-    const W = Math.max(rows.length, 1), H = 120;
+    const W = Math.max(rows.length, 1), H = 170;
     const runs = [];
     let run = null;
     rows.forEach((r, i) => {
@@ -204,22 +204,26 @@
     const lines = avg.map(points => points.length === 1
       ? `<circle cx="${points[0].split(',')[0]}" cy="${points[0].split(',')[1]}" r="2" class="decision-year-dot"/>`
       : `<polyline points="${points.join(' ')}" fill="none" class="decision-year-line"/>`).join('');
-    // A label every other month, centred on that month's span: twelve names under
-    // a year never fit on a phone, and two months is the shortest honest gap.
+    // Month names are placed by space, not by index: a label is kept only when it
+    // clears the previous one by most of a label width, so four to six names sit
+    // under the year at phone width and none of them touch or run off the edge.
     const months = [];
-    let seen = '', index = 0;
+    let seen = '', index = 0, lastRight = -Infinity;
     rows.forEach((r, i) => {
       const m = r.d.slice(0, 7);
-      if (m !== seen) {
-        seen = m;
-        const start = i;
-        let end = i;
-        while (end + 1 < rows.length && rows[end + 1].d.slice(0, 7) === m) end++;
-        if (index++ % 2 === 0) {
-          const x = Math.min(W - 24, Math.max(24, Math.round((start + end) / 2)));
-          months.push(`<text x="${x}" y="${H + 15}" class="decision-year-month">${this.ar(MONTHS[Number(m.slice(5)) - 1])}</text>`);
-        }
-      }
+      if (m === seen) return;
+      seen = m;
+      let end = i;
+      while (end + 1 < rows.length && rows[end + 1].d.slice(0, 7) === m) end++;
+      // Every third month: four evenly spaced names under a year at phone width,
+      // measured against the label's own width so none of them touch the edge.
+      if (index++ % 3 !== 0) return;
+      const label = this.ar(MONTHS[Number(m.slice(5)) - 1]);
+      const half = label.length * 5.5 + 6;
+      const x = Math.min(W - half, Math.max(half, Math.round((i + end) / 2)));
+      if (x - half < lastRight + 8) return;
+      months.push(`<text x="${x}" y="${H + 18}" class="decision-year-month">${label}</text>`);
+      lastRight = x + half;
     });
     const counts = StatsDaily.counts(cache, cache.from, cache.to);
     const scheduled = counts.c + counts.m + counts.p + counts.f + counts.n;
@@ -230,6 +234,7 @@
       <p class="insight-note">كل نقطة باهتة يوم مغلق، والخط متوسط آخر سبعة أيام. الأيام بلا عادة مجدولة تبقى فراغًا لا صفرًا.</p>
       <svg viewBox="0 0 ${W} ${H + 20}" class="decision-year-chart" role="img" aria-label="نسبة الالتزام لكل يوم في السنة">
         <line x1="0" y1="${H - 5}" x2="${W}" y2="${H - 5}" class="decision-year-axis"/>
+        <line x1="0" y1="${H - 5 - Math.round((H - 10) / 2)}" x2="${W}" y2="${H - 5 - Math.round((H - 10) / 2)}" class="decision-year-guide"/>
         ${dots}
         ${lines}
         ${months.join('')}

@@ -6830,7 +6830,12 @@ const StatsPanel = {
   // The year cards read one derived table. They are rendered from a single place
   // so the deferred first build can fill just this block instead of the whole view.
   yearCards(cache, info) {
-    return this.yearPoints(cache, info)+this.compareCard(cache, this.compareSel)+this.weekSummary(cache)+this.goalCard(cache)+this.stationsCard(cache)+this.timeCard(cache);
+    return this.yearPoints(cache, info)+this.yearRest(cache);
+  },
+  // The cards under the chart are a second frame's work: the opening gate is the
+  // table itself, so nothing else is allowed in front of it.
+  yearRest(cache) {
+    return this.compareCard(cache, this.compareSel)+this.weekSummary(cache)+this.goalCard(cache)+this.stationsCard(cache)+this.timeCard(cache);
   },
   // The chosen range is remembered per device in its own key. It is a display
   // preference, not habit data: it never enters the core, the journals or the
@@ -6982,8 +6987,13 @@ const StatsPanel = {
             // screen, and a full render here would cost more than the build itself.
             const host=document.querySelector('[data-decision-year-loading]');
             if (!host || !cache) { this.render(); return; }
-            host.insertAdjacentHTML('beforebegin', this.yearCards(cache,{rebuilt:true}));
+            host.insertAdjacentHTML('beforebegin', this.yearPoints(cache,{rebuilt:true}));
             host.remove();
+            setTimeout(()=>{
+              if (State.currentView!=='insights') return;
+              const card=document.querySelector('.decision-year');
+              if (card) card.insertAdjacentHTML('afterend', this.yearRest(cache));
+            },0);
             // The rest of the screen follows the table in its own frame, so the
             // order a reader sees is: progress line, table, then everything else.
             setTimeout(()=>{
