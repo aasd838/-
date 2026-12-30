@@ -58,6 +58,40 @@ const seed={schemaVersion:8,unlockedAchievements:[],moods:{},reviews:{},dayNotes
     assert.equal(cleared.goal&&cleared.goal.target,30,label+': a cleared side takes the other goal, saw '+JSON.stringify(cleared.goal));
     assert.deepEqual(cleared.conflicts,[],label+': clearing is not a disagreement');
 
+    // B3-2b a clear is a decision, not a gap: with an ancestor that held a goal, a
+    // side that cleared it beats a side that never touched it, on either side.
+    const clearWins=await p.evaluate(()=>{
+      const local=window.__habitsPhase4.snapshot();
+      local.core.goal={target:20,setAt:'2026-12-10'};
+      const remote=JSON.parse(JSON.stringify(local));
+      const ancestor=JSON.parse(JSON.stringify(local));
+      const localCleared=JSON.parse(JSON.stringify(local));localCleared.core.goal=null;
+      const remoteCleared=JSON.parse(JSON.stringify(remote));remoteCleared.core.goal=null;
+      const a=window.__habitsPhase4.merge(localCleared,remote,ancestor);
+      const b=window.__habitsPhase4.merge(local,remoteCleared,ancestor);
+      return {a:a.candidate.core.goal,b:b.candidate.core.goal,ca:a.conflicts,cb:b.conflicts};
+    });
+    assert.equal(clearWins.a,null,label+': a clear on this device beats an untouched goal, saw '+JSON.stringify(clearWins.a));
+    assert.deepEqual(clearWins.ca,[],label+': a clear over an untouched goal is no conflict');
+    assert.equal(clearWins.b,null,label+': a clear on the other device beats an untouched goal, saw '+JSON.stringify(clearWins.b));
+    assert.deepEqual(clearWins.cb,[],label+': a clear over an untouched goal is no conflict, reversed');
+
+    // B3-2c a clear against a goal the other side changed is a real disagreement.
+    const clearConflict=await p.evaluate(()=>{
+      const local=window.__habitsPhase4.snapshot();
+      const ancestor=JSON.parse(JSON.stringify(local));
+      ancestor.core.goal={target:20,setAt:'2026-12-10'};
+      local.core.goal=null;
+      const remote=JSON.parse(JSON.stringify(local));remote.core.goal={target:45,setAt:'2026-12-21'};
+      const a=window.__habitsPhase4.merge(local,remote,ancestor);
+      const b=window.__habitsPhase4.merge(remote,local,ancestor);
+      return {a:a.candidate.core.goal,b:b.candidate.core.goal,ca:a.conflicts,cb:b.conflicts};
+    });
+    assert.equal(clearConflict.a,null,label+': the side that cleared keeps its clear when the other side changed the goal, saw '+JSON.stringify(clearConflict.a));
+    assert.deepEqual(clearConflict.ca,['core \u203a goal'],label+': a clear against a change is reported');
+    assert.equal(clearConflict.b&&clearConflict.b.target,45,label+': the side that changed keeps its goal, saw '+JSON.stringify(clearConflict.b));
+    assert.deepEqual(clearConflict.cb,['core \u203a goal'],label+': a change against a clear is reported, reversed');
+
     // B3-3 both sides set a different goal: the ancestor decides.
     const three=await p.evaluate(()=>{
       const local=window.__habitsPhase4.snapshot();

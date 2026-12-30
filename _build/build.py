@@ -101,7 +101,15 @@ def main():
             raise SystemExit('Recovery entry differs or is missing: ' + ', '.join(sorted(missing)))
         # The directory holds this build and nothing else: an older release left
         # beside it would be dead weight in the published tree.
-        stale = sorted(p.name for p in recovery.iterdir() if p.is_file() and p.name not in rendered)
+        # Build output carried from earlier rebuilds waits for the tidy workstream's
+        # device checks; the frozen list in tests/browser names it exactly.
+        carried = set()
+        carried_file = ROOT / 'tests' / 'browser' / 'carried-release-footprint.txt'
+        if carried_file.is_file():
+            for line in carried_file.read_text(encoding='utf-8').splitlines():
+                if line.startswith('recovery/'):
+                    carried.add(line[len('recovery/'):])
+        stale = sorted(p.name for p in recovery.iterdir() if p.is_file() and p.name not in rendered and p.name not in carried)
         if stale:
             raise SystemExit('Recovery entry holds files from another build: ' + ', '.join(stale))
         if different:

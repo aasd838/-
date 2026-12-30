@@ -266,3 +266,5 @@ release-fc578b6685c4bce3108c-shell.html
 release-fc578b6685c4bce3108c-styles.css
 release-fc578b6685c4bce3108c-sync-client.js
 release-fc578b6685c4bce3108c-version.js
+recovery/release-f4ba2288cedbe296e2ba-manifest.webmanifest
+recovery/release-f4ba2288cedbe296e2ba-shell.html

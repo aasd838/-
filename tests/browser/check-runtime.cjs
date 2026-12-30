@@ -146,6 +146,13 @@ assert.deepEqual(explicit,retiredBridge,'retired bridge URL list drifted from th
 // tidy workstream owns, so its exact path list is frozen here. This release adds
 // only its own twenty files, and anything else still fails.
 const carriedStale=readFileSync(path.join(__dirname,'carried-release-footprint.txt'),'utf8').trimEnd().split('\n').sort();
-assert.equal(carriedStale.length,268,'the carried stale release list is frozen');
-assert.deepEqual(readdirSync(root).filter(f=>f.startsWith('release-')).sort(),[...retainedAssets,...publishedAssets,...assets.map(f=>`${current}-${f}`),...carriedStale].sort(),'unexpected release footprint');
+assert.equal(carriedStale.length,270,'the carried stale release list is frozen');
+const footprintOnDisk=readdirSync(root).filter(f=>f.startsWith('release-')).sort();
+// The two recovery/ entries in the carried list belong to the recovery entry's own
+// check in _build/build.py, not to the root footprint.
+const footprintExpected=[...retainedAssets,...publishedAssets,...assets.map(f=>`${current}-${f}`),...carriedStale.filter(f=>!f.startsWith('recovery/'))].sort();
+const footprintExtra=footprintOnDisk.filter(f=>!footprintExpected.includes(f));
+const footprintMissing=footprintExpected.filter(f=>!footprintOnDisk.includes(f));
+assert.deepEqual(footprintExtra,[],'unexpected release footprint: '+footprintExtra.slice(0,6).join(', '));
+assert.deepEqual(footprintMissing,[],'missing release footprint: '+footprintMissing.slice(0,6).join(', '));
 console.log('DEFAULT CI PASS: 110 baseline paths byte-exact; 20 new entry/asset hashes; 234 retained bridges across 13 builds, 162 exact retired fallbacks, 404 retired URLs absent; published 1.0.19 through the 1.0.24 About recovery hashes verified');

@@ -3317,12 +3317,22 @@ const ReleaseData = {
       // disagreement, and a side that changed it wins over an unchanged one.
       if (path.length===2 && path[0]==='core' && path[1]==='goal') {
         const hasA=a!==undefined&&a!==null, hasB=b!==undefined&&b!==null;
+        const baseSet=base!==undefined&&base!==null;
+        if (hasA&&hasB&&this.same(a,b)) return structuredClone(a);
         if (!hasA&&!hasB) return null;
-        if (hasA&&!hasB) return structuredClone(a);
-        if (!hasA&&hasB) return structuredClone(b);
-        if (this.same(a,b)) return structuredClone(a);
-        if (base!==undefined&&base!==null&&this.same(a,base)) return structuredClone(b);
-        if (base!==undefined&&base!==null&&this.same(b,base)) return structuredClone(a);
+        // A side that cleared the goal made a decision, not a gap. With an
+        // ancestor, a clear beats a goal the other side never touched, and it is
+        // a real disagreement when the other side changed the goal.
+        if (!hasA) {
+          if (baseSet && !this.same(b,base)) {conflicts.push(path.join(' \u203a '));return null;}
+          return baseSet ? null : structuredClone(b);
+        }
+        if (!hasB) {
+          if (baseSet && !this.same(a,base)) {conflicts.push(path.join(' \u203a '));return structuredClone(a);}
+          return baseSet ? null : structuredClone(a);
+        }
+        if (baseSet && this.same(a,base)) return structuredClone(b);
+        if (baseSet && this.same(b,base)) return structuredClone(a);
         conflicts.push(path.join(' \u203a '));
         return structuredClone(a);
       }
