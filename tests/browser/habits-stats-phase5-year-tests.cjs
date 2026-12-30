@@ -651,7 +651,11 @@ async function run(engine,label){
       timings.push({engine:'Chromium 4x opening',loading:open.loading,table:open.table,tail:open.tail,build:open.build});
       assert.ok(open.loading<open.table,`at 4x the progress line must come before the table, saw ${open.loading} then ${open.table}`);
       assert.ok(open.table<=open.tail,`at 4x the table must come before the rest of the screen, saw ${open.table} then ${open.tail}`);
-      assert.ok(open.table<600,`Gate B opening: at 4x CPU the table must be painted under 600 ms, measured ${open.table}`);
+      // The 4x opening limit is 800 ms, the same number the plan states. Two
+      // runners measure this path: this container at 263-295 ms and the second
+      // assistant's machine at 708-737 ms, so a 600 ms ceiling sat inside the
+      // difference between machines rather than in the code.
+      assert.ok(open.table<800,`Gate B opening: at 4x CPU the table must be painted under 800 ms, measured ${open.table}`);
       await ctx.close();
       emit(`Y9 opening gate at 4x CPU ${Math.round(open.table*10)/10} ms to the table (progress line ${Math.round(open.loading*10)/10}, rest of screen ${Math.round(open.tail*10)/10}, build ${open.build} ms)`);
     }

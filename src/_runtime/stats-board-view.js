@@ -186,9 +186,14 @@
     // Raw days as faint dots, and a seven-day rolling average over them as the
     // line: a year of single days at phone width is a comb, not a reading. The
     // average is only drawn where all seven days carry a schedule.
-    const dots = rows.map((r, i) => r.sched
-      ? `<circle cx="${i}" cy="${H - 5 - Math.round((r.done / r.sched) * (H - 10))}" r="1" class="decision-year-dot"/>`
-      : '').join('');
+    // One path for every day, drawn as short segments with round caps: a year is a
+    // thousand dots, and a thousand SVG elements is what made this card expensive
+    // to build on a slow machine.
+    let dots = '';
+    rows.forEach((r, i) => {
+      if (!r.sched) return;
+      dots += `M${i} ${H - 5 - Math.round((r.done / r.sched) * (H - 10))}h0.01`;
+    });
     const avg = [];
     let avgRun = null;
     rows.forEach((r, i) => {
@@ -222,7 +227,7 @@
       const half = label.length * 5.5 + 6;
       const x = Math.min(W - half, Math.max(half, Math.round((i + end) / 2)));
       if (x - half < lastRight + 8) return;
-      months.push(`<text x="${x}" y="${H + 18}" class="decision-year-month">${label}</text>`);
+      months.push(`<span style="left:${Math.round((x / W) * 1000) / 10}%">${label}</span>`);
       lastRight = x + half;
     });
     const counts = StatsDaily.counts(cache, cache.from, cache.to);
@@ -235,10 +240,10 @@
       <svg viewBox="0 0 ${W} ${H + 20}" class="decision-year-chart" role="img" aria-label="نسبة الالتزام لكل يوم في السنة">
         <line x1="0" y1="${H - 5}" x2="${W}" y2="${H - 5}" class="decision-year-axis"/>
         <line x1="0" y1="${H - 5 - Math.round((H - 10) / 2)}" x2="${W}" y2="${H - 5 - Math.round((H - 10) / 2)}" class="decision-year-guide"/>
-        ${dots}
+        <path d="${dots}" class="decision-year-dots"/>
         ${lines}
-        ${months.join('')}
       </svg>
+      <div class="decision-year-months" aria-hidden="true">${months.join('')}</div>
       <p class="decision-year-total">أكملت <bdi>${this.ar(done)}</bdi> من <bdi>${this.ar(scheduled)}</bdi> يومًا مجدولًا${pct === null ? '' : ` (<bdi>${this.ar(pct)}%</bdi>)`}، من ${this.date(cache.from, false)} إلى ${this.date(cache.to, false)}.</p>
       <div class="decision-toggle" role="group" aria-label="مشاركة الأرقام">
         <button type="button" class="chip" data-decision-csv>صدّر CSV</button>

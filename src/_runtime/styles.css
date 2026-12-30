@@ -1508,7 +1508,9 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .decision-year-line {stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .decision-year-dot {fill:var(--accent)}
 .decision-year-axis {stroke:var(--border);stroke-width:1;vector-effect:non-scaling-stroke}
-.decision-year-month {fill:var(--text-2);font-size:9px;text-anchor:middle;direction:rtl}
+.decision-year-dots {fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;opacity:.32}
+.decision-year-months {position:relative;height:18px;margin:2px 0 6px;direction:ltr}
+.decision-year-months span {position:absolute;transform:translateX(-50%);font-size:11px;line-height:18px;color:var(--text-2);white-space:nowrap}
 .decision-year-guide {stroke:#cbd8d2;stroke-width:1;stroke-dasharray:4 5}
 .decision-year-total {margin:6px 0 0;font-size:.9rem;color:var(--text)}
 .decision-year-total bdi {font-weight:700}
