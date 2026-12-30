@@ -6925,7 +6925,7 @@ const StatsPanel = {
       ${this.metrics(o,{streak})}
       ${this.comebackLine(o,resumeId,streak)}
       <p class="insight-note decision-current-line">الأرقام تشمل العادات الحالية.</p>
-      ${yearRange?this.yearPoints(yearDaily.cache,{rebuilt:yearDaily.rebuilt})+this.compareCard(yearDaily.cache,this.compareSel)+this.goalCard(yearDaily.cache)+this.timeCard(yearDaily.cache):''}
+      ${yearRange?this.yearPoints(yearDaily.cache,{rebuilt:yearDaily.rebuilt})+this.compareCard(yearDaily.cache,this.compareSel)+this.goalCard(yearDaily.cache)+this.stationsCard(yearDaily.cache)+this.timeCard(yearDaily.cache):''}
       ${this.heatmap(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
@@ -6958,6 +6958,14 @@ const Events = {
       const mode=this.dataset.decisionCompareMode==='year'?'year':'month';
       StatsPanel.compareSel={...(StatsPanel.compareSel||{}),mode,[mode]:null};
       StatsPanel.render();
+    });
+    this.on('click', '[data-decision-csv]', function () {
+      const cache=StatsDaily.read();
+      if (cache) StatsPanel.exportStatsCsv(cache);
+    });
+    this.on('click', '[data-decision-image]', function () {
+      const cache=StatsDaily.read();
+      if (cache) StatsPanel.shareImage(cache);
     });
     this.on('click', '[data-decision-goal-save]', function () {
       const input=document.querySelector('[data-decision-goal-target]');
@@ -7788,7 +7796,7 @@ const StatsEngine = {
 };
 const statsFixture=location.hostname==='127.0.0.1' && window.__habitsStatsFixture===true;
 if (statsFixture) window.StatsEngine=StatsEngine;
-window.HabitsApp = { ...(statsFixture?{readStatsDecision:()=>structuredClone(StatsPanel.get()),readStatsCards:()=>structuredClone(StatsPanel.cardData(StatsPanel.get())),readHabitYear:id=>{const y=StatsPanel.habitYear(id),h=y&&y.byHabit.get(id);return h?{born:h.born,today:y.today,states:Object.fromEntries(h.states)}:null;},statsYearBuilds:()=>StatsPanel.yearBuilds,readDaily:()=>{const c=StatsDaily.read();return c?{days:Object.keys(c.d).length,from:c.from,to:c.to,counts:StatsDaily.counts(c,c.from,c.to),bytes:StatsDaily.size(),stamp:c.fp}:null;},dailyBytes:()=>StatsDaily.size(),dailyClear:()=>StatsDaily.clear(),dailySource:()=>StatsDaily.hash(StatsDaily.source(StatsPanel.snapshot(),DateUtils.format(new Date()))),dailyStamp:()=>StatsDaily.hash(StatsDaily.source(StatsPanel.snapshot(),DateUtils.format(new Date())))}:{}), ...(STABILIZE_OPT_IN ? {ReleaseData,StablePolicies,Analytics} : {}), ...(TRACKS_OPT_IN ? {TrustedBadges,LegacyTrackMap} : {}), ...(CONNECT_OPT_IN ? {Connect} : {}), ...(FLEX_OPT_IN ? {Flex} : {}), ...(RESCUE_OPT_IN ? {Rescue} : {}), State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
+window.HabitsApp = { ...(statsFixture?{readStatsDecision:()=>structuredClone(StatsPanel.get()),readStatsCards:()=>structuredClone(StatsPanel.cardData(StatsPanel.get())),readHabitYear:id=>{const y=StatsPanel.habitYear(id),h=y&&y.byHabit.get(id);return h?{born:h.born,today:y.today,states:Object.fromEntries(h.states)}:null;},statsYearBuilds:()=>StatsPanel.yearBuilds,statsCsv:()=>{const c=StatsDaily.read();return c?StatsPanel.statsCsv(c):null;},readDaily:()=>{const c=StatsDaily.read();return c?{days:Object.keys(c.d).length,from:c.from,to:c.to,counts:StatsDaily.counts(c,c.from,c.to),bytes:StatsDaily.size(),stamp:c.fp}:null;},dailyBytes:()=>StatsDaily.size(),dailyClear:()=>StatsDaily.clear(),dailySource:()=>StatsDaily.hash(StatsDaily.source(StatsPanel.snapshot(),DateUtils.format(new Date()))),dailyStamp:()=>StatsDaily.hash(StatsDaily.source(StatsPanel.snapshot(),DateUtils.format(new Date())))}:{}), ...(STABILIZE_OPT_IN ? {ReleaseData,StablePolicies,Analytics} : {}), ...(TRACKS_OPT_IN ? {TrustedBadges,LegacyTrackMap} : {}), ...(CONNECT_OPT_IN ? {Connect} : {}), ...(FLEX_OPT_IN ? {Flex} : {}), ...(RESCUE_OPT_IN ? {Rescue} : {}), State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
 Object.defineProperty(window.HabitsApp, 'isolatedQuantitySlice', {get:()=>QuantitySlice.enabled()?QuantitySlice:undefined});
 
 /* DOMContentLoaded: التهيئة الأولى */

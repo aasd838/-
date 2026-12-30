@@ -235,7 +235,116 @@
         ${months.join('')}
       </svg>
       <p class="decision-year-total">أكملت <bdi>${this.ar(done)}</bdi> من <bdi>${this.ar(scheduled)}</bdi> يومًا مجدولًا${pct === null ? '' : ` (<bdi>${this.ar(pct)}%</bdi>)`}، من ${this.date(cache.from, false)} إلى ${this.date(cache.to, false)}.</p>
+      <div class="decision-toggle" role="group" aria-label="مشاركة الأرقام">
+        <button type="button" class="chip" data-decision-csv>صدّر CSV</button>
+        <button type="button" class="chip" data-decision-image>صورة للمشاركة</button>
+      </div>
+      <p class="insight-note" data-decision-share-note>الصورة تخرج من التطبيق عند مشاركتها. لا تحتوي مفتاح المزامنة ولا معرّف الجهاز ولا أي عادة محذوفة.</p>
       <p class="insight-note" data-decision-year-stamp>الجدول المجمّع: ${this.ar(Object.keys(cache.d).length)} يومًا${info && info.rebuilt ? '، حُسب الآن من السجلات' : '، محفوظ على هذا الجهاز'}.</p>
+    </section>`;
+  },
+  // Stage 5: the same table, out of the app. The CSV and the image are built from
+  // the table the screen shows, never from anything else, and carry only the
+  // chosen range: no sync key, no device id, no address, no purged habit.
+  statsCsv(cache) {
+    const header = ['date', 'done', 'mini', 'scheduled', ...cache.m.map(h => h.name)];
+    const lines = [header.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')];
+    for (const d of Object.keys(cache.d).sort()) {
+      const row = cache.d[d];
+      let done = 0, mini = 0, sched = 0;
+      const cells = [];
+      for (let i = 0; i < row.length; i++) {
+        const c = row[i];
+        if (c === 'c') { done++; sched++; }
+        else if (c === 'm') { mini++; sched++; }
+        else if (c === 'p' || c === 'f' || c === 'n') sched++;
+        cells.push(StatsDaily.NAMES[c] || '');
+      }
+      lines.push([`"${d}"`, done, mini, sched, ...cells].join(','));
+    }
+    // A BOM so Excel reads the Arabic names as UTF-8 instead of mojibake.
+    return '\ufeff' + lines.join('\r\n') + '\r\n';
+  },
+  exportStatsCsv(cache) {
+    const blob = new Blob([this.statsCsv(cache)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `habits-stats-${cache.from}-${cache.to}.csv`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+  // The shareable image is the year chart as pixels: the same points, the same
+  // totals, nothing else. It leaves the app only when the reader shares it, and
+  // the notice next to the button says so before it does.
+  shareImage(cache) {
+    const svg = document.querySelector('.decision-year-chart');
+    if (!svg) return false;
+    const text = svg.cloneNode(true);
+    text.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const source = new XMLSerializer().serializeToString(text);
+    const img = new Image();
+    const canvas = document.createElement('canvas');
+    const width = 1080, height = 620;
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    const draw = () => {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 40, 150, width - 80, 260);
+      const counts = StatsDaily.counts(cache, cache.from, cache.to);
+      const scheduled = counts.c + counts.m + counts.p + counts.f + counts.n;
+      const pct = scheduled ? Math.round(counts.c / scheduled * 100) : null;
+      ctx.fillStyle = '#0f3d2e';
+      ctx.font = '600 34px system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('السنة بالنقاط', width - 40, 80);
+      ctx.font = '400 24px system-ui, sans-serif';
+      ctx.fillText(`${counts.c} / ${scheduled}${pct === null ? '' : `  (${pct}%)`}`, width - 40, 500);
+      ctx.fillText(`${cache.from} → ${cache.to}`, width - 40, 540);
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url; a.download = `habits-year-${cache.from}-${cache.to}.png`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      return true;
+    };
+    img.onload = draw;
+    img.onerror = () => false;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source);
+    return true;
+  },
+  // Stage 5: the stations of building a habit. They are signals, not a promise:
+  // every one is labelled an estimate, and the 66-day station carries the caution
+  // that the literature gives a range from 18 to 254 days, never one number.
+  STATIONS: [7, 21, 30, 66, 90],
+  streakOf(cache, habitId) {
+    const days = Object.keys(cache.d).sort();
+    let run = 0;
+    for (let i = days.length - 1; i >= 0; i--) {
+      const state = StatsDaily.code(cache, days[i], habitId);
+      if (state === 'complete' || state === 'mini') { run++; continue; }
+      if (state === 'rest' || state === 'open') continue;
+      break;
+    }
+    return run;
+  },
+  stationsCard(cache) {
+    const rows = [];
+    for (const h of State.habits) {
+      if (!cache.h.includes(h.id)) continue;
+      const streak = this.streakOf(cache, h.id);
+      if (streak < 1) continue;
+      const passed = this.STATIONS.filter(n => streak >= n);
+      const next = this.STATIONS.find(n => streak < n) || null;
+      rows.push({ id: h.id, name: h.name, streak, passed: passed.length ? passed[passed.length - 1] : 0, next });
+    }
+    rows.sort((a, b) => b.streak - a.streak);
+    const list = rows.slice(0, 6).map(r => `<li><span>${escapeHtml(r.name)}</span><bdi>${this.ar(r.streak)}</bdi><small>${r.next ? `المحطة القادمة ${this.ar(r.next)} يومًا (تقدير)` : 'تجاوزت آخر محطة'}</small></li>`).join('');
+    return `<section class="insight-card decision-stations" aria-labelledby="decisionStationsTitle">
+      <h2 class="insight-card-title" id="decisionStationsTitle">محطات بناء العادة</h2>
+      <p class="insight-note">محطات (٧، ٢١، ٣٠، ٦٦، ٩٠ يومًا) موسومة كتقديرات، لا وعدًا.</p>
+      ${rows.length ? `<ul class="pattern-list" data-decision-station-list>${list}</ul>` : '<p class="insight-note">لا سلسلة حالية في هذه الفترة.</p>'}
+      <p class="insight-note" data-decision-station-caution>الـ ٦٦ يومًا إشارة شائعة، والأدبيات تعطي مدى من ١٨ إلى ٢٥٤ يومًا حسب العادة والشخص. لا نعرض ٦٦ يومًا كزمن لتكوين العادة.</p>
     </section>`;
   },
   // Stage 5: the cumulative goal and its arrival estimate. The goal is the one

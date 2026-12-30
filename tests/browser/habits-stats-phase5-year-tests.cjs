@@ -34,6 +34,13 @@ function Y2(){
   for(let n=-21;n<=-1;n+=2)h.completions[day(n)]='completed';
   return {habits:[h],life:{sp:life(h)}};
 }
+// Y5fixture: two habits with current streaks of 25 and 70 closed days.
+function Y5(){
+  const a=habit('st25','خمسة وعشرون',day(-60)), b=habit('st70','سبعون',day(-100));
+  for(let n=-25;n<=-1;n++)a.completions[day(n)]='completed';
+  for(let n=-70;n<=-1;n++)b.completions[day(n)]='completed';
+  return {habits:[a,b],life:{st25:life(a),st70:life(b)}};
+}
 // Y4fixture: stamped days. `mode` decides whether each stamp was recorded on its
 // own day or backfilled today.
 function Y4(mode,count=20){
@@ -258,6 +265,67 @@ async function run(engine,label){
       assert.equal(cleared,null,'clearing writes null, not a stale target');
       await ctx.close();
       emit('G2 a met goal says it is met, and clearing it writes null');
+    }
+    // S1 stations are named as estimates, with the next one and the 66-day caution.
+    {
+      const {p,ctx}=await setup(Y5());
+      await openYear(p);
+      const list=(await p.locator('[data-decision-station-list]').innerText()).replace(/\s+/g,' ');
+      assert.match(list,new RegExp(ar(70)),'the longer streak is shown');
+      assert.match(list,new RegExp(ar(25)),'the shorter streak is shown');
+      assert.match(list,/المحطة القادمة ٩٠ يومًا/);
+      assert.match(list,/المحطة القادمة ٣٠ يومًا/);
+      assert.match(list,/تقدير/);
+      const caution=(await p.locator('[data-decision-station-caution]').innerText()).replace(/\s+/g,' ');
+      assert.match(caution,/١٨ إلى ٢٥٤/);
+      assert.match(caution,/لا نعرض ٦٦ يومًا كزمن لتكوين العادة/);
+      await ctx.close();
+      emit('S1 stations at 25 and 70 name the next station and carry the 66-day caution');
+    }
+    // X1 the CSV carries the table's own numbers, starts with a BOM, and holds no purged habit.
+    {
+      const {fixture}=Y1();
+      const {p,ctx}=await setup(fixture);
+      await openYear(p);
+      const csv=await p.evaluate(()=>window.HabitsApp.statsCsv());
+      assert.ok(csv.startsWith('\ufeff'),'a BOM so Excel reads UTF-8');
+      const lines=csv.replace('\ufeff','').trim().split('\r\n');
+      assert.equal(lines.length,1+1095,'a header and one row per closed day');
+      assert.equal(lines[0].split(',').length,4+10,'four fixed columns and one per habit');
+      const first=lines[1].split(',');
+      assert.equal(first[0],`"${day(-1095)}"`,'the first row is the first closed day');
+      assert.ok(Number(first[1])>=0&&Number(first[2])>=0,'counts are numbers');
+      assert.match(lines[0],/"عادة 0"/,'the header names each habit');
+      assert.match(lines[2],/,(complete|mini|partial|fail|none|rest|open),/,'a row carries judged states');
+      const notice=(await p.locator('[data-decision-share-note]').innerText()).replace(/\s+/g,' ');
+      assert.match(notice,/الصورة تخرج من التطبيق/);
+      assert.match(notice,/لا تحتوي مفتاح المزامنة/);
+      await ctx.close();
+      emit(`X1 the CSV carries ${lines.length-1} rows, a BOM and a header of 4+10 columns`);
+    }
+    // X2 a purged habit leaves both the table and the CSV.
+    {
+      const {fixture}=Y1();
+      const {p,ctx}=await setup(fixture);
+      await openYear(p);
+      await p.evaluate(()=>{
+        const core=JSON.parse(localStorage.getItem('habitsProductionV2.v3'));
+        const gone=core.habits[0];
+        core.deleted=[{id:gone.id,at:Date.now()}];
+        core.habits=core.habits.filter(h=>h.id!==gone.id);
+        localStorage.setItem('habitsProductionV2.v3',JSON.stringify(core));
+      });
+      await p.reload();
+      await p.waitForFunction(b=>window.__booted&&APP_BUILD===b,build);
+      await openYear(p);
+      const csv=await p.evaluate(()=>window.HabitsApp.statsCsv());
+      assert.equal(csv.includes('عادة 0'),false,'the purged habit is gone from the CSV');
+      const daily=await p.evaluate(()=>window.HabitsApp.readDaily());
+      const goneDone=(()=>{let n=0;for(let k=-1095;k<=-1;k++)if((((k%3)+3)%3)!==0)n++;return n;})();
+      assert.equal(daily.counts.c,7300-goneDone,'the purged habit takes exactly its own completed days and no other');
+      assert.equal(csv.trim().split('\r\n')[0].split(',').length,4+9,'nine habits remain');
+      await ctx.close();
+      emit('X2 a purged habit leaves the CSV and the header count with it');
     }
     // Y4 the table never enters the export or the sync payload.
     {
