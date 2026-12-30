@@ -1515,3 +1515,8 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .decision-year-line {stroke-width:2}
 .decision-compare select {margin:6px 6px 0 0;max-width:46%}
 .decision-compare-line {margin:10px 0 0;font-size:.88rem;line-height:1.7;color:var(--text)}
+.decision-time-list {list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.decision-time-list li {display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center;font-size:.84rem}
+.decision-time-bar {grid-column:1 / -1;display:block;height:6px;border-radius:4px;background:var(--card-2);position:relative}
+.decision-time-bar::after {content:"";position:absolute;inset:0 auto 0 0;width:var(--share);background:var(--accent);border-radius:4px}
+.decision-time-top {margin:10px 0 0;font-size:.88rem;color:var(--text)}

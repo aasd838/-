@@ -238,6 +238,65 @@
       <p class="insight-note" data-decision-year-stamp>الجدول المجمّع: ${this.ar(Object.keys(cache.d).length)} يومًا${info && info.rebuilt ? '، حُسب الآن من السجلات' : '، محفوظ على هذا الجهاز'}.</p>
     </section>`;
   },
+  // Stage 5: when the work actually happened. Only a stamp recorded on the day
+  // itself is a sample: a completion backfilled later carries today's clock on an
+  // older day and is excluded, so the figure can never be built from memory. The
+  // coverage line is always printed, and below 14 stamped days or half the logged
+  // days there is no figure at all.
+  timeSamples(cache) {
+    const bands = [[0, 4], [4, 8], [8, 12], [12, 16], [16, 20], [20, 24]];
+    const counts = bands.map(() => 0);
+    let stamped = 0, eligible = 0, archived = 0;
+    const take = (habit, dayOk) => {
+      if (!habit || !habit.times || typeof habit.times !== 'object') return;
+      for (const [d, t] of Object.entries(habit.times)) {
+        if (!dayOk(d)) continue;
+        eligible++;
+        const when = Number(t);
+        if (!Number.isFinite(when) || when <= 0) continue;
+        const at = new Date(when);
+        if (DateUtils.format(at) !== d) continue;
+        stamped++;
+        const hour = at.getHours();
+        const at2 = bands.findIndex(([a, b]) => hour >= a && hour < b);
+        if (at2 >= 0) counts[at2]++;
+      }
+    };
+    const logged = (id, d) => {
+      const state = StatsDaily.code(cache, d, id);
+      return state === 'complete' || state === 'mini' || state === 'partial';
+    };
+    for (const h of State.habits) take(h, d => logged(h.id, d));
+    for (const e of State.archive) {
+      if (!e || !e.habit || !e.habit.times) continue;
+      const codes = e.days || {};
+      take(e.habit, d => codes[d] === 'c' || codes[d] === 'm' || codes[d] === 'p');
+      archived++;
+    }
+    return { counts, bands, stamped, eligible, archived, coverage: eligible ? Math.round(stamped / eligible * 100) : 0 };
+  },
+  timeCard(cache) {
+    const t = this.timeSamples(cache);
+    const enough = t.stamped >= 14 && t.coverage >= 50;
+    const top = t.counts.reduce((best, n, i) => (n > t.counts[best] ? i : best), 0);
+    const band = i => `${this.ar(t.bands[i][0])}–${this.ar(t.bands[i][1])}`;
+    const bars = t.counts.map((n, i) => `<li><span>${band(i)}</span><bdi>${this.ar(n)}</bdi><i class="decision-time-bar" style="--share:${t.stamped ? Math.round(n / t.stamped * 100) : 0}%"></i></li>`).join('');
+    const coverage = `<p class="insight-note" data-decision-time-coverage>التغطية: <bdi>${this.ar(t.stamped)}</bdi> من <bdi>${this.ar(t.eligible)}</bdi> يومًا مسجّلًا (<bdi>${this.ar(t.coverage)}%</bdi>)${t.archived ? `، مع ${this.ar(t.archived)} عادة في الأرشيف` : ''}.</p>`;
+    if (!enough) {
+      return `<section class="insight-card decision-time" aria-labelledby="decisionTimeTitle">
+        <h2 class="insight-card-title" id="decisionTimeTitle">وقت اليوم</h2>
+        <p class="insight-note" data-decision-time-gate>لا يكفي بعد لعرض وقت اليوم: يحتاج ١٤ يومًا بوقت مسجّل في يومه، وتغطية ٥٠% على الأقل.</p>
+        ${coverage}
+      </section>`;
+    }
+    return `<section class="insight-card decision-time" aria-labelledby="decisionTimeTitle">
+      <h2 class="insight-card-title" id="decisionTimeTitle">وقت اليوم</h2>
+      <p class="insight-note">متى تُسجّل عادتك عادةً. الوقت يُحسب من تسجيل اليوم نفسه فقط، والتسجيل المتأخر لا يُحتسب وقتًا.</p>
+      <ul class="decision-time-list" data-decision-time-list>${bars}</ul>
+      <p class="decision-time-top" data-decision-time-top>أكثر فترة تسجيلًا عندك ${band(top)} (<bdi>${this.ar(t.counts[top])}</bdi> من <bdi>${this.ar(t.stamped)}</bdi>).</p>
+      ${coverage}
+    </section>`;
+  },
   // Stage 5: two complete periods side by side. Only periods the table holds
   // whole are offered, so a partial month at either edge can never be compared
   // with a full one, and the comparison is computed when the reader picks it,

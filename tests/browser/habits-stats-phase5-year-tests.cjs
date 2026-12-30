@@ -34,6 +34,20 @@ function Y2(){
   for(let n=-21;n<=-1;n+=2)h.completions[day(n)]='completed';
   return {habits:[h],life:{sp:life(h)}};
 }
+// Y4fixture: stamped days. `mode` decides whether each stamp was recorded on its
+// own day or backfilled today.
+function Y4(mode,count=20){
+  const h=habit('td','مواعيد',day(-40));
+  const days=[];
+  for(let n=-40;n<=-1&&days.length<count;n++)days.push(day(n));
+  days.forEach((d,i)=>{
+    h.completions[d]='completed';
+    const own=Date.parse(`${d}T09:00:00+02:00`);
+    h.times=h.times||{};
+    h.times[d]=mode==='same'?own+(i%5)*2*3600000:Date.parse(`${day(0)}T09:00:00+02:00`);
+  });
+  return {habits:[h],life:{td:life(h)}};
+}
 // Y3: a schema-7 profile, exactly as 1.0.33 stores it.
 function Y3(){
   const h=habit('m7','قديمة',day(-40));
@@ -166,6 +180,42 @@ async function run(engine,label){
       assert.equal(selects,0,'no picker is offered without two complete periods');
       await ctx.close();
       emit('C3 three weeks of data says there is no complete pair instead of comparing partials');
+    }
+    // T1 twenty same-day stamps clear the gate and show six bands with coverage.
+    {
+      const {p,ctx}=await setup(Y4('same',20));
+      await openYear(p);
+      const list=await p.locator('[data-decision-time-list] li').count();
+      assert.equal(list,6,'six four-hour bands');
+      const cov=(await p.locator('[data-decision-time-coverage]').innerText()).replace(/\s+/g,' ');
+      assert.match(cov,new RegExp(ar(20)+' من '+ar(20)));
+      assert.match(cov,/١٠٠%/);
+      const top=(await p.locator('[data-decision-time-top]').innerText()).replace(/\s+/g,' ');
+      assert.match(top,/أكثر فترة تسجيلًا/);
+      await ctx.close();
+      emit('T1 twenty same-day stamps show six bands with 100% coverage and a named period');
+    }
+    // T2 stamps written today for older days are not samples: coverage zero, no figure.
+    {
+      const {p,ctx}=await setup(Y4('backfilled',20));
+      await openYear(p);
+      assert.equal(await p.locator('[data-decision-time-list]').count(),0,'no figure from backfilled stamps');
+      const gate=(await p.locator('[data-decision-time-gate]').innerText()).replace(/\s+/g,' ');
+      assert.match(gate,/لا يكفي بعد/);
+      const cov=(await p.locator('[data-decision-time-coverage]').innerText()).replace(/\s+/g,' ');
+      assert.match(cov,new RegExp('٠ من '+ar(20)));
+      await ctx.close();
+      emit('T2 backfilled stamps read as 0% coverage and produce no figure');
+    }
+    // T3 thirteen stamped days stay under the minimum even at full coverage.
+    {
+      const {p,ctx}=await setup(Y4('same',13));
+      await openYear(p);
+      assert.equal(await p.locator('[data-decision-time-list]').count(),0);
+      const cov=(await p.locator('[data-decision-time-coverage]').innerText()).replace(/\s+/g,' ');
+      assert.match(cov,new RegExp(ar(13)+' من '+ar(13)));
+      await ctx.close();
+      emit('T3 thirteen stamped days at 100% coverage still say it is not enough');
     }
     // Y4 the table never enters the export or the sync payload.
     {
