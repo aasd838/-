@@ -6,8 +6,9 @@
 // replace it after a confirmation that names what is in the file and what it
 // will replace. The copy is never restored silently, and it can be put back or
 // removed from Settings for as long as it exists.
-// The panel never states a version of its own: the build carries it.
-const RECOVERY_VERSION = (typeof self !== 'undefined' && self.APP_VERSION) ? self.APP_VERSION : '';
+// The panel never states a version of its own: the build carries it, read when the
+// panel is drawn (version.js may load after this module).
+const recoveryVersion = () => (typeof self !== 'undefined' && self.APP_VERSION) ? self.APP_VERSION : '';
 const Recovery = {
   NEWER_KEY: STORAGE_KEY + '.newer',
   FORMAT: 'habits-pro-retained-1',
@@ -71,7 +72,7 @@ const Recovery = {
     return Number.isFinite(v) ? v : null;
   },
   panel() {
-    const version = RECOVERY_VERSION;
+    const version = recoveryVersion();
     const main = document.getElementById('main-content');
     if (!main || document.getElementById('recoveryPanel')) return;
     const held = this.retained();
