@@ -7744,11 +7744,21 @@ const StatsPanel = {
       rows.push({ d, done, mini, sched });
     }
     const W = Math.max(rows.length, 1), H = 170;
+    // The vertical scale is the data's own range, widened by five points each way
+    // and never narrower than twenty: a year of 60 to 80 percent adherence in a
+    // fixed 0 to 100 frame is a flat band over a lot of empty space. The range is
+    // printed under the chart so the scale is never a guess.
+    const ratios = rows.filter(r => r.sched).map(r => r.done / r.sched);
+    let lo = ratios.length ? Math.max(0, Math.floor(Math.min(...ratios) * 10) / 10 - 0.05) : 0;
+    let hi = ratios.length ? Math.min(1, Math.ceil(Math.max(...ratios) * 10) / 10 + 0.05) : 1;
+    if (hi - lo < 0.2) hi = Math.min(1, lo + 0.2);
+    if (hi - lo < 0.2) lo = Math.max(0, hi - 0.2);
+    const py = v => H - 5 - Math.round(((v - lo) / (hi - lo)) * (H - 10));
     const runs = [];
     let run = null;
     rows.forEach((r, i) => {
       if (!r.sched) { run = null; return; }
-      const y = H - 5 - Math.round((r.done / r.sched) * (H - 10));
+      const y = py(r.done / r.sched);
       if (!run) { run = []; runs.push(run); }
       run.push(`${i},${y}`);
     });
@@ -7761,7 +7771,7 @@ const StatsPanel = {
     let dots = '';
     rows.forEach((r, i) => {
       if (!r.sched) return;
-      dots += `M${i} ${H - 5 - Math.round((r.done / r.sched) * (H - 10))}h0.01`;
+      dots += `M${i} ${py(r.done / r.sched)}h0.01`;
     });
     const avg = [];
     let avgRun = null;
@@ -7771,7 +7781,7 @@ const StatsPanel = {
       if (!window.every(x => x.sched)) { avgRun = null; return; }
       const done = window.reduce((sum, x) => sum + x.done, 0);
       const sched = window.reduce((sum, x) => sum + x.sched, 0);
-      const y = H - 5 - Math.round((done / sched) * (H - 10));
+      const y = py(done / sched);
       if (!avgRun) { avgRun = []; avg.push(avgRun); }
       avgRun.push(`${i},${y}`);
     });
@@ -7781,20 +7791,30 @@ const StatsPanel = {
     // Month names are placed by space, not by index: a label is kept only when it
     // clears the previous one by most of a label width, so four to six names sit
     // under the year at phone width and none of them touch or run off the edge.
-    const months = [];
-    let seen = '', index = 0, lastRight = -Infinity;
+    // Month names are chosen by room, not by a fixed count: a year gets four or
+    // five, and a profile spanning three years still gets four or five rather
+    // than one per quarter. Each is measured against the previous one so none of
+    // them touch, and each is placed at its month's centre as a fraction of the
+    // chart, so it stays 11 px at any card width.
+    const monthSpans = [];
+    let seen = '';
     rows.forEach((r, i) => {
       const m = r.d.slice(0, 7);
       if (m === seen) return;
       seen = m;
       let end = i;
       while (end + 1 < rows.length && rows[end + 1].d.slice(0, 7) === m) end++;
-      // Every third month: four evenly spaced names under a year at phone width,
-      // measured against the label's own width so none of them touch the edge.
-      if (index++ % 3 !== 0) return;
-      const label = this.ar(MONTHS[Number(m.slice(5)) - 1]);
+      monthSpans.push({m, start: i, end});
+    });
+    const wanted = Math.min(5, monthSpans.length);
+    const step = Math.max(1, Math.ceil(monthSpans.length / Math.max(wanted, 1)));
+    const months = [];
+    let lastRight = -Infinity;
+    monthSpans.forEach((span, index) => {
+      if (index % step !== 0) return;
+      const label = this.ar(MONTHS[Number(span.m.slice(5)) - 1]);
       const half = label.length * 5.5 + 6;
-      const x = Math.min(W - half, Math.max(half, Math.round((i + end) / 2)));
+      const x = Math.min(W - half, Math.max(half, Math.round((span.start + span.end) / 2)));
       if (x - half < lastRight + 8) return;
       months.push(`<span style="left:${Math.round((x / W) * 1000) / 10}%">${label}</span>`);
       lastRight = x + half;
@@ -7805,10 +7825,10 @@ const StatsPanel = {
     const pct = scheduled ? Math.round(done / scheduled * 100) : null;
     return `<section class="insight-card decision-year" aria-labelledby="decisionYearTitle">
       <h2 class="insight-card-title" id="decisionYearTitle">السنة بالنقاط</h2>
-      <p class="insight-note">كل نقطة باهتة يوم مغلق، والخط متوسط آخر سبعة أيام. الأيام بلا عادة مجدولة تبقى فراغًا لا صفرًا.</p>
+      <p class="insight-note">كل نقطة باهتة يوم مغلق، والخط متوسط آخر سبعة أيام. الأيام بلا عادة مجدولة تبقى فراغًا لا صفرًا. المحور من ${this.ar(Math.round(lo * 100))}٪ إلى ${this.ar(Math.round(hi * 100))}٪.</p>
       <svg viewBox="0 0 ${W} ${H + 20}" class="decision-year-chart" role="img" aria-label="نسبة الالتزام لكل يوم في السنة">
         <line x1="0" y1="${H - 5}" x2="${W}" y2="${H - 5}" class="decision-year-axis"/>
-        <line x1="0" y1="${H - 5 - Math.round((H - 10) / 2)}" x2="${W}" y2="${H - 5 - Math.round((H - 10) / 2)}" class="decision-year-guide"/>
+        <line x1="0" y1="${py(lo + (hi - lo) / 2)}" x2="${W}" y2="${py(lo + (hi - lo) / 2)}" class="decision-year-guide"/>
         <path d="${dots}" class="decision-year-dots"/>
         ${lines}
       </svg>
