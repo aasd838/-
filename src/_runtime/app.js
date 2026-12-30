@@ -3540,12 +3540,21 @@ const ReleaseData = {
       const raw=JSON.parse(await file.text()), validated=this.validate(raw);
       this.stage(raw.format===this.format?'import':'migration',validated);
     }
-    catch (_) {if(_.message==='garden-data'){Garden.reportDataBlock();return;}this.message('الملف غير صالح أو غير مدعوم. لم تتغيّر بياناتك.');}
+    catch (_) {
+      if(_.message==='garden-data'){Garden.reportDataBlock();return;}
+      // Stage 5: name which side is newer, and give the route that exists here.
+      if (Storage._locked) return this.message('بياناتك على هذا الجهاز من إصدار أحدث، فلا يمكن الاستيراد الآن. استخدم لوحة الاسترجاع أو حدّث التطبيق. لم نغيّر بياناتك.');
+      if (_.message==='version') return this.message('هذا الملف من إصدار أحدث من تطبيقك. حدّث التطبيق أولًا. لم نغيّر بياناتك.');
+      this.message('الملف غير صالح أو غير مدعوم. لم تتغيّر بياناتك.');
+    }
   },
   rollback() {
     if(!Garden.allowData())return;
     try {const pointer=localStorage.getItem(this.backup);const raw=pointer?.startsWith(this.backup+'.')?localStorage.getItem(pointer):null;if (!raw) throw Error('empty');this.stage('rollback',this.parse(raw));}
-    catch (_) {this.message('لم نجد نسخة تراجع كاملة صالحة.');}
+    catch (_) {
+      if (Storage._locked) return this.message('بياناتك الحالية من إصدار أحدث، فلا يمكن الاسترجاع الآن. استخدم لوحة الاسترجاع أو حدّث التطبيق. لم نغيّر بياناتك.');
+      this.message('لم نجد نسخة تراجع كاملة صالحة.');
+    }
   },
   noteDropped(n) {
     this.dialog.querySelector('#p6DroppedReadings')?.remove();
@@ -7064,6 +7073,7 @@ const Events = {
     this.on('click', '#settingsClose', () => UI.closeSettings());
     this.on('click', '#exportRow', () => {
       if(!Garden.allowData())return;
+      if (Storage._locked) {UI.toast('بياناتك على هذا الجهاز من إصدار أحدث، فلا يمكن تصديرها من هنا. صدّرها من لوحة الاسترجاع في أعلى الشاشة، أو حدّث التطبيق. لم نغيّر بياناتك.','error');return;}
       try {if (STABILIZE_OPT_IN) ReleaseData.download();else Storage.exportJSON();UI.toast('تم تصدير JSON ✓', 'success');}
       catch (_) {if(_.message==='garden-data'){Garden.reportDataBlock();return;}UI.toast('تعذّر تجهيز نسخة كاملة. لم نغيّر أي بيانات.','error');}
     });

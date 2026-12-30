@@ -80,7 +80,7 @@ async function run(engine,label){
     await page.clock.setFixedTime(new Date(opts.at||now));
     await page.addInitScript(()=>{window.__habitsStatsFixture=true;});
     await page.goto(url+'index.html');
-    const seed={[coreKey]:core(fixture.habits,opts.coreOver||{}),[pref+'achievementEvents']:{life:fixture.life}};
+    const seed={[coreKey]:core(fixture.habits,{...(fixture.coreOver||{}),...(opts.coreOver||{})}),[pref+'achievementEvents']:{life:fixture.life}};
     await page.evaluate(o=>Object.entries(o).forEach(([k,v])=>localStorage.setItem(k,JSON.stringify(v))),seed);
     if(opts.seedRaw) await page.evaluate(o=>Object.entries(o).forEach(([k,v])=>localStorage.setItem(k,v)),opts.seedRaw);
     await page.goto(url+'index.html');
@@ -326,6 +326,50 @@ async function run(engine,label){
       assert.equal(csv.trim().split('\r\n')[0].split(',').length,4+9,'nine habits remain');
       await ctx.close();
       emit('X2 a purged habit leaves the CSV and the header count with it');
+    }
+    // L1 the four locked-state texts and the sync version text name the newer side.
+    {
+      const fixture=Y2();
+      const {p,ctx}=await setup({...fixture,coreOver:{schemaVersion:9}});
+      const locked=await p.evaluate(()=>!!window.HabitsApp.Storage._locked);
+      assert.equal(locked,true,'a profile from a newer schema locks the build');
+      await p.evaluate(()=>document.getElementById('exportRow').click());
+      await p.waitForTimeout(400);
+      let body=await p.locator('body').innerText();
+      assert.match(body,/بياناتك على هذا الجهاز من إصدار أحدث، فلا يمكن تصديرها من هنا/);
+      assert.match(body,/لم نغيّر بياناتك/);
+      await p.setInputFiles('#importFile',{name:'newer.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'habits-pro-isolated-backup-1',core:{schemaVersion:9,habits:[]},journals:{rescue:{},flex:{},connected:{},achievements:{}}}))});
+      await p.waitForTimeout(500);
+      body=await p.locator('body').innerText();
+      assert.match(body,/فلا يمكن الاستيراد الآن/);
+      await p.evaluate(()=>document.getElementById('restoreLocalRow').click());
+      await p.waitForTimeout(400);
+      body=await p.locator('body').innerText();
+      assert.match(body,/بياناتك الحالية من إصدار أحدث، فلا يمكن الاسترجاع الآن/);
+      await ctx.close();
+      emit('L1 a locked profile names the newer side on export, import and restore');
+    }
+    // L2 an unlocked profile importing a newer file says the file is the newer side.
+    {
+      const fixture=Y2();
+      const {p,ctx}=await setup(fixture);
+      await p.setInputFiles('#importFile',{name:'newer.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'habits-pro-isolated-backup-1',core:{schemaVersion:9,habits:[]},journals:{rescue:{},flex:{},connected:{},achievements:{}}}))});
+      await p.waitForTimeout(500);
+      const body=await p.locator('body').innerText();
+      assert.match(body,/هذا الملف من إصدار أحدث من تطبيقك/);
+      assert.doesNotMatch(body,/فلا يمكن الاستيراد الآن/,'the profile is not blamed for a newer file');
+      await ctx.close();
+      emit('L2 a newer file on an unlocked profile blames the file, not the profile');
+    }
+    // L3 the sync refusal has its own wording instead of reading as an outage.
+    {
+      const fixture=Y2();
+      const {p,ctx}=await setup(fixture);
+      const text=await p.evaluate(()=>window.HabitsReleaseSync.message('version'));
+      assert.match(text,/النسخة السحابية من إصدار أحدث من تطبيقك/);
+      assert.doesNotMatch(text,/خدمة المزامنة غير متاحة/);
+      await ctx.close();
+      emit('L3 the sync version refusal reads as an update instruction, not an outage');
     }
     // Y4 the table never enters the export or the sync payload.
     {
