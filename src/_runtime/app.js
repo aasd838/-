@@ -54,7 +54,8 @@ const State = {
   domains: [],  // Stage 4: custom habit domains: [{ id, label }] — the five presets live in code
   dayNotes: {}, // Stage 4: one short note per day in the general data: { 'YYYY-MM-DD': text }
   archive: [],  // Stage 4: deleted habits, so deleting one changes no earlier number
-  deleted: []   // Stage 4: [{id, at, revived?}] — an id, a time, nothing else. A permanent delete must not return through sync.
+  deleted: [],  // Stage 4: [{id, at, revived?}] — an id, a time, nothing else. A permanent delete must not return through sync.
+  goal: null    // Stage 5: the cumulative goal {target, setAt}, real data and the reason for schema 8. The arrival date is derived, never stored.
 };
 
 /* أجزاء يقدر المستخدم يخفيها: مصدر واحد للإعداد والعرض والمزامنة. الإخفاء عرض فقط، البيانات ما بتتأثر */
@@ -177,7 +178,7 @@ const DateUtils = {
   }
 };
 
-const SCHEMA_VERSION = 7; // 7: مجالات العادات، المدة المقدرة، أسباب التخطي، ملاحظة اليوم، أرشيف العادات. 6: خطط الإنقاذ والتجميد. 5: إيقاف مؤقت، تكديس، مزاج، مراجعة أسبوعية. 4: تسجيلات متعددة، تذكيرات متعددة، جداول جديدة، حد أقصى، مؤقت
+const SCHEMA_VERSION = 8; // 8: الهدف التراكمي (المرحلة 5) — حقل واحد افتراضي، لا إعادة حساب. 7: مجالات العادات، المدة المقدرة، أسباب التخطي، ملاحظة اليوم، أرشيف العادات. 6: خطط الإنقاذ والتجميد. 5: إيقاف مؤقت، تكديس، مزاج، مراجعة أسبوعية. 4: تسجيلات متعددة، تذكيرات متعددة، جداول جديدة، حد أقصى، مؤقت
 const LEGACY_KEY_V2 = `${DATA_PREFIX}.v2`;
 const BACKUP_KEY = `${DATA_PREFIX}.v3.backup`;
 // معرّفات الإنجازات القديمة التي تغيّرت (المسافة في المعرّف كانت خطأ)
@@ -997,6 +998,16 @@ const Storage = {
       } catch (err) {}
     }
   },
+  // Stage 5: the cumulative goal is the only new core data in schema 8. It is one
+  // target over the completed days of every habit; nothing derived is stored, so
+  // the migration adds a field and recomputes nothing.
+  normalizeGoal(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const target = Math.round(Number(v.target));
+    if (!Number.isInteger(target) || target < 1 || target > 100000) return null;
+    const setAt = typeof v.setAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.setAt) ? v.setAt : null;
+    return { target, setAt };
+  },
   _migrate(data, fromVersion) {
     if (!data || typeof data !== 'object') throw new Error('بنية البيانات غير صحيحة');
     const gone = new Set(Storage.goneIds(data.deleted));
@@ -1005,12 +1016,12 @@ const Storage = {
       ? data.unlockedAchievements.map(id => ACHIEVEMENT_ID_FIX[id] || id)
       : [];
     return {habits,unlockedAchievements:ach,moods:data.moods,reviews:data.reviews,
-      dayNotes:data.dayNotes,archive:data.archive,domains:data.domains,deleted:data.deleted,
+      dayNotes:data.dayNotes,archive:data.archive,domains:data.domains,deleted:data.deleted,goal:this.normalizeGoal(data.goal),
       ...(STABILIZE_OPT_IN?{settings:data.settings}:{}),schemaVersion:SCHEMA_VERSION,fromVersion};
   },
   // بيانات عامة غير مرتبطة بعادة معينة (المزاج والمراجعات): مصدر واحد للحفظ والتصدير والمزامنة
   // بيانات إضافية تُحفظ وتُصدَّر وتتزامن. الإعدادات (الثيم والأصوات) تتبع صاحبها لتلفون جديد. الرقم السري محلي ولا يدخل هنا
-  extras() { return { moods: State.moods, reviews: State.reviews, dayNotes: State.dayNotes, archive: State.archive, domains: State.domains, deleted: State.deleted, settings: { theme: Settings.data.theme, sound: Settings.data.sound, haptic: Settings.data.haptic, riskAlert: Settings.data.riskAlert, ...Object.fromEntries(HIDE_OPTIONS.map(o => [o.key, Settings.data[o.key]])) } }; },
+  extras() { return { moods: State.moods, reviews: State.reviews, dayNotes: State.dayNotes, archive: State.archive, domains: State.domains, deleted: State.deleted, goal: State.goal, settings: { theme: Settings.data.theme, sound: Settings.data.sound, haptic: Settings.data.haptic, riskAlert: Settings.data.riskAlert, ...Object.fromEntries(HIDE_OPTIONS.map(o => [o.key, Settings.data[o.key]])) } }; },
   applyExtras(d, explicit = false) {
     const moods = {}, reviews = {};
     if (d && d.moods && typeof d.moods === 'object') Object.keys(d.moods).forEach(k => { const v = Number(d.moods[k]); if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isInteger(v) && v >= 1 && v <= 5) moods[k] = v; });
@@ -1047,6 +1058,7 @@ const Storage = {
     // marker for an id wins, which is what lets a deliberate restore override one.
     State.deleted = Storage.markers(d && d.deleted).slice(-200);
     State.moods = moods; State.reviews = reviews;
+    State.goal = this.normalizeGoal(d && d.goal);
     const incoming=Settings.valid(d?.settings);delete incoming.lastExport;
     if (explicit) {Settings.data={...Settings.data,...incoming};Settings.save();}
     else Settings.data={...Settings.defaults,...incoming,...Settings.persisted};
@@ -3211,7 +3223,7 @@ const ReleaseData = {
       const text=typeof v==='string'?v.trim():'';
       if (/^\d{4}-\d{2}-\d{2}$/.test(k) && text) notes[k]=text.slice(0,DAY_NOTE_MAX);
     }
-    const result={format:this.format,core:{schemaVersion:SCHEMA_VERSION,habits:core.habits,unlockedAchievements:[...new Set((core.unlockedAchievements || []).filter(s=>typeof s==='string').map(s=>ACHIEVEMENT_ID_FIX[s] || s))].sort(),moods:core.moods || {},reviews:core.reviews || {},dayNotes:notes,archive:core.archive || [],domains:core.domains || [],deleted:core.deleted || [],settings:core.settings || {}},journals:{}};
+    const result={format:this.format,core:{schemaVersion:SCHEMA_VERSION,habits:core.habits,unlockedAchievements:[...new Set((core.unlockedAchievements || []).filter(s=>typeof s==='string').map(s=>ACHIEVEMENT_ID_FIX[s] || s))].sort(),moods:core.moods || {},reviews:core.reviews || {},dayNotes:notes,archive:core.archive || [],domains:core.domains || [],deleted:core.deleted || [],goal:Storage.normalizeGoal(core.goal),settings:core.settings || {}},journals:{}};
     if (![result.core.moods,result.core.reviews,result.core.settings,result.core.dayNotes].every(v=>this.object(v)) || !Array.isArray(result.core.archive) || !Array.isArray(result.core.domains) || !Array.isArray(result.core.deleted)) throw Error('extras');
     if (native && Object.keys(this.journalKeys()).some(k=>!Object.hasOwn(journals,k))) throw Error('journals');
     for (const k of Object.keys(this.journalKeys())) {
@@ -3308,6 +3320,10 @@ const ReleaseData = {
       const field=path.at(-1);
       if (path.at(-2)==='receipts' && Number.isFinite(a) && Number.isFinite(b)) return Math.min(a,b);
       if (field==='unlockedAchievements') return [...new Set([...a,...b])].sort();
+      // The cumulative goal is one decision, not two fields: a merge never pairs
+      // one side's target with the other side's date. The local value stands and
+      // a real disagreement is surfaced like any other conflict.
+      if (field==='goal') {if (!this.same(a,b) && !this.same(a,base)) conflicts.push(path.join(' › '));return structuredClone(a);}
       // Ordered step lists are not automatically reordered. ID-keyed event
       // collections do merge, in canonical timestamp/ID order.
       if (['habits','urges','periods','actions','raises','domains'].includes(field) && this.indexable(a) && this.indexable(b)) {
@@ -6920,6 +6936,7 @@ const StatsPanel = {
 
 // @@INLINE:stats-patterns.js@@
 // @@INLINE:stats-fields.js@@
+// @@INLINE:stats-daily.js@@
 const Events = {
   init() {
     StatsPanel.restoreRange();
