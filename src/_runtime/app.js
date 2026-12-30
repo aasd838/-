@@ -7832,7 +7832,9 @@ window.addEventListener('DOMContentLoaded', function() {
   UI.render();
   // Stage 5: every build from 1.0.34 on carries the recovery panel, so a profile
   // from a newer version is never a dead end that only looks like an empty app.
-  Recovery.start();
+  // A panel that fails must never leave the app half-booted: boot finishes, and
+  // the failure is logged rather than swallowed into a blank screen.
+  try { Recovery.start(); } catch (err) { console.error('تعذّر عرض لوحة الاسترجاع:', err); }
   UI.restoreDrafts();
   Notifications.scheduleAll();
   // Only the Phase 6 loopback proof registers a local offline worker.
