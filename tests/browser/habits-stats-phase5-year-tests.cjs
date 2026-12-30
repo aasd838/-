@@ -1,0 +1,207 @@
+'use strict';
+// Stage 5, section 1 and 2: the derived daily table and the year as points.
+// Synthetic fixtures only, loopback server, no network, no accounts. The table is
+// compared day for day against a count made from the fixture itself, never
+// against the engine that produced it.
+const {chromium,firefox}=require('playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
+const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'), out=process.env.HABITS_QA_OUTPUT||'/tmp';
+const {build}=require('../_pins/runtime-1.0.34-phase5-daily.json');
+const coreKey='habitsProductionV2.v3', pref='habitsProductionV2.', dailyKey='habitsProductionV2.daily', now='2026-12-26T10:00:00Z';
+const day=n=>new Date(Date.parse('2026-12-26T00:00Z')+n*86400000).toISOString().slice(0,10);
+const at=d=>Date.parse(`${d}T00:00:00+02:00`);
+const habit=(id,name,created,over={})=>({id,name,hType:'normal',createdAt:at(created),schedule:{type:'daily'},completions:{},...over});
+const life=h=>({born:h.createdAt,schedules:[{from:new Date(h.createdAt+7200000).toISOString().slice(0,10),value:h.schedule}]});
+const core=(habits,over={})=>({schemaVersion:8,habits,unlockedAchievements:[],moods:{},reviews:{},...over});
+const contents={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
+const ar=v=>String(v).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+
+// Y1: three years, ten daily habits. Habit i completes every day whose index is
+// not congruent to i mod 3, so the expected table is a count anyone can redo.
+function Y1(){
+  const born=day(-1095);
+  const habits=Array.from({length:10},(_,i)=>habit(`y${i}`,`عادة ${i}`,born));
+  const expect={scheduled:0,complete:0};
+  for(let n=-1095;n<=-1;n++){
+    const d=day(n);
+    habits.forEach((h,i)=>{if((((n%3)+3)%3)!==i%3){h.completions[d]='completed';expect.complete++;}expect.scheduled++;});
+  }
+  return {fixture:{habits,life:Object.fromEntries(habits.map(h=>[h.id,life(h)]))},expect};
+}
+// Y2: a profile three weeks old: the year view must not invent days before birth.
+function Y2(){
+  const h=habit('sp','حديثة',day(-21));
+  for(let n=-21;n<=-1;n+=2)h.completions[day(n)]='completed';
+  return {habits:[h],life:{sp:life(h)}};
+}
+// Y3: a schema-7 profile, exactly as 1.0.33 stores it.
+function Y3(){
+  const h=habit('m7','قديمة',day(-40));
+  for(let n=-40;n<=-1;n++)if(n%2)h.completions[day(n)]='completed';
+  return {habits:[h],life:{m7:life(h)}};
+}
+
+async function run(engine,label){
+  const errors=[],timings=[];
+  const srv=http.createServer((q,s)=>{
+    const f=new URL(q.url,'http://localhost').pathname.slice(3)||'index.html';
+    if(!/^[\w.-]+$/.test(f))return s.writeHead(404).end();
+    const p=path.join(repo,f);if(!fs.existsSync(p))return s.writeHead(404).end();
+    s.writeHead(200,{'content-type':contents[path.extname(p)]||'text/plain','cache-control':'no-store'}).end(fs.readFileSync(p));
+  });
+  await new Promise(ok=>srv.listen(0,'127.0.0.1',ok));
+  const url=`http://127.0.0.1:${srv.address().port}/-/`;
+  const browser=await engine.launch();
+  const setup=async(fixture,opts={})=>{
+    const ctx=await browser.newContext({viewport:{width:opts.width||390,height:860},locale:'ar',timezoneId:'Africa/Khartoum'});
+    await ctx.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+    const page=await ctx.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));
+    await page.clock.setFixedTime(new Date(opts.at||now));
+    await page.addInitScript(()=>{window.__habitsStatsFixture=true;});
+    await page.goto(url+'index.html');
+    const seed={[coreKey]:core(fixture.habits,opts.coreOver||{}),[pref+'achievementEvents']:{life:fixture.life}};
+    await page.evaluate(o=>Object.entries(o).forEach(([k,v])=>localStorage.setItem(k,JSON.stringify(v))),seed);
+    if(opts.seedRaw) await page.evaluate(o=>Object.entries(o).forEach(([k,v])=>localStorage.setItem(k,v)),opts.seedRaw);
+    await page.goto(url+'index.html');
+    await page.waitForFunction(b=>window.__booted&&APP_BUILD===b,build);
+    return {ctx,p:page};
+  };
+  const openYear=async p=>{
+    await p.locator('.nav-item[data-view="insights"]').click();
+    await p.locator('[data-decision-days="365"]').click();
+    await p.waitForSelector('[data-decision-year-stamp]');
+  };
+  const emit=s=>console.log(`${label} PASS ${s}`);
+  const close=async(p)=>{for(const b of await p.locator('.toast-close').all())await b.click().catch(()=>{});};
+  try{
+    // Y1 the table equals an independent count, day for day, and stays small.
+    {
+      const {fixture,expect}=Y1();
+      const {p,ctx}=await setup(fixture);
+      await openYear(p);
+      const daily=await p.evaluate(()=>window.HabitsApp.readDaily());
+      assert.ok(daily,'the derived table must exist after the year view opens');
+      assert.equal(daily.days,1095,'one row per closed day since the first habit');
+      assert.equal(daily.counts.c,expect.complete,'completed habit-days must equal the independent count');
+      assert.equal(daily.counts.c+daily.counts.m+daily.counts.p+daily.counts.f+daily.counts.n,expect.scheduled,'every habit-day is judged');
+      assert.equal(daily.counts.u,0,'a journaled profile has no unknown schedule days');
+      assert.ok(daily.bytes<1024*1024,`the table stays inside the local budget, measured ${daily.bytes}`);
+      const shown=await p.locator('[data-decision-year-stamp]').innerText();
+      assert.match(shown.replace(/\s+/g,' '),new RegExp(ar(1095)));
+      await close(p);
+      if(label==='Chromium') await p.locator('[data-decision-year-stamp]').screenshot({path:path.join(out,'phase5-year-390.png')}).catch(()=>{});
+      await ctx.close();
+      emit(`Y1 ${daily.days} days, ${daily.counts.c} completed habit-days match the fixture, ${daily.bytes} bytes`);
+    }
+    // Y2 a three-week profile: the year starts at birth, not at January.
+    {
+      const {p,ctx}=await setup(Y2());
+      await openYear(p);
+      const daily=await p.evaluate(()=>window.HabitsApp.readDaily());
+      assert.equal(daily.days,21,'only the days the habit existed');
+      assert.equal(daily.from,day(-21));
+      assert.equal(daily.to,day(-1));
+      const txt=await p.locator('[data-decision-year-stamp]').innerText();
+      assert.match(txt.replace(/\s+/g,' '),new RegExp(ar(21)));
+      await ctx.close();
+      emit('Y2 a 21-day profile produces a 21-day table and invents nothing');
+    }
+    // Y3 a schema-7 profile migrates to 8 with the goal field and no loss.
+    {
+      const fixture=Y3();
+      const {p,ctx}=await setup({...fixture,coreOver:{schemaVersion:7}});
+      const after=await p.evaluate(()=>({core:JSON.parse(localStorage.getItem('habitsProductionV2.v3')),appSchema:window.HabitsApp.SCHEMA_VERSION}));
+      assert.equal(after.appSchema,8);
+      assert.equal(after.core.schemaVersion,8,'the stored core moves to schema 8');
+      assert.equal(after.core.goal,null,'the goal field is added, empty');
+      assert.equal(after.core.habits.length,1);
+      const done=Object.values(after.core.habits[0].completions).filter(v=>v==='completed').length;
+      assert.equal(done,20,'every recorded day survives the migration');
+      await openYear(p);
+      const daily=await p.evaluate(()=>window.HabitsApp.readDaily());
+      assert.equal(daily.counts.c,20,'the migrated profile judges the same completed days');
+      await ctx.close();
+      emit('Y3 a v7 profile becomes v8 with an empty goal and every day intact');
+    }
+    // Y4 the table never enters the export or the sync payload.
+    {
+      const {fixture}=Y1();
+      const {p,ctx}=await setup(fixture);
+      await openYear(p);
+      const check=await p.evaluate(()=>{
+        const snap=window.HabitsApp.ReleaseData.snapshot();
+        const text=JSON.stringify(snap);
+        const raw=localStorage.getItem('habitsProductionV2.daily');
+        const stamp=raw?JSON.parse(raw).fp:null;
+        return {hasKey:text.includes('habitsProductionV2.daily'),hasStamp:!!stamp&&text.includes(stamp),coreHasField:Object.hasOwn(snap.core,'daily'),payloadKeys:Object.keys(window.HabitsApp.ReleaseData.payload(snap))};
+      });
+      assert.equal(check.hasKey,false,'the export must not name the derived key');
+      assert.equal(check.hasStamp,false,'no stamp may travel in the export');
+      assert.equal(check.coreHasField,false,'the core must not gain a derived field');
+      assert.equal(check.payloadKeys.includes(dailyKey),false,'the sync payload must not carry the table');
+      await ctx.close();
+      emit('Y4 the table is absent from the export, the core and the sync payload');
+    }
+    // Y5 Gate A: warm interaction time, then a cold build with the key cleared.
+    {
+      const {fixture}=Y1();
+      const {p,ctx}=await setup(fixture);
+      await openYear(p);
+      const warm=await p.evaluate(async()=>{
+        const btn=document.querySelector('[data-decision-days="365"]');
+        const times=[];
+        for(let i=0;i<5;i++){
+          const t0=performance.now();
+          btn.click();
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+          times.push(performance.now()-t0);
+        }
+        times.sort((a,b)=>a-b);
+        return Math.round(times[2]*10)/10;
+      });
+      const cold=await p.evaluate(async()=>{
+        window.HabitsApp.dailyClear();
+        const t0=performance.now();
+        document.querySelector('[data-decision-days="365"]').click();
+        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+        return Math.round((performance.now()-t0)*10)/10;
+      });
+      timings.push({engine:label,warm,cold});
+      assert.ok(warm<150,`Gate A: a warm year view must stay under 150 ms, measured ${warm}`);
+      assert.ok(cold<8000,`a cold build must finish inside 8 s, measured ${cold}`);
+      await ctx.close();
+      emit(`Y5 Gate A warm ${warm} ms, cold build ${cold} ms`);
+    }
+    // Y6 Gate B: the same view at 4x CPU (Chromium only, like the decision suite).
+    if(label==='Chromium'){
+      const {fixture}=Y1();
+      const {p,ctx}=await setup(fixture);
+      const cdp=await ctx.newCDPSession(p);
+      await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+      await openYear(p);
+      const warm=await p.evaluate(async()=>{
+        const btn=document.querySelector('[data-decision-days="365"]');
+        const times=[];
+        for(let i=0;i<5;i++){
+          const t0=performance.now();
+          btn.click();
+          await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+          times.push(performance.now()-t0);
+        }
+        times.sort((a,b)=>a-b);
+        return Math.round(times[2]*10)/10;
+      });
+      timings.push({engine:'Chromium 4x',warm,cold:null});
+      assert.ok(warm<600,`Gate B: 4x CPU must stay under 600 ms, measured ${warm}`);
+      await ctx.close();
+      emit(`Y6 Gate B at 4x CPU warm ${warm} ms`);
+    }
+    assert.deepEqual(errors,[],'no page errors');
+  } finally {await browser.close();srv.close();}
+  console.log(`${label} TIMINGS ${JSON.stringify(timings)}`);
+}
+
+(async()=>{
+  await run(chromium,'Chromium');
+  await run(firefox,'Firefox');
+})().catch(e=>{console.error(e);process.exit(1);});

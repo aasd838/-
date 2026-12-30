@@ -157,6 +157,87 @@
     const bars=o.weeks.map(w=>{const pct=w.pct===null?0:w.pct;return `<div class="decision-week-bar" role="img" aria-label="أسبوع ${this.ar(w.from)}: ${w.pct===null?'بلا أيام مجدولة':`${this.ar(w.pct)}%`}"><span style="height:${Math.max(2,pct)}%"></span><small>${this.arDate(w.from)}</small></div>`;}).join('');
     return `<section class="insight-card decision-rhythm" aria-labelledby="decisionRhythmTitle"><h3 class="decision-sub" id="decisionRhythmTitle">الإيقاع الأسبوعي</h3><div class="decision-rhythm-bars">${bars}</div><p class="insight-note">نسبة الالتزام لكل أسبوع، من السبت إلى الجمعة.</p></section>`;
   },
+  // Stage 5: the year as points. One column per closed day, read from the derived
+  // table, so scrolling a year never re-derives the history. A day with nothing
+  // scheduled is a gap in the line, not a zero, and the totals underneath are the
+  // table's own counts, so the picture and the number cannot disagree.
+  yearPoints(cache, info) {
+    const rows = [];
+    for (const d of Object.keys(cache.d).sort()) {
+      const row = cache.d[d];
+      let done = 0, mini = 0, sched = 0;
+      for (let i = 0; i < row.length; i++) {
+        const c = row[i];
+        if (c === 'c') { done++; sched++; }
+        else if (c === 'm') { mini++; sched++; }
+        else if (c === 'p' || c === 'f' || c === 'n') sched++;
+      }
+      rows.push({ d, done, mini, sched });
+    }
+    const W = Math.max(rows.length, 1), H = 120;
+    const runs = [];
+    let run = null;
+    rows.forEach((r, i) => {
+      if (!r.sched) { run = null; return; }
+      const y = H - 5 - Math.round((r.done / r.sched) * (H - 10));
+      if (!run) { run = []; runs.push(run); }
+      run.push(`${i},${y}`);
+    });
+    // Raw days as faint dots, and a seven-day rolling average over them as the
+    // line: a year of single days at phone width is a comb, not a reading. The
+    // average is only drawn where all seven days carry a schedule.
+    const dots = rows.map((r, i) => r.sched
+      ? `<circle cx="${i}" cy="${H - 5 - Math.round((r.done / r.sched) * (H - 10))}" r="1" class="decision-year-dot"/>`
+      : '').join('');
+    const avg = [];
+    let avgRun = null;
+    rows.forEach((r, i) => {
+      if (i < 6) return;
+      const window = rows.slice(i - 6, i + 1);
+      if (!window.every(x => x.sched)) { avgRun = null; return; }
+      const done = window.reduce((sum, x) => sum + x.done, 0);
+      const sched = window.reduce((sum, x) => sum + x.sched, 0);
+      const y = H - 5 - Math.round((done / sched) * (H - 10));
+      if (!avgRun) { avgRun = []; avg.push(avgRun); }
+      avgRun.push(`${i},${y}`);
+    });
+    const lines = avg.map(points => points.length === 1
+      ? `<circle cx="${points[0].split(',')[0]}" cy="${points[0].split(',')[1]}" r="2" class="decision-year-dot"/>`
+      : `<polyline points="${points.join(' ')}" fill="none" class="decision-year-line"/>`).join('');
+    // A label every other month, centred on that month's span: twelve names under
+    // a year never fit on a phone, and two months is the shortest honest gap.
+    const months = [];
+    let seen = '', index = 0;
+    rows.forEach((r, i) => {
+      const m = r.d.slice(0, 7);
+      if (m !== seen) {
+        seen = m;
+        const start = i;
+        let end = i;
+        while (end + 1 < rows.length && rows[end + 1].d.slice(0, 7) === m) end++;
+        if (index++ % 2 === 0) {
+          const x = Math.min(W - 24, Math.max(24, Math.round((start + end) / 2)));
+          months.push(`<text x="${x}" y="${H + 15}" class="decision-year-month">${this.ar(MONTHS[Number(m.slice(5)) - 1])}</text>`);
+        }
+      }
+    });
+    const counts = StatsDaily.counts(cache, cache.from, cache.to);
+    const scheduled = counts.c + counts.m + counts.p + counts.f + counts.n;
+    const done = counts.c;
+    const pct = scheduled ? Math.round(done / scheduled * 100) : null;
+    return `<section class="insight-card decision-year" aria-labelledby="decisionYearTitle">
+      <h2 class="insight-card-title" id="decisionYearTitle">السنة بالنقاط</h2>
+      <p class="insight-note">كل نقطة باهتة يوم مغلق، والخط متوسط آخر سبعة أيام. الأيام بلا عادة مجدولة تبقى فراغًا لا صفرًا.</p>
+      <svg viewBox="0 0 ${W} ${H + 20}" class="decision-year-chart" role="img" aria-label="نسبة الالتزام لكل يوم في السنة">
+        <line x1="0" y1="${H - 5}" x2="${W}" y2="${H - 5}" class="decision-year-axis"/>
+        ${dots}
+        ${lines}
+        ${months.join('')}
+      </svg>
+      <p class="decision-year-total">أكملت <bdi>${this.ar(done)}</bdi> من <bdi>${this.ar(scheduled)}</bdi> يومًا مجدولًا${pct === null ? '' : ` (<bdi>${this.ar(pct)}%</bdi>)`}، من ${this.date(cache.from, false)} إلى ${this.date(cache.to, false)}.</p>
+      <p class="insight-note" data-decision-year-stamp>الجدول المجمّع: ${this.ar(Object.keys(cache.d).length)} يومًا${info && info.rebuilt ? '، حُسب الآن من السجلات' : '، محفوظ على هذا الجهاز'}.</p>
+    </section>`;
+  },
   insightLine(o) {return o.sentence?`<p class="decision-insight" data-decision-sentence>${this.ar(o.sentence)}</p>`:'';},
   customBar() {
     const on=!!this.custom;

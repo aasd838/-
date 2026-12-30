@@ -6797,7 +6797,7 @@ const StatsPanel = {
     try {
       const v=JSON.parse(localStorage.getItem(this.rangeKey)||'null');
       const days=Number(v?.days);
-      return [7,30,90].includes(days)?days:null;
+      return [7,30,90,365].includes(days)?days:null;
     } catch(_) {return null;}
   },
   restoreRange() {const days=this.savedRange();if(days){this.days=days;this.custom=null;}},
@@ -6829,8 +6829,11 @@ const StatsPanel = {
     const c=this.custom;
     if (c && ItemHistory.validDay(c.from) && ItemHistory.validDay(c.to) && c.from<=c.to && c.to<today) {
       const days=Math.round((DateUtils.parse(c.to)-DateUtils.parse(c.from))/86400000)+1;
-      if (days>=1 && days<=90) return {days,end:StatsDecision.shift(c.to,1)};
+      // Stage 5 lifts the 90-day ceiling: a range longer than 90 days is a year
+      // range and is built with the wider span the engine already allows.
+      if (days>=1 && days<=StatsDaily.MAX_DAYS) return {days,end:StatsDecision.shift(c.to,1),year:days>90};
     }
+    if (this.days>90) return {days:Math.min(this.days,StatsDaily.MAX_DAYS),end:today,year:true};
     return {days:this.days,end:today};
   },
   snapshot() {
@@ -6871,7 +6874,7 @@ const StatsPanel = {
   get(now=new Date()) {
     const today=DateUtils.format(now), range=this.range(today), s=this.snapshot(), c=this.cache;
     if (c && c.model.today===today && c.model.days===range.days && c.model.end===range.end && +now<c.model.next && c.habits===State.habits && c.tracks===s.tracks && c.flex===s.flex && c.connected===s.connected && c.rescue===s.rescue && c.raw===s.raw) return c.model;
-    const base={now:+now,today,days:range.days,end:range.end,subjects:s.subjects,flex:s.flex||{},connected:s.connected||{},rescue:s.rescue||{}};
+    const base={now:+now,today,days:range.days,end:range.end,year:range.year===true,subjects:s.subjects,flex:s.flex||{},connected:s.connected||{},rescue:s.rescue||{}};
     this.yearCache.clear();
     const model=StatsDecision.build(base);
     // Phase 3 reads the same model plus the journals it needs: the mood entries,
@@ -6880,7 +6883,9 @@ const StatsPanel = {
     model.subjectsList=s.subjects.map(x=>({h:x.h,life:x.life}));
     model.moods=State.moods;
     model.flex=s.flex||{};
-    const previous=StatsDecision.build({...base,end:model.from});
+    // A year range never pays for a second full-year build: its comparison is
+    // computed when the reader asks for it, from the table it already has.
+    const previous=range.year?null:StatsDecision.build({...base,end:model.from});
     const overview=StatsDecision.overview(model,previous,{weekdayNames:WEEKDAY_LABELS});
     // The comeback line is about the last 30 days even when the range is shorter.
     if (range.days<30) {const wide=StatsDecision.build({...base,days:30,end:today});overview.comeback=StatsDecision.comebacks(wide);}
@@ -6908,12 +6913,16 @@ const StatsPanel = {
     const comebackHabit=o.comeback && scheduledToday.find(h=>h.id===o.comeback.habit);
     const resumeId=(comebackHabit || scheduledToday[0] || State.habits.find(h=>h.id===o.comeback?.habit) || {}).id || '';
     const missingNote=(o.unprovenDays?' بعض الأيام جدولها غير مثبت.':'')+(rows.some(r=>r.windowUnproven)?' وقت النوافذ التاريخي غير مثبت.':'');
-    summary.innerHTML=`<header class="decision-heading"><div><h2 id="decisionTitle">حصيلة التسجيل</h2><p>العادات الحالية · من ${dates}</p></div><div class="decision-toggle" role="group" aria-label="فترة الإحصائيات">${[7,30,90].map(n=>`<button type="button" data-decision-days="${n}" aria-pressed="${!this.custom&&n===this.days}">${this.ar(n)} ${n===7?'أيام':'يومًا'}</button>`).join('')}<button type="button" data-decision-custom aria-pressed="${!!this.custom}">مخصص</button></div></header>
+    const yearRange=model.days>90;
+    // The year card reads the derived table, built once per data state and reused.
+    const yearDaily=yearRange?StatsDaily.get(this.snapshot(),model.today):null;
+    summary.innerHTML=`<header class="decision-heading"><div><h2 id="decisionTitle">حصيلة التسجيل</h2><p>العادات الحالية · من ${dates}</p></div><div class="decision-toggle" role="group" aria-label="فترة الإحصائيات">${[7,30,90,365].map(n=>`<button type="button" data-decision-days="${n}" aria-pressed="${!this.custom&&n===this.days}">${n===365?'سنة':`${this.ar(n)} ${n===7?'أيام':'يومًا'}`}</button>`).join('')}<button type="button" data-decision-custom aria-pressed="${!!this.custom}">مخصص</button></div></header>
       ${this.customBar()}
       <p class="insight-note decision-coverage" data-decision-coverage>${this.coverageText(o)}</p>
       ${this.metrics(o,{streak})}
       ${this.comebackLine(o,resumeId,streak)}
       <p class="insight-note decision-current-line">الأرقام تشمل العادات الحالية.</p>
+      ${yearRange?this.yearPoints(yearDaily.cache,{rebuilt:yearDaily.rebuilt}):''}
       ${this.heatmap(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
@@ -6956,7 +6965,7 @@ const Events = {
       if (to>=DateUtils.format(new Date())) return say('المدى ينتهي أمس، لا اليوم.');
       if (from>to) return say('تاريخ البداية بعد النهاية.');
       const days=Math.round((DateUtils.parse(to)-DateUtils.parse(from))/86400000)+1;
-      if (days>90) return say('أقصى مدى ٩٠ يومًا. اختر مدى أقصر.');
+      if (days>StatsDaily.MAX_DAYS) return say('أقصى مدى عشر سنوات. اختر مدى أقصر.');
       StatsPanel.custom={from,to};StatsPanel.numbers=false;StatsPanel.rememberRange();StatsPanel.render();
     });
     this.on('click', '[data-decision-resume]', function () { const id=this.dataset.habitId; if (id && State.habits.some(h=>h.id===id)) UI.openDetail(id); });
@@ -7749,7 +7758,7 @@ const StatsEngine = {
 };
 const statsFixture=location.hostname==='127.0.0.1' && window.__habitsStatsFixture===true;
 if (statsFixture) window.StatsEngine=StatsEngine;
-window.HabitsApp = { ...(statsFixture?{readStatsDecision:()=>structuredClone(StatsPanel.get()),readStatsCards:()=>structuredClone(StatsPanel.cardData(StatsPanel.get())),readHabitYear:id=>{const y=StatsPanel.habitYear(id),h=y&&y.byHabit.get(id);return h?{born:h.born,today:y.today,states:Object.fromEntries(h.states)}:null;},statsYearBuilds:()=>StatsPanel.yearBuilds}:{}), ...(STABILIZE_OPT_IN ? {ReleaseData,StablePolicies,Analytics} : {}), ...(TRACKS_OPT_IN ? {TrustedBadges,LegacyTrackMap} : {}), ...(CONNECT_OPT_IN ? {Connect} : {}), ...(FLEX_OPT_IN ? {Flex} : {}), ...(RESCUE_OPT_IN ? {Rescue} : {}), State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
+window.HabitsApp = { ...(statsFixture?{readStatsDecision:()=>structuredClone(StatsPanel.get()),readStatsCards:()=>structuredClone(StatsPanel.cardData(StatsPanel.get())),readHabitYear:id=>{const y=StatsPanel.habitYear(id),h=y&&y.byHabit.get(id);return h?{born:h.born,today:y.today,states:Object.fromEntries(h.states)}:null;},statsYearBuilds:()=>StatsPanel.yearBuilds,readDaily:()=>{const c=StatsDaily.read();return c?{days:Object.keys(c.d).length,from:c.from,to:c.to,counts:StatsDaily.counts(c,c.from,c.to),bytes:StatsDaily.size(),stamp:c.fp}:null;},dailyBytes:()=>StatsDaily.size(),dailyClear:()=>StatsDaily.clear(),dailySource:()=>StatsDaily.hash(StatsDaily.source(StatsPanel.snapshot(),DateUtils.format(new Date()))),dailyStamp:()=>StatsDaily.hash(StatsDaily.source(StatsPanel.snapshot(),DateUtils.format(new Date())))}:{}), ...(STABILIZE_OPT_IN ? {ReleaseData,StablePolicies,Analytics} : {}), ...(TRACKS_OPT_IN ? {TrustedBadges,LegacyTrackMap} : {}), ...(CONNECT_OPT_IN ? {Connect} : {}), ...(FLEX_OPT_IN ? {Flex} : {}), ...(RESCUE_OPT_IN ? {Rescue} : {}), State, Storage, UI, Lock, Ics, Install, Notifications, Habits, Achievements, DateUtils, STORAGE_KEY, BACKUP_KEY, SCHEMA_VERSION };
 Object.defineProperty(window.HabitsApp, 'isolatedQuantitySlice', {get:()=>QuantitySlice.enabled()?QuantitySlice:undefined});
 
 /* DOMContentLoaded: التهيئة الأولى */

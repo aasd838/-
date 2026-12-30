@@ -1501,3 +1501,15 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .pattern-list li > bdi {font-weight:700}
 .pattern-list li > small {grid-column:1 / -1;color:var(--text-2);font-size:.74rem;line-height:1.5}
 .pattern-insufficient {margin:0;font-size:.82rem;color:var(--orange)}
+
+/* Stage 5: the year as points. The line is the reading; the axis is a rule, not
+   a frame, and month names sit under it without touching each other. */
+.decision-year-chart {display:block;width:100%;height:auto;margin:10px 0 4px;direction:ltr}
+.decision-year-line {stroke:var(--accent);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.decision-year-dot {fill:var(--accent)}
+.decision-year-axis {stroke:var(--border);stroke-width:1;vector-effect:non-scaling-stroke}
+.decision-year-month {fill:var(--text-2);font-size:9px;text-anchor:middle;direction:rtl}
+.decision-year-total {margin:6px 0 0;font-size:.9rem;color:var(--text)}
+.decision-year-total bdi {font-weight:700}
+.decision-year-dot {opacity:.35}
+.decision-year-line {stroke-width:2}
