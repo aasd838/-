@@ -72,10 +72,14 @@
   // the badge says the data is insufficient instead of implying a ratio exists.
   coverageText(o) {
     const assumed=o.assumed?`${this.habitCountText(o.assumed)} بلا سجل جدول محفوظ، استُخدم جدولها الحالي`:'';
-    const partial=`تغطية جزئية: <bdi>${this.ar(o.days-o.unprovenDays)}</bdi> من <bdi>${this.ar(o.days)}</bdi> يومًا بجدول مثبت`;
-    if (!o.adherence.scheduled) return `البيانات غير كافية: لا أيام مثبتة في الفترة${assumed?' · '+assumed:''}`;
+    const unanchored=o.unanchored?`${this.habitCountText(o.unanchored)} سجل جدولها غير مثبت`:'';
+    const notes=[assumed,unanchored].filter(Boolean).join(' · ');
+    // Habit-days, not calendar days: one habit's gap must not read as a whole
+    // period with no proven schedule while every other habit is being counted.
+    const partial=`تغطية جزئية: <bdi>${this.ar(o.provenHabitDays)}</bdi> من <bdi>${this.ar(o.habitDays)}</bdi> يومًا بجدول مثبت`;
+    if (!o.adherence.scheduled) return `البيانات غير كافية: لا أيام مثبتة في الفترة${notes?' · '+notes:''}`;
     // A counted assumption is never presented as full coverage.
-    if (o.assumed) return `الجدول غير مثبت: ${assumed}${o.proven?'':' · '+partial}`;
+    if (notes) return `الجدول غير مثبت: ${notes}${o.proven?'':' · '+partial}`;
     return o.proven?'تغطية كاملة':partial;
   },
   // A day is a rest day only when it was neutral (a pause, leave, freeze or an
@@ -140,11 +144,19 @@
   },
   distribution(o) {
     const complete=o.counts.complete+o.counts.mini, partial=o.counts.partial+o.counts.fail, none=o.counts.none;
-    const total=complete+partial+none||1;
+    // Habit-days with no proven schedule are kept out of the counts. Naming them
+    // keeps the shares honest: without this the three kept counts add up to a
+    // full bar and the screen reads "كامل ١٣٤ (١٠٠%)" on a period that excluded
+    // most of its days.
+    const excluded=o.excludedHabitDays||0;
+    const total=complete+partial+none+excluded||1;
     const part=n=>`${this.ar(Math.round(n/total*100))}%`;
-    return `<section class="decision-dist" aria-label="توزيع الحالات: كامل، جزئي، بلا تسجيل"><h3 class="decision-sub">توزيع الحالات</h3>
-      <div class="decision-dist-bar" aria-hidden="true"><span class="decision-dist-complete" style="width:${100*complete/total}%"></span><span class="decision-dist-partial" style="width:${100*partial/total}%"></span><span class="decision-dist-none" style="width:${100*none/total}%"></span></div>
-      <ul class="decision-dist-key"><li><i class="decision-cell decision-cell-complete" aria-hidden="true"></i>كامل <bdi>${this.ar(complete)}</bdi> (${part(complete)})</li><li><i class="decision-cell decision-cell-partial" aria-hidden="true"></i>جزئي أو لم يكتمل <bdi>${this.ar(partial)}</bdi> (${part(partial)})</li><li><i class="decision-cell decision-cell-none" aria-hidden="true"></i>بلا تسجيل <bdi>${this.ar(none)}</bdi> (${part(none)})</li></ul></section>`;
+    const excludedBar=excluded?`<span class="decision-dist-unknown" style="width:${100*excluded/total}%"></span>`:'';
+    const excludedRow=excluded?`<li><i class="decision-cell decision-cell-unknown" aria-hidden="true"></i>غير مثبت <bdi>${this.ar(excluded)}</bdi> (${part(excluded)})</li>`:'';
+    const label=`توزيع الحالات: كامل، جزئي، بلا تسجيل${excluded?'، غير مثبت':''}`;
+    return `<section class="decision-dist" aria-label="${label}"><h3 class="decision-sub">توزيع الحالات</h3>
+      <div class="decision-dist-bar" aria-hidden="true"><span class="decision-dist-complete" style="width:${100*complete/total}%"></span><span class="decision-dist-partial" style="width:${100*partial/total}%"></span><span class="decision-dist-none" style="width:${100*none/total}%"></span>${excludedBar}</div>
+      <ul class="decision-dist-key"><li><i class="decision-cell decision-cell-complete" aria-hidden="true"></i>كامل <bdi>${this.ar(complete)}</bdi> (${part(complete)})</li><li><i class="decision-cell decision-cell-partial" aria-hidden="true"></i>جزئي أو لم يكتمل <bdi>${this.ar(partial)}</bdi> (${part(partial)})</li><li><i class="decision-cell decision-cell-none" aria-hidden="true"></i>بلا تسجيل <bdi>${this.ar(none)}</bdi> (${part(none)})</li>${excludedRow}</ul></section>`;
   },
   weekdayCard(o) {
     if (!o.enough) return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><p class="insight-note">البيانات غير كافية بعد: يحتاج ${this.ar(28)} يومًا.</p></section>`;

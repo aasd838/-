@@ -204,21 +204,33 @@ async function run(engine,label){
       await sa.p.locator('[data-decision-days="30"]').click();await sa.p.waitForTimeout(200);
       const oa=await proj(sa.p,{from:day(-30),to:day(-1)});
       // The change day itself stays unproven: a date-only schedule edit cannot
-      // prove which rule covered that day. 29 of 30 is the honest maximum.
-      assert.equal(oa.coverage.provenDays,29);
+      // prove which rule covered that day. Coverage is counted in habit-days, the
+      // same unit as the adherence denominator, so the ten daily days and the four
+      // scheduled weekly days are the period: 13 of 14 with the change day out.
+      assert.equal(oa.coverage.totalDays,14);
+      assert.equal(oa.coverage.provenDays,13);
       assert.ok(oa.adherence.scheduled>0);
+      assert.match(await sa.p.locator('[data-decision-coverage]').innerText(),/تغطية جزئية/);
       const b=F4(false),sb=await setup(b);await nav(sb.p);
       await sb.p.locator('[data-decision-days="30"]').click();await sb.p.waitForTimeout(200);
       const ob=await proj(sb.p,{from:day(-30),to:day(-1)});
-      // F4b: with no earlier epoch recorded every day is unproven, so the
-      // denominator is zero and no ratio may be shown at all.
-      assert.equal(ob.coverage.proven,false);
-      assert.equal(ob.adherence.scheduled,0);
-      assert.equal(ob.adherence.pct,null);
-      assert.match(await sb.p.locator('[data-decision-coverage]').innerText(),/غير كافية/);
-      assert.doesNotMatch(await sb.p.locator('[data-decision-coverage]').innerText(),/جزئية/);
-      assert.match(await sb.p.locator('#metricAdherence summary').innerText(),/غير كافٍ/);
-      await sa.ctx.close();await sb.ctx.close();emit('T9 F4a 29 of 30 proven with epochs; F4b zero denominator, no ratio, the card says insufficient');
+      // F4b: the journal starts at the change day and nothing ties it to the
+      // habit's birth, so it is an assumption, not a record. It used to be thrown
+      // away entirely, which left the denominator at zero and the screen saying
+      // the data was insufficient. The first epoch is kept and named instead: the
+      // days it covers are counted, the days before it are unproven, and the
+      // coverage line says which habit is on an unproven journal.
+      assert.equal(ob.coverage.unanchored,1);
+      assert.ok(ob.adherence.scheduled>0,`denominator counted: ${ob.adherence.scheduled}`);
+      assert.notEqual(ob.adherence.pct,null);
+      assert.equal(ob.coverage.provenDays,3);
+      assert.equal(ob.coverage.totalDays,14);
+      const covB=await sb.p.locator('[data-decision-coverage]').innerText();
+      assert.match(covB,/الجدول غير مثبت/);
+      assert.match(covB,/سجل جدولها غير مثبت/);
+      assert.match(covB,/تغطية جزئية/);
+      assert.doesNotMatch(covB,/غير كافية/);
+      await sa.ctx.close();await sb.ctx.close();emit('T9 F4a 29 of 30 proven with epochs; F4b keeps its late journal as a named assumption, 3 of 14 habit-days proven');
     }
     // T10/T11 five states, honesty line and the three-way bar on F6.
     {
@@ -430,14 +442,16 @@ async function run(engine,label){
       await ctx.close();emit('T22 legacy habits without a schedule journal count on their current schedule, are named in the coverage line, and no day reads as rest');
     }
     // T23 a day that no schedule proves is labelled unproven, not rest, and the
-    // legend offers that state (the F4b shape from T9 keeps its zero denominator).
+    // legend offers that state. F4b keeps its late journal (see T9), so the days
+    // before it stay unproven while the days it covers are judged normally.
     {
       const f=F4(false),{p,ctx}=await setup(f);await nav(p);
       await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
       const cells=await p.locator('.decision-heat-grid .decision-cell:not(.is-blank)').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')));
-      assert.equal(cells.filter(c=>/راحة/.test(c)).length,0);
+      const head=cells.filter(c=>/٢٠٢٦-١٢-(٠٦|١٠|١٥)/.test(c));
+      assert.equal(head.length,3,`head cells: ${JSON.stringify(head)}`);
+      assert.ok(head.every(c=>/غير مثبت/.test(c)),'a day before the journal is unproven, never rest');
       assert.ok(cells.some(c=>/غير مثبت/.test(c)));
-      assert.ok(cells.every(c=>/غير مثبت|قبل البدء/.test(c)));
       assert.match(await p.locator('.decision-heat-legend').innerText(),/غير مثبت/);
       assert.match(await p.locator('.decision-heat-legend').innerText(),/قبل البدء/);
       await shot(p,'phase1-t23-unproven-days');

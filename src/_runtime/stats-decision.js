@@ -16,13 +16,20 @@ const StatsDecision = {
     }
   },
   // noteUpdate() may seed the first epoch with an assumed creation-day rule
-  // for a legacy habit. Only noteCreate() records a matching born marker.
+  // for a legacy habit. Only noteCreate() records a matching born marker, so a
+  // journal without one is an assumption, not a record.
+  // null means "no usable journal": the caller then counts the habit on its
+  // current schedule from its creation day, the same treatment a habit with no
+  // journal at all already gets, and the screen names the assumption. Dropping
+  // an unanchored first epoch instead used to leave the whole history with no
+  // proven day, which removed every day from the denominator and blanked the
+  // screen for a profile that had months of logging.
   epochs(h,life,now) {
-    if (!Array.isArray(life.schedules)) return [];
+    if (!Array.isArray(life.schedules) || !life.schedules.length) return null;
     const valid=life.schedules.every((e,i,a)=>typeof e?.from==='string' && ItemHistory.validDay(e.from) && this.scheduleKey(e.value) && (!i || e.from>=a[i-1].from));
-    if (!valid || !life.schedules.length || this.scheduleKey(life.schedules.at(-1).value)!==this.scheduleKey(h.schedule)) return [];
-    const initial=Number.isFinite(life.born) && life.born>=Number(h.createdAt) && life.born<=now && DateUtils.format(new Date(life.born))===life.schedules[0].from;
-    return initial?life.schedules:life.schedules.slice(1);
+    if (!valid || this.scheduleKey(life.schedules.at(-1).value)!==this.scheduleKey(h.schedule)) return null;
+    const anchored=Number.isFinite(life.born) && life.born>=Number(h.createdAt) && life.born<=now && DateUtils.format(new Date(life.born))===life.schedules[0].from;
+    return {rows:life.schedules,anchored};
   },
   // No storage, memoization, DOM or clock access here. Bounds and all the
   // side journals come from one synchronous read at the view boundary.
@@ -44,7 +51,7 @@ const StatsDecision = {
       const date=DateUtils.parse(d);
       days.push({d,date,start:+date,end:+DateUtils.parse(this.shift(d,1)),week:weekStart(d)});
     }
-    const assumed=new Set();
+    const assumed=new Set(), unanchored=new Set();
     const rows=days.filter(x=>x.d>=from).map(x=>({...x,counts:this.zero(),unproven:false,windowUnproven:false,neutral:0}));
     const byDay=new Map(rows.map(r=>[r.d,r]));
     const byHabit=new Map();
@@ -61,9 +68,13 @@ const StatsDecision = {
       // on its current schedule, so the statistics screen does the same instead
       // of calling every day a rest day. The screen says so in its coverage line.
       const journaled=Array.isArray(life.schedules) && life.schedules.length>0;
-      const epochs=journaled?this.epochs(h,life,now):[{from:born,value:h.schedule}];
-      const bornEpoch=journaled?life.schedules?.[0]:epochs[0];
-      if (!journaled) assumed.add(id);
+      const journal=journaled?this.epochs(h,life,now):null;
+      const epochs=journal?journal.rows:[{from:born,value:h.schedule}];
+      // An anchored first epoch proves its own creation day. An unanchored one
+      // cannot prove any day on its own, so its first day stays ambiguous and the
+      // habit is named in the coverage line instead of losing the whole period.
+      const bornEpoch=journal?(journal.anchored?journal.rows[0]:null):epochs[0];
+      if (!journal) assumed.add(id); else if (!journal.anchored) unanchored.add(id);
       const history=flex.rows?.[id] || {}, rr=rescue[id] || {};
       const aa=actions.get(id) || [], rp=(raises.get(id) || []).sort((a,b)=>String(a.from).localeCompare(String(b.from)) || String(a.week).localeCompare(String(b.week))), vac=[...(vacations.get(null) || []),...(vacations.get(id) || [])];
       const applies=(a,d)=>a.start<=d && (!a.end || d<=a.end) && (!a.until || d<=a.until);
@@ -202,7 +213,7 @@ const StatsDecision = {
       byHabit.set(id,{id,name:h.name,type:h.hType,born,itemMap,itemRecords,quantityRecords,windowRecords,isWindow:h.hType==='window',plan,records,weeks,states,quant,open:weeklyNow?{week:openWeek,stop:this.shift(openWeek,6),target:weekGoal(openWeek,end),logged:openLogged}:null});
 
     }
-    return {today,end,from,days:span,rows,byHabit,next,assumed:assumed.size};
+    return {today,end,from,days:span,rows,byHabit,next,assumed:assumed.size,unanchored:unanchored.size};
   },
   period(model,n) {
     const rows=model.rows.slice(-n);
@@ -253,9 +264,15 @@ const StatsDecision = {
     // day: it stays out of the numerator and is counted on its own, exactly as
     // the achievement ratio (adherence30) has always counted it.
     const days=rows.map(r=>{const day={d:r.d,scheduled:0,done:0,mini:0,unknown:0,neutral:r.neutral||0,preborn:r.preborn||0};dayOf.set(r.d,day);return day;});
+    let habitDays=0,provenHabitDays=0;
     for (const h of model.byHabit.values()) for (const [d,r] of h.records) {
       const day=dayOf.get(d);
       if (!day) continue;
+      // Habit-days are this screen's own unit: the adherence denominator is
+      // counted in them. Coverage uses the same unit, so one habit's gap cannot
+      // read as a period in which nothing at all had a proven schedule.
+      habitDays++;
+      if (!r.unproven) provenHabitDays++;
       if (r.state==='unknown' || r.unproven) {day.unknown++;continue;}
       day.scheduled++;
       if (r.state==='complete') day.done++;
@@ -301,7 +318,8 @@ const StatsDecision = {
     const worst=best&&lowest.length===1?lowest[0]:null;
     const sentence=this.sentence({scheduled:totals.scheduled,delta,best,perfect:perfectDays.length,names});
     return {from:model.from,to:this.shift(model.end,-1),days:model.days,rows,dayOf,
-      counts,total:this.total(counts),unprovenDays,proven:!unprovenDays,assumed:model.assumed||0,habitCount:model.byHabit.size,
+      counts,total:this.total(counts),unprovenDays,proven:!unprovenDays,assumed:model.assumed||0,unanchored:model.unanchored||0,
+      habitDays,provenHabitDays,excludedHabitDays:habitDays-provenHabitDays,habitCount:model.byHabit.size,
       adherence:{done:totals.done,scheduled:totals.scheduled,pct:current,delta,mini:totals.mini,prev:before?before.adherence:null},
       dailyScore:avgDaily,scoredDays:scored.length,perfect:{count:perfectDays.length,bestRun},perfectDays,
       weekdays,best,worst,weeks,neutral:{count:totals.neutral,share:totals.neutral+totals.scheduled?Math.round(totals.neutral/(totals.neutral+totals.scheduled)*100):0},

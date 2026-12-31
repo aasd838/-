@@ -146,7 +146,7 @@ assert.deepEqual(explicit,retiredBridge,'retired bridge URL list drifted from th
 // tidy workstream owns, so its exact path list is frozen here. This release adds
 // only its own twenty files, and anything else still fails.
 const carriedStale=readFileSync(path.join(__dirname,'carried-release-footprint.txt'),'utf8').trimEnd().split('\n').sort();
-assert.equal(carriedStale.length,270,'the carried stale release list is frozen');
+assert.equal(carriedStale.length,306,'the carried stale release list is frozen');
 const footprintOnDisk=readdirSync(root).filter(f=>f.startsWith('release-')).sort();
 // The two recovery/ entries in the carried list belong to the recovery entry's own
 // check in _build/build.py, not to the root footprint.

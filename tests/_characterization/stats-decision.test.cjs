@@ -45,14 +45,21 @@ test('weekly and interval schedule keys retain their bounds and validation',()=>
   assert.equal(stats.scheduleKey({type:'interval',anchor:'2026-02-30',interval:2}),'');
 });
 
-test('an assumed first schedule is excluded without a matching creation marker',()=>{
+test('a journal without a matching creation marker is kept and named, never thrown away',()=>{
   const createdAt=Date.parse('2026-12-01T00:00:00Z'), now=Date.parse('2026-12-20T00:00:00Z');
   const daily={type:'daily'}, weekly={type:'weekly',days:[2,4]}, h={createdAt,schedule:weekly};
   const first={from:'2026-12-01',value:daily}, latest={from:'2026-12-11',value:weekly};
   const schedules=[first,latest];
-  assert.deepEqual(Array.from(stats.epochs(h,{schedules},now)),[latest]);
-  assert.deepEqual(Array.from(stats.epochs(h,{born:createdAt,schedules},now)),schedules);
-  assert.deepEqual(Array.from(stats.epochs({...h,schedule:daily},{born:createdAt,schedules},now)),[]);
+  // No birth marker behind the first epoch: the journal is an assumption. It used
+  // to lose that first epoch, and a one-entry journal lost everything, which left
+  // the whole period with no proven day. It is kept whole and the screen names it.
+  assert.deepEqual(plain(stats.epochs(h,{schedules},now)),{rows:schedules,anchored:false});
+  // A matching creation marker turns the same journal into a record.
+  assert.deepEqual(plain(stats.epochs(h,{born:createdAt,schedules},now)),{rows:schedules,anchored:true});
+  // A tail that disagrees with the habit is no usable journal: the caller falls
+  // back to the current schedule from the creation day, disclosed the same way.
+  assert.equal(stats.epochs({...h,schedule:daily},{born:createdAt,schedules},now),null);
+  assert.equal(stats.epochs(h,{schedules:[]},now),null);
 });
 
 test('item ledger has inclusive bounds and does not convert orphans into marks',()=>{
