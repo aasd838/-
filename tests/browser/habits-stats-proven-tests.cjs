@@ -129,6 +129,43 @@ async function run(engine,label){
       await ctx.close();
       emit('T4 late journal: coverage and distribution count the habit-days they exclude');
     }
+    // 5. The same failure driven through the real editor, not a fixture. One
+    //    legacy habit with no journal: on 1.0.34 saving a schedule change seeded a
+    //    journal with no birth marker, the first epoch was dropped, and the screen
+    //    read "لا أيام مثبتة في الفترة" with ٠ يومًا مجدولًا. The edit must leave
+    //    the ratio and the history in place.
+    {
+      const a=done(h('u1','قديمة'),-30,-1,2);
+      const {p,ctx}=await setup([a],{});
+      const before=await proj(p,{from:day(-30),to:day(-1)});
+      assert.equal(before.adherence.scheduled,30,'the untouched habit is counted on its current schedule');
+      await p.locator('.nav-item[data-view="home"]').click();
+      await p.locator('.habit-card-header[data-habit-id="u1"]').first().click();
+      await p.locator('#detailOverlay.active').waitFor();
+      await p.locator('#detailEdit').click();
+      await p.waitForTimeout(800);
+      await p.evaluate(()=>{const d=document.getElementById('frequencyDisclosure');if(d)d.open=true;});
+      await p.locator('#scheduleSegmented .segmented-btn[data-type="weekly"]').click();
+      await p.waitForTimeout(250);
+      await p.locator('#weekdayGrid .weekday-btn[data-day="1"]').click();
+      await p.locator('#weekdayGrid .weekday-btn[data-day="4"]').click();
+      await p.locator('#editorSave').click();
+      await p.waitForTimeout(1300);
+      const err=await p.locator('#editorError').innerText().catch(()=>'');
+      assert.equal(err,'','the editor saved without an error');
+      await p.evaluate(()=>{const o=document.getElementById('editorOverlay');if(o)o.classList.remove('active');});
+      await nav(p);
+      await p.locator('[data-decision-days="30"]').click();
+      await p.waitForTimeout(400);
+      const after=await proj(p,{from:day(-30),to:day(-1)});
+      assert.ok(after.adherence.scheduled>0,'the saved edit does not empty the denominator');
+      assert.notEqual(after.adherence.pct,null,'a ratio survives the edit');
+      const cov=await coverage(p);
+      assert.match(cov,/سجل جدولها غير مثبت/,'the seeded journal is named as an assumption');
+      assert.doesNotMatch(cov,/غير كافية/);
+      await ctx.close();
+      emit('T5 a schedule change saved through the real editor keeps the history and the ratio');
+    }
     assert.deepEqual(errors,[],'no page errors');
     await browser.close();srv.close();
   } catch (e) {
