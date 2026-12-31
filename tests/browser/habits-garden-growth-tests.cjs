@@ -4,7 +4,7 @@ const {createHash}=require('node:crypto');
 const {execFileSync}=require('node:child_process');
 const assert=require('node:assert/strict'), fs=require('node:fs'), http=require('node:http'), path=require('node:path');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'), output=process.env.HABITS_QA_OUTPUT||path.join(__dirname,'qa-output');
-const {build}=require('../_pins/runtime-1.0.34-phase5-daily.json');
+const {build}=require('../_pins/runtime-1.0.35-stats-proven.json');
 const root='habitsProductionV2';
 const K=`${root}.v3`, T=`${root}.achievementEvents`, F=`${root}.flex`, C=`${root}.connected`, R=`${root}.rescue`, txn=`${root}.restorePending`;
 const A='2027-01-10', TZ='Africa/Khartoum', today='2027-01-17';

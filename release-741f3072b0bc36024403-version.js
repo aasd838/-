@@ -1,8 +1,8 @@
-self.APP_BUILD = "release-3827bae60a8628a3661e";
-self.APP_VERSION = "1.0.34";
+self.APP_BUILD = "release-741f3072b0bc36024403";
+self.APP_VERSION = "1.0.35";
 if (typeof document !== 'undefined') {
   const aboutBuild = document.getElementById('aboutBuild');
   if (aboutBuild) aboutBuild.textContent = self.APP_VERSION;
 }
 
-// stage 5 build version 1.0.34
+// stats proven-day fix 1.0.35

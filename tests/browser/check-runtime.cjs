@@ -30,7 +30,7 @@ const prevPrevPins = require('../_pins/runtime-1.0.29-stats-fix.json');
 const prevActivePins = require('../_pins/runtime-1.0.30-phase3-patterns.json');
 const stage2Pins = require('../_pins/runtime-1.0.28-stats-stage2.json');
 const recoveryPins=require('../_pins/runtime-1.0.32-recovery.json');
-const newPins = require('../_pins/runtime-1.0.34-phase5-daily.json');
+const newPins = require('../_pins/runtime-1.0.35-stats-proven.json');
 const current = newPins.build;
 const activeBaseline = 'release-d02bd2629fece2dc3934';
 const checkpoint = '5fe9b59b55b3b33f28c58fdc637c819543da602d';
@@ -108,7 +108,7 @@ assert.equal(build,current); assert.equal(assets.length,18); assert.equal(old.le
 assert.ok(old.includes('release-ca4bcf3c03250900e23b'),'the installed 1.0.30 build stays in the worker bridge');
 assert.deepEqual(old.slice(0,14),[recoveryPins.build,prevActivePins.build,prevPrevPins.build,stage2Pins.build,r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding,activeBaseline]);
 assert.equal(newPins.build,current);
-assert.equal(newPins.version,'1.0.34');
+assert.equal(newPins.version,'1.0.35');
 assert.deepEqual(Object.keys(newPins.sha256).sort(),['index.html','sw.js',...assets.map(f=>`${current}-${f}`)].sort());
 for (const [file,sha] of Object.entries(newPins.sha256)) {
   assert.ok(lstatSync(path.join(root,file)).isFile(),`new pin is not a regular file: ${file}`);
