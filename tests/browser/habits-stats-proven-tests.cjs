@@ -166,6 +166,37 @@ async function run(engine,label){
       await ctx.close();
       emit('T5 a schedule change saved through the real editor keeps the history and the ratio');
     }
+    // 6. The start-date move as the reviewer reproduced it: Habits.update with a
+    //    startDate 30 days earlier on a healthy journal with no completions. The app
+    //    does write a second journal segment, but the days that follow are already
+    //    frozen by the inactivity rule (a habit with no completion in 30 days has its
+    //    days counted as rest, not as scheduled), so this shape reads as insufficient
+    //    data on 1.0.34 and here alike. It is a freeze, not the proven-day defect:
+    //    the assertion below is that nothing is excluded as unproven, which is what
+    //    the dropped-epoch bug produced.
+    {
+      const a=h('s1','بداية أقدم');
+      const life={s1:{born:Date.parse(birth+'T09:00:00+02:00'),schedules:[{from:birth,value:daily}]}};
+      const {p,ctx}=await setup([a],life);
+      const moved=await p.evaluate(()=>{
+        const to=new Date(Date.parse('2026-12-26T00:00:00Z')-120*86400000).toISOString().slice(0,10);
+        const ok=HabitsApp.Habits.update('s1',{startDate:to});
+        const raw=JSON.parse(localStorage.getItem('habitsProductionV2.achievementEvents')||'{}');
+        return {ok,to,segments:(raw.life&&raw.life.s1&&raw.life.s1.schedules||[]).length};
+      });
+      assert.equal(moved.ok,true,'the app applied the start-date move');
+      assert.ok(moved.segments>1,'the move wrote a second journal segment');
+      await p.reload();
+      await p.waitForFunction(b=>window.__booted&&APP_BUILD===b,build);
+      await nav(p);
+      await p.locator('[data-decision-days="30"]').click();
+      await p.waitForTimeout(400);
+      const o=await proj(p,{from:day(-30),to:day(-1)});
+      assert.equal(o.coverage.excludedDays,0,'no day is excluded as unproven by the move');
+      assert.equal(o.coverage.proven,true);
+      await ctx.close();
+      emit('T6 a start-date move writes a second segment and excludes no day as unproven (the blank screen there is the inactivity freeze)');
+    }
     assert.deepEqual(errors,[],'no page errors');
     await browser.close();srv.close();
   } catch (e) {
