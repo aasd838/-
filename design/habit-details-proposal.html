@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<title>مقترح ترتيب ورقة تفاصيل العادة — ورق</title>
+<style>
+@font-face{font-family:'Amiri';src:url('../release-138fe50a0d7097427c51-amiri-arabic-400.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Amiri';src:url('../release-138fe50a0d7097427c51-amiri-arabic-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Plex';src:url('../release-138fe50a0d7097427c51-plex-arabic-400.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Plex';src:url('../release-138fe50a0d7097427c51-plex-arabic-600.woff2') format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'Plex';src:url('../release-138fe50a0d7097427c51-plex-arabic-700.woff2') format('woff2');font-weight:700;font-display:swap}
+:root{--bg:#F6F1E4;--bg2:#FBF7EC;--ink:#1E2A22;--ink2:#4B5B51;--ink3:#6B7A70;--clay:#B4553A;--claySoft:#F3E3DC;--line:rgba(30,42,34,.16);--lineSoft:rgba(30,42,34,.09);--green:#A9B89B;--fill:#24352B}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#EDE7D8;font-family:'Plex',system-ui,sans-serif;color:var(--ink);display:flex;justify-content:center;padding:0}
+.sheet{width:390px;background:var(--bg);min-height:100vh;padding:0 0 28px}
+.handle{width:64px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 0}
+.head{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--lineSoft)}
+.head .title{font-family:'Amiri',serif;font-size:19px;font-weight:700}
+.head .side{display:flex;align-items:center;gap:14px}
+.head .edit{color:var(--clay);font-weight:700;font-size:14px}
+.head .close{color:var(--ink2);font-size:14px}
+.dots{width:26px;height:26px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;color:var(--ink2);font-size:15px;line-height:1}
+.hero{display:flex;align-items:center;gap:14px;padding:20px 18px 6px}
+.hero .info{flex:1;min-width:0}
+.hero .name{font-family:'Amiri',serif;font-size:28px;font-weight:700;line-height:1.15}
+.hero .sched{color:var(--ink3);font-size:12.5px;margin-top:4px}
+.mark{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;flex:none}
+.mark svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.streak{display:flex;align-items:flex-end;gap:14px;padding:10px 18px 4px}
+.big{font-family:'Amiri',serif;font-size:56px;font-weight:700;line-height:.9}
+.big small{font-family:'Plex';font-size:11.5px;font-weight:600;color:var(--ink3);display:block;margin-top:6px;letter-spacing:0}
+.minor{display:flex;flex-direction:column;gap:3px;padding-bottom:6px;color:var(--ink2);font-size:12px}
+.minor b{font-family:'Amiri',serif;font-size:17px;font-weight:700;color:var(--ink)}
+.sect{padding:18px 18px 0}
+.sect .st{font-family:'Amiri',serif;font-size:15px;font-weight:700;margin-bottom:10px}
+.sect .st span{font-family:'Plex';font-size:11.5px;font-weight:600;color:var(--ink3);margin-inline-start:8px}
+.month{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.cell{aspect-ratio:1;border-radius:3px;background:#EFE7D4}
+.cell.done{background:var(--fill)}
+.cell.half{background:var(--green)}
+.cell.today{background:var(--clay);box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--clay);grid-column:span 1;transform:scale(1.06)}
+.cell.off{background:transparent}
+.items{margin-top:14px;border:1px solid var(--lineSoft);border-radius:10px;overflow:hidden}
+.item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-top:1px solid var(--lineSoft);font-size:13.5px}
+.item:first-child{border-top:0}
+.tick{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;flex:none;font-size:11px;color:var(--ink)}
+.tick.on{background:var(--fill);border-color:var(--fill);color:var(--bg)}
+.item .meta{margin-inline-start:auto;color:var(--ink3);font-size:11.5px}
+.plan{font-size:13.5px;line-height:1.9;color:var(--ink2)}
+.plan b{color:var(--ink);font-weight:700}
+.monthstrip{display:flex;gap:0;border-top:1px solid var(--lineSoft);border-bottom:1px solid var(--lineSoft);margin-top:18px}
+.ms{flex:1;padding:12px 10px;text-align:center;border-inline-start:1px solid var(--lineSoft)}
+.ms:first-child{border-inline-start:0}
+.ms b{display:block;font-family:'Amiri',serif;font-size:22px;font-weight:700}
+.ms span{font-size:11px;color:var(--ink3)}
+.ms i{font-size:10px;color:var(--ink2);font-style:normal;line-height:1.35;display:block;margin-top:2px}
+.map{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}
+.map .cell{min-width:0}
+.more{margin-top:12px;display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:transparent;font-family:'Plex';font-size:12.5px;color:var(--ink2)}
+.days{margin-top:6px}
+.day{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--lineSoft);font-size:13px}
+.day:last-child{border-bottom:0}
+.day .nm{flex:1}
+.day .st2{font-size:11.5px;color:var(--ink3)}
+.day .mk{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;flex:none;border:1px solid var(--line)}
+.day .mk.on{background:var(--fill);color:var(--bg);border-color:var(--fill)}
+.day .mk.miss{border-style:dashed;color:var(--ink3)}
+.note{margin-top:16px;padding:0 18px}
+.note .box{border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--ink3);font-size:13px;background:var(--bg2)}
+.note .link{display:inline-block;margin-top:10px;color:var(--clay);font-size:12.5px;font-weight:600}
+.foot{height:1px;background:var(--lineSoft);margin:20px 18px 0}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="handle"></div>
+  <div class="head">
+    <div class="side"><span class="close">إغلاق</span></div>
+    <div class="title">تفاصيل العادة</div>
+    <div class="side"><span class="edit">تعديل</span><span class="dots">⋯</span></div>
+  </div>
+
+  <div class="hero">
+    <div class="mark"><svg viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1m0-14c3-2 6-2 9-1v14c-3-1-6-1-9 1Zm0 0v14"/></svg></div>
+    <div class="info">
+      <div class="name">قراءة</div>
+      <div class="sched">التكرار: كل يوم • عادية</div>
+    </div>
+  </div>
+
+  <div class="streak">
+    <div class="big">١٢<small>السلسلة الحالية</small></div>
+    <div class="minor">
+      <span>أطول سلسلة <b>٢١</b></span>
+      <span>قوة العادة <b>٥٨٪</b></span>
+    </div>
+  </div>
+
+  <div class="sect">
+    <div class="st">هذا الشهر <span>ديسمبر ٢٠٢٦</span></div>
+    <div class="month">
+      <div class="cell done"></div><div class="cell done"></div><div class="cell half"></div><div class="cell done"></div><div class="cell"></div>
+      <div class="cell done"></div><div class="cell"></div><div class="cell done"></div><div class="cell done"></div><div class="cell half"></div>
+      <div class="cell done"></div><div class="cell done"></div><div class="cell"></div><div class="cell done"></div><div class="cell done"></div>
+      <div class="cell half"></div><div class="cell done"></div><div class="cell done"></div><div class="cell"></div><div class="cell done"></div>
+      <div class="cell done"></div><div class="cell done"></div><div class="cell done"></div><div class="cell half"></div><div class="cell done"></div>
+      <div class="cell done"></div><div class="cell"></div><div class="cell done"></div><div class="cell done"></div><div class="cell today"></div>
+    </div>
+    <div class="items">
+      <div class="item"><span class="tick on">✓</span><span>ورد القرآن</span><span class="meta">١٠ صفحات</span></div>
+      <div class="item"><span class="tick on">✓</span><span>قراءة ٢٠ صفحة</span><span class="meta">٢٠ / ٢٠</span></div>
+      <div class="item"><span class="tick">○</span><span>ملاحظة الفوائد</span><span class="meta">لم يُسجَّل</span></div>
+    </div>
+  </div>
+
+  <div class="sect">
+    <div class="st">خطتي</div>
+    <div class="plan">أقرأ <b>٢٠ صفحة</b> كل يوم بعد صلاة الفجر، وأسجّل الفائدة في <b>ملاحظة الفوائد</b> قبل النوم.</div>
+  </div>
+
+  <div class="monthstrip">
+    <div class="ms"><b>١٨</b><span>أُنجز</span><i>أكثر بـ٣</i></div>
+    <div class="ms"><b>٥</b><span>فات</span><i>أقل بـ٢</i></div>
+    <div class="ms"><b>٠</b><span>موقوف</span><i>بلا تغيير</i></div>
+  </div>
+
+  <div class="sect">
+    <div class="st">آخر ٣ أشهر</div>
+    <div class="map">
+      <div class="cell off"></div><div class="cell off"></div><div class="cell off"></div><div class="cell "></div><div class="cell "></div><div class="cell "></div><div class="cell done"></div><div class="cell done"></div><div class="cell done"></div><div class="cell half"></div><div class="cell done"></div><div class="cell "></div><div class="cell done"></div>
+      <div class="cell off"></div><div class="cell "></div><div class="cell "></div><div class="cell "></div><div class="cell "></div><div class="cell done"></div><div class="cell "></div><div class="cell done"></div><div class="cell done"></div><div class="cell half"></div><div class="cell "></div><div class="cell done"></div><div class="cell "></div>
+      <div class="cell off"></div><div class="cell "></div><div class="cell "></div><div class="cell done"></div><div class="cell done"></div><div class="cell "></div><div class="cell "></div><div class="cell done"></div><div class="cell done"></div><div class="cell half"></div><div class="cell done"></div><div class="cell "></div><div class="cell done"></div>
+      <div class="cell off"></div><div class="cell "></div><div class="cell done"></div><div class="cell "></div><div class="cell "></div><div class="cell "></div><div class="cell done"></div><div class="cell done"></div><div class="cell done"></div><div class="cell half"></div><div class="cell "></div><div class="cell done"></div><div class="cell "></div>
+      <div class="cell off"></div><div class="cell done"></div><div class="cell "></div><div class="cell "></div><div class="cell "></div><div class="cell done"></div><div class="cell "></div><div class="cell done"></div><div class="cell done"></div><div class="cell half"></div><div class="cell done"></div><div class="cell "></div><div class="cell done"></div>
+      <div class="cell off"></div><div class="cell "></div><div class="cell "></div><div class="cell "></div><div class="cell done"></div><div class="cell "></div><div class="cell "></div><div class="cell done"></div><div class="cell done"></div><div class="cell half"></div><div class="cell "></div><div class="cell done"></div><div class="cell "></div>
+      <div class="cell off"></div><div class="cell off"></div><div class="cell off"></div><div class="cell "></div><div class="cell "></div><div class="cell "></div><div class="cell done"></div><div class="cell done"></div><div class="cell done"></div><div class="cell half"></div><div class="cell done"></div><div class="cell "></div><div class="cell"></div>
+    </div>
+    <button class="more">كل الأشهر</button>
+  </div>
+
+  <div class="sect">
+    <div class="st">آخر ٧ أيام</div>
+    <div class="days">
+      <div class="day"><span class="mk on">✓</span><span class="nm">اليوم</span><span class="st2">مكتمل</span></div>
+      <div class="day"><span class="mk on">✓</span><span class="nm">أمس</span><span class="st2">مكتمل</span></div>
+      <div class="day"><span class="mk miss">✕</span><span class="nm">الأربعاء ٣٠ ديسمبر</span><span class="st2">غير مكتمل</span></div>
+      <div class="day"><span class="mk on">✓</span><span class="nm">الثلاثاء ٢٩ ديسمبر</span><span class="st2">مكتمل</span></div>
+      <div class="day"><span class="mk on">✓</span><span class="nm">الاثنين ٢٨ ديسمبر</span><span class="st2">مكتمل</span></div>
+      <div class="day"><span class="mk miss">✕</span><span class="nm">الأحد ٢٧ ديسمبر</span><span class="st2">غير مكتمل</span></div>
+      <div class="day"><span class="mk on">✓</span><span class="nm">السبت ٢٦ ديسمبر</span><span class="st2">مكتمل</span></div>
+    </div>
+  </div>
+
+  <div class="note">
+    <div class="st" style="font-family:'Amiri',serif;font-size:15px;font-weight:700;margin-bottom:10px">ملاحظة اليوم</div>
+    <div class="box">كيف كان يومك مع هذه العادة؟</div>
+    <span class="link">كل الملاحظات</span>
+  </div>
+  <div class="foot"></div>
+</div>
+</body>
+</html>
