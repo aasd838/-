@@ -249,19 +249,32 @@ const arDigits = v => String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]
 // The paper scale is five steps. Anything a renderer sets between them is
 // snapped to the nearest step, so one screen cannot drift into a dozen sizes.
 const TYPE_STEPS = [11, 13, 16, 22, 44];
+// One sweep over the screen, in two phases: read every computed size first, then
+// write the ones that need snapping. Interleaving the two forced a style
+// recalculation per element and made this the most expensive step of a render.
 const snapType = root => {
   const host = root || document.body; if (!host || !host.querySelectorAll) return;
   const els = host.querySelectorAll('body *');
+  const hasKeep = !!host.querySelector('[data-keep-type]');
+  const pending = [];
   for (const el of els) {
-    if (el.closest('[data-keep-type]')) continue;
     const tag = el.tagName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'svg' || tag === 'SVG' || tag === 'PATH') continue;
-    if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    // Already snapped by an earlier sweep: the inline size is !important, so its
+    // computed size cannot have changed since. Re-reading it is pure cost.
+    if (el.style.fontSize) continue;
+    let hasText = false;
+    for (let n = el.firstChild; n; n = n.nextSibling) { if (n.nodeType === 3 && n.textContent.trim()) { hasText = true; break; } }
+    if (!hasText) continue;
     const size = parseFloat(getComputedStyle(el).fontSize);
     if (!size) continue;
     let best = TYPE_STEPS[0];
     for (const step of TYPE_STEPS) if (Math.abs(step - size) < Math.abs(best - size)) best = step;
-    if (Math.abs(best - size) > 0.01) el.style.setProperty('font-size', best + 'px', 'important');
+    if (Math.abs(best - size) > 0.01) pending.push([el, best]);
+  }
+  for (const [el, best] of pending) {
+    if (hasKeep && el.closest('[data-keep-type]')) continue;
+    el.style.setProperty('font-size', best + 'px', 'important');
   }
 };
 // What the user typed is shown exactly as typed: the numeral rule belongs to the
@@ -283,14 +296,17 @@ const userStrings = () => {
   for (const k in notes) add(notes[k]);
   return set;
 };
-const localizeDigits = root => {
+const localizeDigits = (root, preset) => {
   const host = root || document.body; if (!host || !host.ownerDocument) return;
-  const mine = userStrings();
+  // One query for "does this screen hold any user text at all" is far cheaper
+  // than an ancestor walk on every text node.
+  const hasUserNodes = !!host.querySelector(USER_TEXT_SELECTOR);
+  const mine = hasUserNodes ? (preset || userStrings()) : null;
   const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, { acceptNode(n) {
     if (!/[0-9%]/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
     const holder = n.parentElement;
-    if (holder && holder.closest && holder.closest(USER_TEXT_SELECTOR)) return NodeFilter.FILTER_REJECT;
-    if (mine.has(n.nodeValue.trim())) return NodeFilter.FILTER_REJECT;
+    if (hasUserNodes && holder && holder.closest && holder.closest(USER_TEXT_SELECTOR)) return NodeFilter.FILTER_REJECT;
+    if (mine && mine.size && mine.has(n.nodeValue.trim())) return NodeFilter.FILTER_REJECT;
     for (let p = holder; p && p !== host.parentElement; p = p.parentElement) {
       const tag = p.tagName;
       if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
