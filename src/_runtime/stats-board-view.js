@@ -104,19 +104,23 @@
     return `<details class="decision-metric" id="${id}"><summary><span class="decision-metric-label">${label}</span><span class="decision-metric-value">${value}</span>${sub?`<span class="decision-metric-sub">${sub}</span>`:''}</summary><p class="decision-metric-def">${def}</p></details>`;
   },
   strengthList() {
+    // The row is a seven-day reading, so it is measured from the same seven
+    // days it draws: no full-history strength walk on every render.
     const habits=(State.habits||[]).filter(h=>!h.archived);
     if (!habits.length) return '';
     const today=DateUtils.format(new Date()), base=DateUtils.parse(today), days=[];
     for (let i=6;i>=0;i--) days.push(DateUtils.format(new Date(base.getTime()-i*86400000)));
     const rows=habits.map(h=>{
-      const s=Habits.calculateStrength(h);
+      let done=0, scheduled=0;
       const dots=days.map(d=>{
         let st='none';
         try { st=Habits.dayState(h,d,true); } catch (e) { st='none'; }
+        if (st!=='none' && st!=='rest') { scheduled++; if (st==='done') done++; }
         const k=st==='done'?'done':st==='rest'?'rest':st==='missed'?'miss':'none';
         return `<i class="paper-dot paper-dot-${k}"></i>`;
       }).join('');
-      return `<li class="paper-strength-row" data-strength-habit="${escapeAttr(h.id)}"><span class="paper-strength-name">${escapeHtml(h.name)}</span><span class="paper-spark" aria-hidden="true">${dots}</span><span class="paper-strength-val"><bdi>${Number.isFinite(s)?this.ar(s)+'%':'—'}</bdi></span></li>`;
+      const pct=scheduled?Math.round(done*100/scheduled):null;
+      return `<li class="paper-strength-row" data-strength-habit="${escapeAttr(h.id)}"><span class="paper-strength-name">${escapeHtml(h.name)}</span><span class="paper-spark" aria-hidden="true">${dots}</span><span class="paper-strength-val"><bdi>${pct===null?'—':this.ar(pct)+'%'}</bdi></span></li>`;
     }).join('');
     return `<section class="paper-strength" aria-labelledby="paperStrengthTitle">
       <h3 id="paperStrengthTitle" class="decision-sub">عاداتك · قوة آخر ٧ أيام</h3>

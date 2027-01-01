@@ -748,9 +748,9 @@ body:has(.modal-overlay.active) #phase1Suggestion { visibility: hidden; }
 #settingsOverlay [hidden] { display:none !important; }
 
 /* Habits Pro: local RTL presentation layer. */
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-6b780da4d225d7effc70-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-6b780da4d225d7effc70-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-6b780da4d225d7effc70-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-55e1d6b44eed61686f14-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-55e1d6b44eed61686f14-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-55e1d6b44eed61686f14-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
 :root{
   --font:'IBM Plex Sans Arabic',system-ui,sans-serif;
   --ui-paper:#f3f5fa;--ui-ink:#14233e;--ui-muted:#405370;--ui-line:#dce3ee;
@@ -1711,7 +1711,7 @@ h1, h2, h3, .modal-title, .decision-sub, .insight-card-title, .habit-name, .list
 .decision-cell-rest { background: repeating-linear-gradient(135deg, #F1EAD8 0 3px, #DCD2BC 3px 4px); }
 .decision-cell-unknown { background: transparent; border: 1px dashed var(--paper-line); }
 .decision-cell-before { background: none; border: 1px dotted rgba(30,58,43,.18); }
-.decision-heat-legend span:nth-child(5), .decision-heat-legend span:nth-child(6) { display: none; }
+
 .decision-na { font-family: var(--font-head); font-size: 18px; color: var(--paper-ink-3); }
 .decision-metric summary { list-style: none; cursor: default; }
 .decision-metric summary::-webkit-details-marker { display: none; }
@@ -1903,3 +1903,13 @@ h1, h2, h3, .modal-title, .decision-sub, .insight-card-title, .habit-name, .list
 .nav-item.active { color: var(--paper-ink); background: none; font-weight: 700; box-shadow: inset 0 -2px 0 var(--paper-clay); }
 .nav-item svg { stroke-width: 1.7; }
 .header { background: var(--paper-bg); border-bottom: 1px solid var(--paper-line); }
+
+/* ---------- «ورق»: أدوات الصف تبقى بنقرة واحدة ---------- */
+.row-controls { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 8px; }
+.row-controls:empty { display: none; }
+.row-controls .chip, .row-controls .check-item {
+  background: transparent; border: 1px solid var(--paper-line); border-radius: 999px;
+  padding: 5px 11px; font-size: 12.5px; color: var(--paper-ink);
+}
+.row-controls .chip.on, .row-controls .check-item.on { background: var(--paper-ink); border-color: var(--paper-ink); color: var(--paper-bg); }
+.row-controls .focus-quant-btn, .row-controls button { background: transparent; border: 1px solid var(--paper-line); color: var(--paper-ink); border-radius: 8px; }
