@@ -5101,7 +5101,7 @@ const UI = {
       const pctText=atMost?(over?'تجاوزت':(typeof v==='number'?'ضمن الحد':'')):(value>target?'+'+(value-target):Math.round(pct)+'%');
       quantHtml = `<div class="quant-progress">
         <div class="quant-progress-header">
-          <span class="quant-progress-value">${value}<span style="color:var(--text-2); font-size:13px; font-weight:500;"> / ${targetText} ${escapeHtml(habit.unit || '')}</span></span>
+          <span class="quant-progress-value">${value}<span style="color:var(--text-2); font-size:13px; font-weight:500;"> / ${targetText} <bdi data-user-text>${escapeHtml(habit.unit || '')}</bdi></span></span>
           <span class="quant-progress-target">${pctText}</span>
         </div>
         <div class="quant-progress-bar"><div class="quant-progress-fill" style="width:${pct}%${over ? ';background:var(--danger)' : ''}"></div></div>
@@ -5109,7 +5109,7 @@ const UI = {
           ${Habits.quickAdds(habit).map(n => `<button type="button" class="chip" data-action="quant-add" data-delta="${n}" data-habit-id="${habit.id}">+${n}</button>`).join('')}
           <select class="quant-select" data-habit-id="${habit.id}" aria-label="سجّل كمية">
             <option value="">سجّل كمية…</option>
-            ${Habits.quantOptions(habit).map(n => `<option value="${n}">${n} ${escapeHtml(habit.unit || '')}</option>`).join('')}
+            ${Habits.quantOptions(habit).map(n => `<option value="${n}">${n} <span data-user-text>${escapeHtml(habit.unit || '')}</span></option>`).join('')}
           </select>
         </div>
         ${this.timerHtml(habit)}
