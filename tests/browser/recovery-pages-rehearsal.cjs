@@ -25,7 +25,7 @@ const ok = (name, condition, note = '') => {
 
 function migratedV7() {
   const habits = [{id: 'h1', name: 'قراءة', hType: 'normal', createdAt: 1798000000000, items: [{id: 'i1', name: 'صفحة'}], checks: {'2026-12-20': ['i1']}, completions: {'2026-12-20': 'completed', '2026-12-21': 'completed'}, schedule: {type: 'daily'}, domain: 'study', minutes: 20}];
-  return JSON.stringify({schemaVersion: 7, habits, unlockedAchievements: [], moods: {}, reviews: {}, dayNotes: {'2026-12-20': 'ملاحظة'}, archive: [], domains: [], deleted: []});
+  return JSON.stringify({schemaVersion: 9, habits, unlockedAchievements: [], moods: {}, reviews: {}, dayNotes: {'2026-12-20': 'ملاحظة'}, archive: [], domains: [], deleted: []});
 }
 
 async function run(browser, name) {
@@ -93,7 +93,7 @@ async function run(browser, name) {
     ok(`${name} P4 the recovery panel is there after the update`, await p.locator('#recoveryPanel').count() === 1, '');
     ok(`${name} P4 the v7 core is still byte-identical`, await p.evaluate(k => localStorage.getItem(k), CORE) === v7, '');
     const held = await p.evaluate(k => localStorage.getItem(k), NEWER);
-    ok(`${name} P4 the whole payload is retained before anything is written`, Boolean(held) && JSON.parse(held).core.schemaVersion === 7 && JSON.parse(held).core.habits.length === 1, '');
+    ok(`${name} P4 the whole payload is retained before anything is written`, Boolean(held) && JSON.parse(held).core.schemaVersion === 9 && JSON.parse(held).core.habits.length === 1, '');
     ok(`${name} P4 the installed 1.0.30 assets still resolve through the new worker`, await p.evaluate(async asset => (await fetch(`./${asset}`, {cache: 'no-store'})).status, `${OLD}-styles.css`) === 200, '');
     ok(`${name} P5 no page errors through the update`, errors.length === 0, errors.slice(0, 2).join(' | '));
     await ctx.close();

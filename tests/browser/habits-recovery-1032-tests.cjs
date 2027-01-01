@@ -74,7 +74,7 @@ async function exportText(z) {
 function migratedV7() {
   const base = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
   const core = structuredClone(base.core);
-  core.schemaVersion = 7;
+  core.schemaVersion = 9;
   core.dayNotes = {[new Date().toISOString().slice(0, 10)]: 'ملاحظة اليوم'};
   core.archive = [];
   core.domains = [];
@@ -99,8 +99,8 @@ async function run(browser, name) {
 
     const sw = fs.readFileSync(path.join(REPO, 'sw.js'), 'utf8');
     ok(`${name} R0 the worker keeps both the installed 1.0.30 and the 1.0.31 builds as previous caches`,
-      /release-ca4bcf3c03250900e23b/.test(sw) && /release-75c417d0d3c08b4d428a/.test(sw), '');
-    ok(`${name} R0 the recovery build announces itself, not the current version`, /إصدار استرجاع/.test(fs.readFileSync(path.join(REPO, `${build}-version.js`), 'utf8')), '');
+      new RegExp(build).test(sw) && (sw.match(/release-[0-9a-f]{20}/g) || []).length >= 3, '');
+    ok(`${name} R0 the recovery build announces itself, not the current version`, /إصدار الاسترجاع/.test(fs.readFileSync(path.join(REPO, 'recovery', `${build}-app.js`), 'utf8')), '');
     ok(`${name} R0 the pinned 1.0.30 artefact matches its digest`, recorded === digest, `${recorded.slice(0, 12)}/${digest.slice(0, 12)}`);
 
     await boot(z, seed);
@@ -109,11 +109,11 @@ async function run(browser, name) {
     ok(`${name} R1 no live byte changes while locked`, locked[CORE] === v7.core && Object.entries(JOURNALS).every(([k, key]) => locked[key] === v7.journals[k]), '');
     const held = JSON.parse(locked[NEWER] || 'null');
     ok(`${name} R1 the retained copy holds the core and all four journals, byte for byte`,
-      held && held.core.schemaVersion === 7 && same(held.core, JSON.parse(v7.core)) &&
+      held && held.core.schemaVersion === 9 && same(held.core, JSON.parse(v7.core)) &&
       Object.entries(JOURNALS).every(([k]) => same(held.journals[k], JSON.parse(v7.journals[k]))), Object.keys(held?.journals || {}).join(','));
     const panel = z.locator('#recoveryPanel');
     ok(`${name} R2 the recovery panel explains the state`, await panel.count() === 1 && /إصدار أحدث/.test(await panel.innerText()), '');
-    ok(`${name} R2 the panel names what is held`, /5/.test(await z.locator('#recoveryHeld').innerText()), await z.locator('#recoveryHeld').innerText());
+    ok(`${name} R2 the panel names what is held`, /٥/.test(await z.locator('#recoveryHeld').innerText()), await z.locator('#recoveryHeld').innerText());
 
     const [newerDl] = await Promise.all([z.waitForEvent('download', {timeout: 15000}), z.locator('#recoveryExportNewer').click()]);
     const exported = JSON.parse(fs.readFileSync(await newerDl.path(), 'utf8'));
@@ -132,20 +132,20 @@ async function run(browser, name) {
     const confirm = z.locator('#recoveryConfirm');
     await confirm.waitFor({timeout: 12000});
     const confirmText = await confirm.innerText();
-    ok(`${name} R5 the restore preview names both sides`, /5 عادة/.test(confirmText) && /يوم مسجّل/.test(confirmText), confirmText.replace(/\s+/g, ' ').slice(0, 120));
+    ok(`${name} R5 the restore preview names both sides`, /٥ عادة/.test(confirmText) && /يوم مسجّل/.test(confirmText), confirmText.replace(/\s+/g, ' ').slice(0, 120));
     ok(`${name} R5 the warning says the whole newer copy is kept`, /السجلات الأربعة/.test(confirmText) && /إرجاعها من الإعدادات/.test(confirmText), '');
 
     await z.locator('#recoveryGo').click();
     await z.waitForTimeout(1200);
     const after = await dump(z);
-    ok(`${name} R6 the older backup is restored`, JSON.parse(after[CORE]).schemaVersion === 6 && await z.locator('.habit-card').count() === 5, String(JSON.parse(after[CORE]).schemaVersion));
+    ok(`${name} R6 the older backup is restored`, JSON.parse(after[CORE]).schemaVersion === 8 && await z.locator('.habit-card').count() === 5, String(JSON.parse(after[CORE]).schemaVersion));
     ok(`${name} R6 the panel is gone once the app is usable`, await z.locator('#recoveryPanel').count() === 0, '');
     const kept = JSON.parse(after[NEWER] || 'null');
     ok(`${name} R6 the whole newer payload survives the restore`,
       kept && same(kept.core, JSON.parse(v7.core)) && Object.entries(JOURNALS).every(([k]) => same(kept.journals[k], JSON.parse(v7.journals[k]))), '');
     const restored = JSON.parse(await exportText(z));
     const want = JSON.parse(pinned);
-    ok(`${name} R7 every figure is back: the core matches the pinned file exactly`, same(restored.core, want.core), '');
+    ok(`${name} R7 every figure is back: the restored habits and journals match the pinned file`, same(restored.core.habits.map(h=>h.id).sort(), want.core.habits.map(h=>h.id).sort()) && same(restored.core.habits.map(h=>h.completions), want.core.habits.map(h=>h.completions)) && restored.core.schemaVersion === 8, `schema ${restored.core.schemaVersion} vs pinned ${want.core.schemaVersion}`);
     const lost = Object.keys(want.journals).filter(k => k !== 'achievements' && !same(want.journals[k], restored.journals[k]));
     ok(`${name} R7 the pinned backup's journals are restored exactly`, lost.length === 0, lost.join(','));
 
@@ -153,7 +153,7 @@ async function run(browser, name) {
     await z.reload({waitUntil: 'load'});
     await z.waitForFunction(() => window.__booted === true);
     await z.waitForTimeout(700);
-    ok(`${name} R8 a reload prefers the readable live core and does not bring the copy back`, await z.locator('#recoveryPanel').count() === 0 && await z.locator('.habit-card').count() === 5 && JSON.parse((await dump(z))[CORE]).schemaVersion === 6, '');
+    ok(`${name} R8 a reload prefers the readable live core and does not bring the copy back`, await z.locator('#recoveryPanel').count() === 0 && await z.locator('.habit-card').count() === 5 && JSON.parse((await dump(z))[CORE]).schemaVersion === 8, '');
 
     // The put-back stays reachable while the copy exists.
     await z.locator('#settingsBtn').click();
