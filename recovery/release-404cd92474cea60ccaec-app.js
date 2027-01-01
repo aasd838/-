@@ -31,6 +31,8 @@ const COLORS = [
 const WEEKDAY_LABELS = ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'];
 // ترتيب العرض: الأسبوع عندك يبدأ السبت (القيم هي getDay: الأحد 0 إلى السبت 6)
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
+const arabicDigits = v => String(v).replace(/[0-9]/g, x => '٠١٢٣٤٥٦٧٨٩'[x]);
+const arabicTimeLabel = t => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(t || ''); if (!m) return ''; const h = Number(m[1]); return `${arabicDigits((h % 12) || 12)}:${arabicDigits(m[2])} ${h < 12 ? 'ص' : 'م'}`; };
 // UI-only count forms. Read-only display, not used by scheduling or analytics.
 const UI_COUNTS = {
   day:['يوم','يومان','يومين','أيام','يوماً'], week:['أسبوع','أسبوعان','أسبوعين','أسابيع','أسبوعاً'], habit:['عادة','عادتان','عادتين','عادات','عادةً'],
@@ -6135,7 +6137,7 @@ const UI = {
     });
     this.el('weeklyOptions').style.display = State.formDraft.scheduleType === 'weekly' ? 'block' : 'none';
     this.el('frequencyOptions').style.display = State.formDraft.scheduleType === 'frequency' ? 'block' : 'none';
-    this.el('weekdayGrid').innerHTML = WEEK_ORDER.map(idx => `<button type="button" class="weekday-btn ${State.formDraft.weeklyDays.includes(idx) ? 'selected' : ''}" data-day="${idx}">${WEEKDAY_FULL[idx].replace(/^ال/, '')}</button>`).join('');
+    this.el('weekdayGrid').innerHTML = [0,1,2,3,4,5,6].map(idx => { const on = State.formDraft.weeklyDays.includes(idx); return `<button type="button" class="weekday-btn ${on ? 'selected' : ''}" data-day="${idx}" aria-pressed="${on}"><span class="weekday-dot" aria-hidden="true"></span><span class="weekday-name">${WEEKDAY_FULL[idx].replace(/^ال/, '')}</span></button>`; }).join('');
     this.el('freqValue').textContent = State.formDraft.frequency;
     this.el('targetMinus').disabled = State.formDraft.target <= 1;
     const dr = State.formDraft;
@@ -6189,10 +6191,15 @@ const UI = {
       monthdays:d.monthDays.length?`${d.monthDays.length} من أيام الشهر`:'لم تُحدّد الأيام'};
     this.el('editorFrequencySummary').textContent=schedule[d.scheduleType] || '';
     const items=String(d.itemsText || '').split('\n').filter(v=>v.trim()).length;
-    this.el('editorItemsSummary').textContent=items?`البنود (${items})`:'أضف بنوداً';
+    this.el('editorItemsSummary').textContent=items?`${arabicDigits(items)} بنود`:'لا بنود';
+    const afterHabit=d.after?Habits.getById(d.after):null;
+    const stackFirst=String(d.stack||'').split('\n').map(v=>v.trim()).filter(Boolean)[0]||'';
+    const startParts=[afterHabit?afterHabit.name:'',stackFirst].filter(Boolean);
+    const startEl=this.el('editorStartSummary');
+    if(startEl) startEl.textContent=startParts.length?startParts.join(' · '):'اختياري';
     const note=this.el('editorFirstReminderNote');
-    note.hidden=!times.length; note.textContent=windowed?'أول النافذة':'أول وقت محفوظ';
-    this.el('editorFirstReminder').textContent=times[0] || 'بدون تذكير';
+    note.hidden=true; note.textContent=windowed?'أول النافذة':'أول وقت محفوظ';
+    this.el('editorFirstReminder').textContent=times[0] ? (arabicTimeLabel(times[0])||times[0]) : 'بدون تذكير';
     this.el('editorReminderManage').textContent=`إدارة التذكيرات (${times.length})`;
     this.paintEditorPreview(schedule[d.scheduleType] || '');
   },
@@ -6200,14 +6207,15 @@ const UI = {
     const d = State.formDraft || {};
     const name = this.el('editorPreviewName'), meta = this.el('editorPreviewMeta'), dot = this.el('editorPreviewDot');
     if (!name || !meta) return;
-    const types = { normal: 'عادية', quant: 'كمية', negative: 'سلبية', window: 'نافذة زمنية' };
-    const minutes = Number(d.minutes);
+    const days = (Array.isArray(d.weeklyDays) ? [...d.weeklyDays] : []).filter(i => Number.isInteger(i) && i >= 0 && i <= 6).sort((a, b) => a - b);
+    const dayText = days.map(i => WEEKDAY_FULL[i].replace(/^ال/, '')).join('، ');
     const parts = [];
-    if (scheduleText) parts.push(scheduleText);
-    if (types[d.hType]) parts.push(types[d.hType]);
-    if (Number.isFinite(minutes) && minutes > 0) parts.push(`${d.minutes} دقيقة`);
-    const rem = (Array.isArray(d.reminders) ? [...d.reminders].sort() : [])[0];
-    if (rem) parts.push(rem);
+    const line = (d.scheduleType === 'weekly' && dayText) ? dayText : scheduleText;
+    if (line) parts.push(line);
+    const windowed = d.hType === 'window' && d.windowReminder && d.windowFrom;
+    const times = (windowed ? [d.windowFrom] : (Array.isArray(d.reminders) ? [...d.reminders] : [])).filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)).sort();
+    const firstTime = times.length ? arabicTimeLabel(times[0]) : '';
+    if (firstTime) parts.push(firstTime);
     name.textContent = String(d.name || '').trim() || 'عادة جديدة';
     meta.textContent = parts.join(' · ');
     if (dot) dot.style.background = d.color || 'var(--paper-clay)';
@@ -6220,10 +6228,11 @@ const UI = {
         const day = DateUtils.addDays(base, i);
         let ok = false;
         try { ok = Habits.isScheduled(probe, day); } catch (_) { ok = false; }
-        if (ok) out.push(DateUtils.formatArabic(day).replace(/،.*$/, ''));
+        if (ok) out.push(day);
       }
-      nextEl.textContent = out.length ? `المواعيد الجاية: ${out.join('، ')}` : '';
-      nextEl.hidden = !out.length;
+      const labels = out.map((day, i) => `${WEEKDAY_FULL[day.getDay()]} ${arabicDigits(day.getDate())}${i === 0 ? ' ' + MONTHS[day.getMonth()] : ''}`);
+      nextEl.textContent = labels.length ? `المواعيد الجاية: ${labels.join(' · ')}` : '';
+      nextEl.hidden = !labels.length;
     }
   },
   updateBridgePreview() {
@@ -9977,7 +9986,8 @@ const Events = {
     this.on('click', '#habitTypeSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.hType = e.target.dataset.htype; UI.renderEditor(); });
     this.on('click', '#scheduleSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.scheduleType = e.target.dataset.type; UI.renderEditor(); });
     this.on('click', '#weekdayGrid .weekday-btn', (e) => {
-      const day = parseInt(e.target.dataset.day, 10);
+      const btn = e.target.closest('.weekday-btn'); if (!btn) return;
+      const day = parseInt(btn.dataset.day, 10); if (!Number.isInteger(day)) return;
       const arr = State.formDraft.weeklyDays;
       const idx = arr.indexOf(day);
       if (idx >= 0) arr.splice(idx, 1); else arr.push(day);

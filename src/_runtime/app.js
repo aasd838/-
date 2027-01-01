@@ -31,6 +31,8 @@ const COLORS = [
 const WEEKDAY_LABELS = ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'];
 // ترتيب العرض: الأسبوع عندك يبدأ السبت (القيم هي getDay: الأحد 0 إلى السبت 6)
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
+const arabicDigits = v => String(v).replace(/[0-9]/g, x => '٠١٢٣٤٥٦٧٨٩'[x]);
+const arabicTimeLabel = t => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(t || ''); if (!m) return ''; const h = Number(m[1]); return `${arabicDigits((h % 12) || 12)}:${arabicDigits(m[2])} ${h < 12 ? 'ص' : 'م'}`; };
 // @@INLINE:display-counts.js@@
 const VI_ICONS={'leaf': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c-9 0-15 5-15 11 0 3 2 5 5 5 6 0 11-6 10-16ZM4 21l11-11"/></svg>', 'shield': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-5-3-8-6-8-12V5l8-3 8 3v5c0 6-3 9-8 12Z"/><path d="M12 7v9m-4-7 8 5m0-5-8 5"/></svg>', 'strength': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 15 6-5 4 3 8-8m-5 0h5v5M3 20h18"/></svg>', 'book': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1m0-14c3-2 6-2 9-1v14c-3-1-6-1-9 1Zm0 0v14"/></svg>', 'drop': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z"/><path d="M9 16a3 3 0 0 0 3 3"/></svg>', 'wave': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13c3 0 3-4 6-4s3 4 6 4 3-4 6-4h2M2 18c3 0 3-4 6-4s3 4 6 4 3-4 6-4h2"/></svg>', 'clock': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>', 'steps': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h5v-5h5v-5h5V5h2M4 15h1m4-5h1m4-5h1"/></svg>', 'check': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>', 'medal': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="m7 10-3-6h5l3 5m5 1 3-6h-5l-3 5m-2 6 1 1 3-3"/></svg>', 'diamond': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8l4 5-8 10-8-10Zm-4 5h16m-11 0 3 10 3-10m-7-5 1 5m7-5-1 5"/></svg>', 'flame': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg>'};
 const viHabitCount=n=>[null,null,null,'ثلاث عادات','أربع عادات','خمس عادات','ست عادات','سبع عادات','ثماني عادات','تسع عادات','عشر عادات'][n] || uiCount(n,'habit');
@@ -5956,7 +5958,7 @@ const UI = {
     });
     this.el('weeklyOptions').style.display = State.formDraft.scheduleType === 'weekly' ? 'block' : 'none';
     this.el('frequencyOptions').style.display = State.formDraft.scheduleType === 'frequency' ? 'block' : 'none';
-    this.el('weekdayGrid').innerHTML = WEEK_ORDER.map(idx => `<button type="button" class="weekday-btn ${State.formDraft.weeklyDays.includes(idx) ? 'selected' : ''}" data-day="${idx}">${WEEKDAY_FULL[idx].replace(/^ال/, '')}</button>`).join('');
+    this.el('weekdayGrid').innerHTML = [0,1,2,3,4,5,6].map(idx => { const on = State.formDraft.weeklyDays.includes(idx); return `<button type="button" class="weekday-btn ${on ? 'selected' : ''}" data-day="${idx}" aria-pressed="${on}"><span class="weekday-dot" aria-hidden="true"></span><span class="weekday-name">${WEEKDAY_FULL[idx].replace(/^ال/, '')}</span></button>`; }).join('');
     this.el('freqValue').textContent = State.formDraft.frequency;
     this.el('targetMinus').disabled = State.formDraft.target <= 1;
     const dr = State.formDraft;
@@ -6010,10 +6012,15 @@ const UI = {
       monthdays:d.monthDays.length?`${d.monthDays.length} من أيام الشهر`:'لم تُحدّد الأيام'};
     this.el('editorFrequencySummary').textContent=schedule[d.scheduleType] || '';
     const items=String(d.itemsText || '').split('\n').filter(v=>v.trim()).length;
-    this.el('editorItemsSummary').textContent=items?`البنود (${items})`:'أضف بنوداً';
+    this.el('editorItemsSummary').textContent=items?`${arabicDigits(items)} بنود`:'لا بنود';
+    const afterHabit=d.after?Habits.getById(d.after):null;
+    const stackFirst=String(d.stack||'').split('\n').map(v=>v.trim()).filter(Boolean)[0]||'';
+    const startParts=[afterHabit?afterHabit.name:'',stackFirst].filter(Boolean);
+    const startEl=this.el('editorStartSummary');
+    if(startEl) startEl.textContent=startParts.length?startParts.join(' · '):'اختياري';
     const note=this.el('editorFirstReminderNote');
-    note.hidden=!times.length; note.textContent=windowed?'أول النافذة':'أول وقت محفوظ';
-    this.el('editorFirstReminder').textContent=times[0] || 'بدون تذكير';
+    note.hidden=true; note.textContent=windowed?'أول النافذة':'أول وقت محفوظ';
+    this.el('editorFirstReminder').textContent=times[0] ? (arabicTimeLabel(times[0])||times[0]) : 'بدون تذكير';
     this.el('editorReminderManage').textContent=`إدارة التذكيرات (${times.length})`;
     this.paintEditorPreview(schedule[d.scheduleType] || '');
   },
@@ -6021,14 +6028,15 @@ const UI = {
     const d = State.formDraft || {};
     const name = this.el('editorPreviewName'), meta = this.el('editorPreviewMeta'), dot = this.el('editorPreviewDot');
     if (!name || !meta) return;
-    const types = { normal: 'عادية', quant: 'كمية', negative: 'سلبية', window: 'نافذة زمنية' };
-    const minutes = Number(d.minutes);
+    const days = (Array.isArray(d.weeklyDays) ? [...d.weeklyDays] : []).filter(i => Number.isInteger(i) && i >= 0 && i <= 6).sort((a, b) => a - b);
+    const dayText = days.map(i => WEEKDAY_FULL[i].replace(/^ال/, '')).join('، ');
     const parts = [];
-    if (scheduleText) parts.push(scheduleText);
-    if (types[d.hType]) parts.push(types[d.hType]);
-    if (Number.isFinite(minutes) && minutes > 0) parts.push(`${d.minutes} دقيقة`);
-    const rem = (Array.isArray(d.reminders) ? [...d.reminders].sort() : [])[0];
-    if (rem) parts.push(rem);
+    const line = (d.scheduleType === 'weekly' && dayText) ? dayText : scheduleText;
+    if (line) parts.push(line);
+    const windowed = d.hType === 'window' && d.windowReminder && d.windowFrom;
+    const times = (windowed ? [d.windowFrom] : (Array.isArray(d.reminders) ? [...d.reminders] : [])).filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)).sort();
+    const firstTime = times.length ? arabicTimeLabel(times[0]) : '';
+    if (firstTime) parts.push(firstTime);
     name.textContent = String(d.name || '').trim() || 'عادة جديدة';
     meta.textContent = parts.join(' · ');
     if (dot) dot.style.background = d.color || 'var(--paper-clay)';
@@ -6041,10 +6049,11 @@ const UI = {
         const day = DateUtils.addDays(base, i);
         let ok = false;
         try { ok = Habits.isScheduled(probe, day); } catch (_) { ok = false; }
-        if (ok) out.push(DateUtils.formatArabic(day).replace(/،.*$/, ''));
+        if (ok) out.push(day);
       }
-      nextEl.textContent = out.length ? `المواعيد الجاية: ${out.join('، ')}` : '';
-      nextEl.hidden = !out.length;
+      const labels = out.map((day, i) => `${WEEKDAY_FULL[day.getDay()]} ${arabicDigits(day.getDate())}${i === 0 ? ' ' + MONTHS[day.getMonth()] : ''}`);
+      nextEl.textContent = labels.length ? `المواعيد الجاية: ${labels.join(' · ')}` : '';
+      nextEl.hidden = !labels.length;
     }
   },
   updateBridgePreview() {
@@ -7536,7 +7545,8 @@ const Events = {
     this.on('click', '#habitTypeSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.hType = e.target.dataset.htype; UI.renderEditor(); });
     this.on('click', '#scheduleSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.scheduleType = e.target.dataset.type; UI.renderEditor(); });
     this.on('click', '#weekdayGrid .weekday-btn', (e) => {
-      const day = parseInt(e.target.dataset.day, 10);
+      const btn = e.target.closest('.weekday-btn'); if (!btn) return;
+      const day = parseInt(btn.dataset.day, 10); if (!Number.isInteger(day)) return;
       const arr = State.formDraft.weeklyDays;
       const idx = arr.indexOf(day);
       if (idx >= 0) arr.splice(idx, 1); else arr.push(day);
