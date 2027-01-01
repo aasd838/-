@@ -6455,7 +6455,8 @@ const UI = {
     if (h.tiny) rows.push(`<div class="plan-row"><b>نسخة الدقيقتين:</b> <bdi data-user-text>${escapeHtml(h.tiny)}</bdi></div>`);
     if (deps.length) rows.push(`<div class="plan-row"><b>تليها:</b> ${deps.map(d => escapeHtml(d.name)).join('، ')}</div>`);
     el.innerHTML = rows.join('');
-    el.style.display = rows.length ? '' : 'none';
+    el.style.display = 'none';
+    const row = this.el('detailPlanRow'); if (row) { row.hidden = !rows.length; row.setAttribute('aria-expanded','false'); }
   },
   renderPauseBtn(h) {
     const b = this.el('detailPause'); if (!b) return;

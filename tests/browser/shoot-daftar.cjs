@@ -21,6 +21,10 @@ const day=n=>new Date(Date.parse('2027-01-01T00:00:00Z')+n*86400000).toISOString
    if(k%3!==0) habits[1].completions[day(k)]='completed';
    if(wd===5) habits[3].completions[day(k)]='completed';
  }
+ habits[0].identity='أقرأ كل يوم';
+ habits[0].stack='٢٠ صفحة بعد الفجر';
+ habits[0].tiny='صفحة واحدة';
+ habits[0].reminders=['06:30'];
  habits[0].items=[{id:'i1',name:'ورد القرآن'},{id:'i2',name:'قراءة ٢٠ صفحة'},{id:'i3',name:'ملاحظة الفوائد'}];
  habits[0].checks={};habits[0].checks[day(-1)]=['i1','i2'];habits[0].checks[day(-2)]=['i1','i2','i3'];
  const life={};habits.forEach((h,i)=>{ if(i===5) return; life[h.id]={born:h.createdAt,schedules:[{from:'2026-10-20',value:h.schedule}]}; });
@@ -37,6 +41,7 @@ const day=n=>new Date(Date.parse('2027-01-01T00:00:00Z')+n*86400000).toISOString
  await p.waitForTimeout(300);
  const sel=await p.evaluate(()=>({label:document.querySelector('#detailDayLabel').textContent,state:document.querySelector('#detailDayState').textContent,back:!document.querySelector('#detailBackToday').hidden,ticks:[...document.querySelectorAll('#detailItems .check-item')].map(b=>b.getAttribute('aria-pressed')),note:document.querySelector('#journalInput').hidden,ro:document.querySelector('#detailNoteRead').hidden}));
  console.log('selected',JSON.stringify(sel),'rows',rows);
+ await p.screenshot({path:'/downloads/daftar-pastday.png',animations:'disabled'});
  await p.locator('#detailBackToday').click(); await p.waitForTimeout(250);
  const back=await p.evaluate(()=>({label:document.querySelector('#detailDayLabel').textContent,noteVisible:!document.querySelector('#journalInput').hidden}));
  console.log('back',JSON.stringify(back));
