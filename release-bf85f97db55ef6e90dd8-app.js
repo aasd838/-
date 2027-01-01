@@ -8715,8 +8715,8 @@ const StatsPanel = {
     container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><details class="stats-more" data-stats-more><summary><span>المزيد</span><span class="stats-more-hint">الأنماط والمنهجية</span></summary><div class="decision-patterns-slot"></div><div class="decision-fields-slot"></div></details><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
     this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-habits-slot'),container.querySelector('.decision-patterns-slot'),container.querySelector('.decision-fields-slot'),container.querySelector('.decision-detail-card'));
     if (focus) container.querySelector(focus)?.focus({preventScroll:true});
-    localizeDigits(container);
-    snapType(container);
+    // The observer sweeps this render in the same microtask, so a second pass
+    // over the container only repeated the same work on the same nodes.
   },
   paint(summary,weekly,habits,patterns,fields,detail) {
     const model=this.get(), o=this.cache.overview;
