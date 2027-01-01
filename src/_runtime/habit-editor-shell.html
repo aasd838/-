@@ -36,16 +36,22 @@
       </div>
     </div>
     <div class="modal-section">
-      <label class="modal-label" for="habitDomainSelect">المجال — اختياري</label>
+      <div class="editor-two-col">
+      <div class="editor-col">
+      <label class="modal-label" for="habitDomainSelect">المجال</label>
       <select class="text-input" id="habitDomainSelect" aria-describedby="habitDomainHint"></select>
       <div class="chip-row" id="habitDomainCustomRow" hidden>
         <input type="text" class="text-input" id="habitDomainCustom" maxlength="20" placeholder="اكتب اسم المجال، مثل: صحة نفسية">
         <button type="button" class="chip" id="habitDomainAdd">أضف</button>
       </div>
       <div class="field-hint" id="habitDomainHint">المجال يجمع العادات في الإحصائيات: أين أنت قوي وأين تتعثر.</div>
-      <label class="modal-label spaced-label" for="habitMinutesInput">المدة المقدرة بالدقائق — اختياري</label>
+      </div>
+      <div class="editor-col">
+      <label class="modal-label spaced-label" for="habitMinutesInput">المدة</label>
       <input type="number" class="text-input" id="habitMinutesInput" min="1" max="600" step="5" inputmode="numeric" placeholder="مثال: ٢٠">
       <div class="field-hint">تُستخدم في «الوقت المستثمر» بالإحصائيات. اتركها فارغة إن لم تكن المدة معروفة.</div>
+      </div>
+      </div>
     </div>
     <details id="frequencyDisclosure" class="modal-advanced editor-primary-row">
       <summary><span>التكرار</span><span id="editorFrequencySummary" class="editor-row-value"></span></summary>

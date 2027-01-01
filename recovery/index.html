@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-6a18b41ef1ae4f6a45b1">
+<html lang="ar" dir="rtl" data-release-build="release-5e12b9ffaa42f6565431">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء عادات ثابتة">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-6a18b41ef1ae4f6a45b1-manifest.webmanifest">
-<link rel="icon" href="release-6a18b41ef1ae4f6a45b1-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-6a18b41ef1ae4f6a45b1-icon-180.png">
-<link rel="stylesheet" href="release-6a18b41ef1ae4f6a45b1-styles.css">
+<link rel="manifest" href="release-5e12b9ffaa42f6565431-manifest.webmanifest">
+<link rel="icon" href="release-5e12b9ffaa42f6565431-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-5e12b9ffaa42f6565431-icon-180.png">
+<link rel="stylesheet" href="release-5e12b9ffaa42f6565431-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -164,16 +164,22 @@
       </div>
     </div>
     <div class="modal-section">
-      <label class="modal-label" for="habitDomainSelect">المجال — اختياري</label>
+      <div class="editor-two-col">
+      <div class="editor-col">
+      <label class="modal-label" for="habitDomainSelect">المجال</label>
       <select class="text-input" id="habitDomainSelect" aria-describedby="habitDomainHint"></select>
       <div class="chip-row" id="habitDomainCustomRow" hidden>
         <input type="text" class="text-input" id="habitDomainCustom" maxlength="20" placeholder="اكتب اسم المجال، مثل: صحة نفسية">
         <button type="button" class="chip" id="habitDomainAdd">أضف</button>
       </div>
       <div class="field-hint" id="habitDomainHint">المجال يجمع العادات في الإحصائيات: أين أنت قوي وأين تتعثر.</div>
-      <label class="modal-label spaced-label" for="habitMinutesInput">المدة المقدرة بالدقائق — اختياري</label>
+      </div>
+      <div class="editor-col">
+      <label class="modal-label spaced-label" for="habitMinutesInput">المدة</label>
       <input type="number" class="text-input" id="habitMinutesInput" min="1" max="600" step="5" inputmode="numeric" placeholder="مثال: ٢٠">
       <div class="field-hint">تُستخدم في «الوقت المستثمر» بالإحصائيات. اتركها فارغة إن لم تكن المدة معروفة.</div>
+      </div>
+      </div>
     </div>
     <details id="frequencyDisclosure" class="modal-advanced editor-primary-row">
       <summary><span>التكرار</span><span id="editorFrequencySummary" class="editor-row-value"></span></summary>
@@ -681,12 +687,12 @@
     </section>
   </div>
 </dialog>
-<script src="release-6a18b41ef1ae4f6a45b1-phase1.js"></script>
-<script src="release-6a18b41ef1ae4f6a45b1-sync-client.js"></script>
-<script src="release-6a18b41ef1ae4f6a45b1-app.js"></script>
-<script src="release-6a18b41ef1ae4f6a45b1-qr.js"></script>
-<script src="release-6a18b41ef1ae4f6a45b1-version.js"></script>
-<script src="release-6a18b41ef1ae4f6a45b1-push.js"></script>
-<script src="release-6a18b41ef1ae4f6a45b1-boot.js"></script>
+<script src="release-5e12b9ffaa42f6565431-phase1.js"></script>
+<script src="release-5e12b9ffaa42f6565431-sync-client.js"></script>
+<script src="release-5e12b9ffaa42f6565431-app.js"></script>
+<script src="release-5e12b9ffaa42f6565431-qr.js"></script>
+<script src="release-5e12b9ffaa42f6565431-version.js"></script>
+<script src="release-5e12b9ffaa42f6565431-push.js"></script>
+<script src="release-5e12b9ffaa42f6565431-boot.js"></script>
 </body>
 </html>

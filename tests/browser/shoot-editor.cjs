@@ -18,7 +18,8 @@ const pin=JSON.parse(fs.readFileSync(repo+'/tests/_pins/runtime-1.0.36-paper.jso
  await p.evaluate(()=>HabitsApp.UI.openEditor(null));
  await p.waitForTimeout(600);
  await p.evaluate(()=>{const el=document.querySelector('#habitNameInput');el.value='قراءة ٢٠ دقيقة';el.dispatchEvent(new Event('input',{bubbles:true}));const m=document.querySelector('#habitMinutesInput');m.value='20';m.dispatchEvent(new Event('input',{bubbles:true}));});
- await p.waitForTimeout(300);
+ await p.evaluate(()=>{document.querySelector('#scheduleSegmented [data-type="weekly"]').click();});
+ await p.waitForTimeout(400);
  await p.screenshot({path:'/downloads/editor-create-390.png',fullPage:true,animations:'disabled'});
  const m1=await p.evaluate(()=>({name:document.querySelector('#editorPreviewName').textContent,meta:document.querySelector('#editorPreviewMeta').textContent,fields:document.querySelectorAll('#editorOverlay .modal-section, #editorOverlay details').length,types:document.querySelectorAll('#habitTypeSegmented button').length}));
  console.log('create',JSON.stringify(m1));
