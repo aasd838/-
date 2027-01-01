@@ -748,9 +748,9 @@ body:has(.modal-overlay.active) #phase1Suggestion { visibility: hidden; }
 #settingsOverlay [hidden] { display:none !important; }
 
 /* Habits Pro: local RTL presentation layer. */
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-463f49489e67a4273add-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-463f49489e67a4273add-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-463f49489e67a4273add-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-0a9fec5a86a1bf03e116-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-0a9fec5a86a1bf03e116-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-0a9fec5a86a1bf03e116-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
 :root{
   --font:'IBM Plex Sans Arabic',system-ui,sans-serif;
   --ui-paper:#f3f5fa;--ui-ink:#14233e;--ui-muted:#405370;--ui-line:#dce3ee;
@@ -1976,3 +1976,68 @@ body { font-size: var(--fs-2); }
   box-shadow: 0 0 0 2px rgba(30,58,43,.18) !important;
   outline: none !important;
 }
+
+/* ---------- «ورق»: طباعة موحّدة كما في الصورة ---------- */
+:root {
+  --fs-1: 11px;   /* تسميات وبيانات صغيرة */
+  --fs-2: 13px;   /* نص الجسم */
+  --fs-3: 16px;   /* عنوان صف أو بطاقة */
+  --fs-4: 22px;   /* قيمة مؤشر */
+  --fs-5: 44px;   /* رقم البطل */
+}
+body, .text-input, button, select, textarea { font-family: var(--font); }
+.habit-name, .decision-sub, .insight-card-title, .settings-row-label,
+.decision-metric-value, .paper-hero-metric .decision-metric-value,
+.vi-hero-copy b, #statDone, .stats-bar .stat-chip-value, .paper-strength-name,
+.recovery-title, .modal-title, .garden-bed-name, .track-title h3 { font-family: var(--font-head); }
+.habit-name, .decision-sub, .insight-card-title, .settings-row-label, .garden-bed-name, .track-title h3 { font-weight: 700; }
+.habit-meta, .habit-meta span, .row-more summary, .strength-percent,
+.decision-metric-label, .decision-metric-sub, .decision-metric-def,
+.decision-heat-legend span, .paper-strength-val, .header-date, .nav-item,
+.filters .filter-chip, .track-badge small, .insight-note, .decision-insufficient-note { font-size: var(--fs-1); }
+.habit-name { font-size: var(--fs-3); }
+.decision-sub, .insight-card-title { font-size: var(--fs-3); }
+.stats-bar .stat-chip-value, .decision-metric-value { font-size: var(--fs-4); }
+.vi-hero-copy b, #statDone { font-size: var(--fs-5); }
+/* لا شيء تحت ١١ بكسل: كل ما كان أصغر يرتفع إلى الحد */
+*, *::before, *::after { min-font-size: 11px; }
+.small, small, .habit-meta, .insight-note, .decision-heat-legend span, .track-badge small, .nav-item span { font-size: max(11px, 1em); }
+
+/* ---------- «ورق»: خريطة أيام أهدأ وأصغر، وست حالات واضحة ---------- */
+.decision-heat-grid { gap: 4px; }
+.decision-cell {
+  border-radius: 4px; border: 1px solid rgba(30,58,43,.12);
+  background: var(--paper-bg-2); font-size: 10px;
+}
+.decision-cell i { font-size: 10px; line-height: 1; }
+.decision-cell-complete { background: var(--paper-ink); border-color: var(--paper-ink); }
+.decision-cell-complete i { color: var(--paper-bg); }
+.decision-cell-partial { background: #B9CBB6; border-color: #A7BCA4; }
+.decision-cell-partial i { color: #1E3A2B; }
+.decision-cell-none { background: var(--paper-bg-2); border-color: rgba(30,58,43,.12); background-image: none; }
+.decision-cell-none i { color: transparent; }
+.decision-cell-unknown { background: var(--paper-bg-2); border: 1px dashed rgba(30,58,43,.45); }
+.decision-cell-unknown i { color: rgba(30,58,43,.55); }
+.decision-cell-rest { background: repeating-linear-gradient(135deg, rgba(30,58,43,.10) 0 2px, transparent 2px 5px); border-color: rgba(30,58,43,.14); }
+.decision-cell-rest i { color: rgba(30,58,43,.45); }
+.decision-cell-before { background: transparent; border: 1px dotted rgba(30,58,43,.28); }
+.decision-cell-before i { color: transparent; }
+.decision-heat-legend { gap: 12px; color: var(--paper-ink-2); }
+.decision-heat-legend .decision-cell { width: 12px; height: 12px; border-radius: 3px; }
+/* خريطة الأيام: مربّعات أصغر وأهدأ، وست حالات تُقرأ من الشكل واللون */
+.decision-heat-grid { gap: 4px; }
+.decision-heat-grid .decision-cell { aspect-ratio: auto; height: 24px; border-radius: 3px; }
+.decision-heat-grid .decision-cell i { font-size: 11px; opacity: .9; }
+.decision-cell-complete { background: #1E3A2B; border-color: #1E3A2B; }
+.decision-cell-partial { background: #C3D2BE; border-color: #B4C6AE; }
+.decision-cell-none { background: #F3EEDF; border-color: rgba(30,58,43,.10); }
+.decision-cell-unknown { background: #F3EEDF; border: 1px dashed rgba(30,58,43,.45); }
+.decision-cell-rest { background: repeating-linear-gradient(135deg, rgba(30,58,43,.14) 0 2px, transparent 2px 6px); border-color: rgba(30,58,43,.12); }
+.decision-cell-before { background: transparent; border: 1px dotted rgba(30,58,43,.30); }
+.decision-heat-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-block: 8px 10px; }
+.decision-heat-legend span { font-size: 11px; color: var(--paper-ink-2); }
+.decision-heat-legend .decision-cell { width: 12px; height: 12px; border-radius: 3px; }
+/* المفتاح في شبكة ثلاثية: ست حالات تُقرأ بلا تزاحم */
+.decision-heat-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; align-items: center; }
+.decision-heat-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.decision-heat-legend .decision-cell { width: 14px; height: 14px; border-radius: 3px; flex: none; }

@@ -269,6 +269,24 @@ const arDigits = v => String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]
 // A screen built from many small renderers is swept once after it is drawn, so
 // a count that a template forgets to convert cannot stay Latin. Elements that
 // must keep Latin digits (the build number) opt out with data-latin-digits.
+// The paper scale is five steps. Anything a renderer sets between them is
+// snapped to the nearest step, so one screen cannot drift into a dozen sizes.
+const TYPE_STEPS = [11, 13, 16, 22, 44];
+const snapType = root => {
+  const host = root || document.body; if (!host || !host.querySelectorAll) return;
+  const els = host.querySelectorAll('body *');
+  for (const el of els) {
+    if (el.closest('[data-keep-type]')) continue;
+    const tag = el.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'svg' || tag === 'SVG' || tag === 'PATH') continue;
+    if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    if (!size) continue;
+    let best = TYPE_STEPS[0];
+    for (const step of TYPE_STEPS) if (Math.abs(step - size) < Math.abs(best - size)) best = step;
+    if (Math.abs(best - size) > 0.01) el.style.setProperty('font-size', best + 'px', 'important');
+  }
+};
 const localizeDigits = root => {
   const host = root || document.body; if (!host || !host.ownerDocument) return;
   const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, { acceptNode(n) {
@@ -4840,6 +4858,7 @@ const UI = {
     Achievements.check(false);
     if (STABILIZE_OPT_IN) StablePolicies.armWindowClock();
     localizeDigits(document.body);
+    snapType(document.body);
   },
   // عند إنجاز عادة مرساة اليوم: ذكّر بالتابعة المنتظرة (يُقارن بلقطة سابقة، فلا يتكرر)
   _doneSnap: null,
@@ -5827,7 +5846,7 @@ const UI = {
       <div class="rh-stats-entries">${checklists.map(h => `<button type="button" class="rh-entry" aria-haspopup="dialog" data-item-history="${escapeAttr(h.id)}"><bdi>${escapeHtml(h.name)}</bdi><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>`).join('')}</div>
     </section>`;
   },
-  renderGardenView() { Garden.render(); localizeDigits(document.body); },
+  renderGardenView() { Garden.render(); localizeDigits(document.body); snapType(document.body); },
   renderAchievementsView() {
     if (TRACKS_OPT_IN) {this.renderAchievementTracks();return;}
     const all = Achievements.getAll();
@@ -8600,6 +8619,7 @@ const StatsPanel = {
     this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-habits-slot'),container.querySelector('.decision-patterns-slot'),container.querySelector('.decision-fields-slot'),container.querySelector('.decision-detail-card'));
     if (focus) container.querySelector(focus)?.focus({preventScroll:true});
     localizeDigits(container);
+    snapType(container);
   },
   paint(summary,weekly,habits,patterns,fields,detail) {
     const model=this.get(), o=this.cache.overview;
@@ -10407,7 +10427,7 @@ if (typeof MutationObserver !== 'undefined' && document.body) {
   new MutationObserver(() => {
     if (digitSweepQueued) return;
     digitSweepQueued = true;
-    queueMicrotask(() => { digitSweepQueued = false; localizeDigits(document.body); });
+    queueMicrotask(() => { digitSweepQueued = false; localizeDigits(document.body); snapType(document.body); });
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 }
 
