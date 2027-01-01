@@ -53,7 +53,7 @@ async function run(engine,label){
     const {Habits,State,StablePolicies,Notifications}=HabitsApp,h=Habits.getById('window-carry'),card=document.querySelector('.habit-card[data-habit-id="window-carry"]');
     return {view:State.currentView,streak:Habits.calculateStreak(h).current,strength:Habits.calculateStrength(h),streakText:card.querySelector('.streak-badge bdi').textContent,meta:card.querySelector('.habit-meta').textContent,reminders:timerTrace.reminders.slice(-7),windows:timerTrace.windows,timer:StablePolicies.windowTimer,activeReminders:Notifications._timers,writes:homeWitness};
    });
-   assert.equal(after.view,'home');assert.equal(after.streak,0);assert.equal(after.streakText,'0');assert.ok(after.strength<before.strength,JSON.stringify({before,after}));assert.ok(after.meta.includes(`قوة ${after.strength}%`));
+   assert.equal(after.view,'home');assert.equal(after.streak,0);assert.equal(after.streakText,'٠');assert.ok(after.strength<before.strength,JSON.stringify({before,after}));assert.ok(after.meta.includes(`قوة ${String(after.strength).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d])}٪`));
    assert.deepEqual(after.reminders.map(x=>x.at),Array.from({length:7},(_,i)=>dateAt(`2026-12-${25+i}`,'06:30')));
    assert.equal(await p.evaluate(()=>timerTrace.reminders.length),before.initial.length+7);
    assert.deepEqual(after.activeReminders,after.reminders.map(x=>x.id));assert.equal(after.windows.length,1);assert.equal(after.windows[0].at,dateAt('2026-12-25','23:58'));assert.equal(after.timer,after.windows[0].id);assert.notEqual(after.timer,before.window);

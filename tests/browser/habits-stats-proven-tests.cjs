@@ -70,8 +70,8 @@ async function run(engine,label){
       assert.match(cov,/الجدول غير مثبت/);
       assert.match(cov,/سجل جدولها غير مثبت/);
       assert.doesNotMatch(cov,/تغطية كاملة/,'a counted assumption is never full coverage');
-      assert.doesNotMatch(cov,/غير كافية/,'months of logging are not reported as insufficient data');
-      assert.match(await p.locator('#metricAdherence summary').innerText(),/%/);
+      assert.doesNotMatch(cov,/تحتاج|غير كافية/,'months of logging are not reported as insufficient data');
+      assert.match(await p.locator('#metricAdherence summary').innerText(),/٪/);
       await ctx.close();
       emit('T1 a journal with no birth marker keeps its history, is named as an assumption, and shows a ratio');
     }
@@ -90,7 +90,7 @@ async function run(engine,label){
       assert.notEqual(o.adherence.pct,null,'a ratio is shown');
       const cov=await coverage(p);
       assert.match(cov,/سجل جدولها غير مثبت/);
-      assert.doesNotMatch(cov,/غير كافية/);
+      assert.doesNotMatch(cov,/تحتاج|غير كافية/);
       await ctx.close();
       emit('T2 a moved start date keeps the pre-edit days in the denominator');
     }
@@ -102,7 +102,7 @@ async function run(engine,label){
       const o=await proj(p,{from:day(-30),to:day(-1)});
       assert.equal(o.adherence.scheduled,30,'every day in the range keeps its proven schedule');
       assert.notEqual(o.adherence.pct,null);
-      assert.doesNotMatch(await coverage(p),/غير كافية/);
+      assert.doesNotMatch(await coverage(p),/تحتاج|غير كافية/);
       await ctx.close();
       emit('T3 a schedule edit made today does not blank the period before it');
     }
@@ -122,7 +122,7 @@ async function run(engine,label){
       assert.match(key,/غير مثبت/,'the excluded habit-days are named');
       assert.match(key,/١٦/);
       const completeShare=await p.locator('.decision-dist-key li').first().innerText();
-      assert.doesNotMatch(completeShare,/١٠٠%/,'a partial period never reads as a full bar');
+      assert.doesNotMatch(completeShare,/١٠٠٪/,'a partial period never reads as a full bar');
       const cells=await p.locator('.decision-heat-grid .decision-cell:not(.is-blank)').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')));
       assert.ok(cells.some(c=>/غير مثبت/.test(c)),'head days read as غير مثبت');
       assert.equal(cells.filter(c=>/راحة/.test(c)).length,0,'an unproven day is never a rest day');
@@ -162,7 +162,7 @@ async function run(engine,label){
       assert.notEqual(after.adherence.pct,null,'a ratio survives the edit');
       const cov=await coverage(p);
       assert.match(cov,/سجل جدولها غير مثبت/,'the seeded journal is named as an assumption');
-      assert.doesNotMatch(cov,/غير كافية/);
+      assert.doesNotMatch(cov,/تحتاج|غير كافية/);
       await ctx.close();
       emit('T5 a schedule change saved through the real editor keeps the history and the ratio');
     }

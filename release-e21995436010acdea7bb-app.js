@@ -272,7 +272,7 @@ const arDigits = v => String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]
 const localizeDigits = root => {
   const host = root || document.body; if (!host || !host.ownerDocument) return;
   const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, { acceptNode(n) {
-    if (!/[0-9]/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
+    if (!/[0-9%]/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
     for (let p = n.parentElement; p && p !== host.parentElement; p = p.parentElement) {
       const tag = p.tagName;
       if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;

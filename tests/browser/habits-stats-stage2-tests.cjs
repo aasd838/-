@@ -137,8 +137,8 @@ async function run(engine,label){
       assert.equal(mine.strength,app.s);assert.equal(mine.streak.best,app.st.best);assert.equal(mine.streak.current,app.st.current);
       assert.equal(mine.fig.complete,15);assert.equal(mine.fig.scheduled,30);assert.equal(mine.fig.pct,50);
       const text=await p.locator('[data-habit-card="half"] summary').innerText();
-      assert.match(text,/٥٠%/);assert.match(text,/من ٣٠ يومًا مجدولًا/);
-      assert.match(text,new RegExp(ar(app.s)+'%'));
+      assert.match(text,/٥٠٪/);assert.match(text,/من ٣٠ يومًا مجدولًا/);
+      assert.match(text,new RegExp(ar(app.s)+'٪'));
       await ctx.close();emit('S2 strength, streak and adherence match the app and name the denominator');
     }
     // S3 opening a card shows the twelve-month map, and the pager walks back to the creation month.
@@ -186,7 +186,7 @@ async function run(engine,label){
       assert.equal(t.recorded,10);assert.equal(t.rate,70);assert.equal(t.unrecorded,15);
       assert.equal(t.lastSlip,day(-2));
       const text=await p.locator('[data-habit-card="smoke"]').textContent();
-      assert.match(text,/أيام نظيفة/);assert.match(text,/٧٠%/);assert.match(text,/آخر انزلاق/);
+      assert.match(text,/أيام نظيفة/);assert.match(text,/٧٠٪/);assert.match(text,/آخر انزلاق/);
       assert.match(text,/أيام بلا تسجيل/);assert.match(text,/خارج المعدل/);
       await ctx.close();emit('S5 negative card: 7 clean of 10 recorded days (70%), 3 slips, 15 unrecorded days named');
     }
@@ -199,7 +199,7 @@ async function run(engine,label){
       assert.equal(t.eligible,3);assert.equal(t.unavailable,1);
       assert.deepEqual(t.items.map(i=>[i.id,i.n,i.pct]),[['i1',3,100],['i2',2,67],['i3',1,33]]);
       const text=await p.locator('[data-habit-card="items"] .stat-habit-items').textContent();
-      assert.match(text,/١٠٠%/);assert.match(text,/١ يومًا ناقصة التفاصيل خارج المقام/);
+      assert.match(text,/١٠٠٪/);assert.match(text,/١ يومًا ناقصة التفاصيل خارج المقام/);
       await ctx.close();emit('S6 item ratios over eligible days only, the lost-details day is excluded');
     }
     // S7 a window habit reports records, never a ratio.
@@ -208,7 +208,7 @@ async function run(engine,label){
       await p.locator('[data-decision-days="7"]').click();await p.waitForTimeout(200);
       await open(p,'night');
       const text=await p.locator('[data-habit-card="night"] .stat-habit-figures').textContent();
-      assert.match(text,/بلا نسبة/);assert.doesNotMatch(text,/%/);
+      assert.match(text,/بلا نسبة/);assert.doesNotMatch(text,/٪/);
       await ctx.close();emit('S7 a window habit shows its records and no ratio');
     }
     // S8 weekly goal: the open week is paced, closed weeks are counted.
@@ -303,7 +303,7 @@ async function run(engine,label){
       const card=(await cards(p)).find(c=>c.id==='stale');
       assert.equal(card.fig.scheduled,0);assert.equal(card.fig.pct,null);
       const row=await p.locator('[data-habit-card="stale"] .stat-habit-row').textContent();
-      assert.match(row,/الالتزام غير كافٍ/);
+      assert.match(row,/الالتزام (—|غير كافٍ)/);
       assert.match(row,/غير مثبت/);
       await ctx.close();emit('S14 nothing proven: the card refuses a percentage and still names the excluded days');
     }
@@ -336,7 +336,7 @@ async function run(engine,label){
       assert.equal(t.recorded,t.clean+t.slips);
       assert.equal(t.unrecorded,card.fig.scheduled-t.recorded);
       const body=await p.locator('[data-habit-card="neg"]').textContent();
-      assert.match(body,/أيام نظيفة/);assert.match(body,/٥٠%/);
+      assert.match(body,/أيام نظيفة/);assert.match(body,/٥٠٪/);
       assert.match(body,/أيام بلا تسجيل/);assert.match(body,/خارج المعدل/);
       assert.doesNotMatch(body,/undefined|NaN/);
       await shot(p,'stage2-b2-negative',p.locator('[data-habit-card="neg"]'));

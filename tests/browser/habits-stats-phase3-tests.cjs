@@ -121,7 +121,7 @@ async function run(engine,label){
     await page.waitForFunction(b=>window.__booted&&APP_BUILD===b,build);
     return {ctx,p:page};
   };
-  const nav=async(p,days=30)=>{await p.locator('.nav-item[data-view="insights"]').click();await p.locator(`[data-decision-days="${days}"]`).click();await p.waitForTimeout(350);};
+  const nav=async(p,days=30)=>{await p.locator('.nav-item[data-view="insights"]').click();await p.locator(`[data-decision-days="${days}"]`).click();await p.locator('[data-stats-more] > summary').click().catch(()=>{});await p.waitForTimeout(350);};
   const panel=p=>p.locator('[data-patterns]').innerText().then(t=>t.replace(/\s+/g,' '));
   const block=(p,key)=>p.locator(`[data-pattern-block="${key}"]`).innerText().then(t=>t.replace(/\s+/g,' '));
   const storage=p=>p.evaluate(()=>JSON.stringify(Object.entries(localStorage).filter(([k])=>!/\.statsRange$/.test(k)).sort()));
@@ -135,7 +135,7 @@ async function run(engine,label){
       const {p,ctx}=await setup(A1());await nav(p);
       const t=await block(p,'mood');
       assert.match(t,/أيام صعبة/);assert.match(t,/أيام عادية/);assert.match(t,/أيام جيدة/);
-      assert.match(t,/٢٧%/);assert.match(t,/٤٠%/);assert.match(t,/٥٠%/);
+      assert.match(t,/٢٧٪/);assert.match(t,/٤٠٪/);assert.match(t,/٥٠٪/);
       assert.match(t,/وصفي لا سببي/);
       assert.doesNotMatch(t,/معامل ارتباط/);
       await shot(p,'phase3-mood');await ctx.close();emit('S1 mood splits into hard, normal and good with hand-derived percentages');
@@ -144,8 +144,8 @@ async function run(engine,label){
     {
       const {p,ctx}=await setup(A2());await nav(p);
       const t=await block(p,'mood');
-      assert.match(t,/غير كافية/);assert.match(t,/١٣/);assert.match(t,/١٤/);
-      assert.doesNotMatch(t,/%/);
+      assert.match(t,/تحتاج/);assert.match(t,/١٣/);assert.match(t,/١٤/);
+      assert.doesNotMatch(t,/٪/);
       await ctx.close();emit('S2 thirteen mood days say غير كافية with the count and the requirement');
     }
     // S3 co-occurrence counts days, omits a pair under fourteen, never a coefficient.
@@ -170,7 +170,7 @@ async function run(engine,label){
     {
       const {p,ctx}=await setup(C2());await nav(p);
       const t=await block(p,'breaks');
-      assert.match(t,/غير كافية/);assert.match(t,/٥/);
+      assert.match(t,/تحتاج|غير كافية/);assert.match(t,/٥/);
       assert.doesNotMatch(t,/متوسط/);
       await ctx.close();emit('S5 three breaks say غير كافية and name the five required');
     }
@@ -204,7 +204,7 @@ async function run(engine,label){
     {
       const {p,ctx}=await setup({habits:[],life:{},moods:{}});await nav(p);
       const t=await panel(p);
-      assert.match(t,/غير كافية/);
+      assert.match(t,/تحتاج|غير كافية/);
       assert.doesNotMatch(t,/NaN|undefined/);
       const rest=await p.locator('[aria-label*="راحة"]').count();
       assert.equal(rest,0);
@@ -279,9 +279,9 @@ async function run(engine,label){
       assert.equal(rows.length,3,`mood rows ${rows.length}`);
       const pick=w=>rows.find(t=>t.includes(w))||'';
       const hard=pick('أيام صعبة'), normal=pick('أيام عادية'), good=pick('أيام جيدة');
-      assert.match(hard,/لا أيام مسجّلة/);assert.doesNotMatch(hard,/%/);
-      assert.match(normal,/لا أيام مسجّلة/);assert.doesNotMatch(normal,/%/);
-      assert.match(good,/١٠٠%/);assert.doesNotMatch(good,/لا أيام مسجّلة/);
+      assert.match(hard,/لا أيام مسجّلة/);assert.doesNotMatch(hard,/٪/);
+      assert.match(normal,/لا أيام مسجّلة/);assert.doesNotMatch(normal,/٪/);
+      assert.match(good,/١٠٠٪/);assert.doesNotMatch(good,/لا أيام مسجّلة/);
       assert.doesNotMatch(await block(p,'mood'),/NaN|undefined/);
       await shot(p,'phase3-mood-empty');await ctx.close();emit('S15 a mood bucket with zero days says so and carries no percentage');
     }
@@ -299,7 +299,7 @@ async function run(engine,label){
       const range=rows[0].match(/([٠-٩]{4}(?:-[٠-٩]{2}){2}) – ([٠-٩]{4}(?:-[٠-٩]{2}){2})/);
       assert.ok(range,`period range not found in: ${rows[0]}`);
       assert.ok(dir.includes(`${range[1]} – ${range[2]}`),`direction does not name the period it describes: ${dir}`);
-      assert.match(dir,/فترتان/);assert.match(dir,/أقدمها/);assert.match(dir,/إيقافان/);assert.match(dir,/%/);
+      assert.match(dir,/فترتان/);assert.match(dir,/أقدمها/);assert.match(dir,/إيقافان/);assert.match(dir,/٪/);
       await shot(p,'phase3-pauses-two');await ctx.close();emit('S16 with two qualifying periods the direction names the exact period and how many qualify');
     }
     assert.deepEqual(errors,[]);

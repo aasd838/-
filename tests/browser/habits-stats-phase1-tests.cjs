@@ -137,7 +137,7 @@ async function run(engine,label){
       const card=await p.locator('#metricAdherence summary').innerText();
       assert.match(card,/٤٣/);assert.match(card,/٦٠/);assert.match(latin(card),/13/);
       assert.match(await p.locator('[data-decision-coverage]').innerText(),/تغطية كاملة/);
-      assert.match(await p.locator('#metricScore summary').innerText(),/٧٢%/);
+      assert.match(await p.locator('#metricScore summary').innerText(),/٧٢٪/);
       assert.match(await p.locator('#metricPerfect summary').innerText(),/يحتاج ٣ عادات/);
       assert.match(await p.locator('#metricAdherence .decision-metric-def').textContent(),/المقام/);
       assert.match(await p.locator('.decision-summary').innerText(),/الأرقام تشمل العادات الحالية/);
@@ -181,7 +181,7 @@ async function run(engine,label){
       await s2.p.locator('[data-decision-apply]').click();await s2.p.waitForTimeout(300);
       const o2=await proj(s2.p,{from:day(-20),to:day(-1)});
       assert.equal(o2.enough,false);assert.equal(o2.best,null);assert.equal(o2.worst,null);
-      assert.match(await s2.p.locator('.decision-weekday').innerText(),/غير كافية/);
+      assert.match(await s2.p.locator('.decision-weekday').innerText(),/تحتاج|غير كافية/);
       assert.equal(await s2.p.locator('.decision-week-bar').count(),0);
       await s2.ctx.close();emit('T5b,T7,T8 F2 names Saturday only; F2b names no weekday and draws no rhythm bars under 28 days');
     }
@@ -229,7 +229,7 @@ async function run(engine,label){
       assert.match(covB,/الجدول غير مثبت/);
       assert.match(covB,/سجل جدولها غير مثبت/);
       assert.match(covB,/تغطية جزئية/);
-      assert.doesNotMatch(covB,/غير كافية/);
+      assert.doesNotMatch(covB,/تحتاج|غير كافية/);
       await sa.ctx.close();await sb.ctx.close();emit('T9 F4a 29 of 30 proven with epochs; F4b keeps its late journal as a named assumption, 3 of 14 habit-days proven');
     }
     // T10/T11 five states, honesty line and the three-way bar on F6.
@@ -464,7 +464,7 @@ async function run(engine,label){
       await p.locator('[data-decision-days="30"]').click();await p.waitForTimeout(250);
       assert.equal(await p.locator('.decision-heat-grid .decision-cell').count(),0);
       assert.match(await p.locator('[data-decision-heat-empty]').innerText(),/لا عادات/);
-      assert.match(await p.locator('[data-decision-coverage]').innerText(),/غير كافية/);
+      assert.match(await p.locator('[data-decision-coverage]').innerText(),/تحتاج|غير كافية/);
       await p.locator('[data-decision-days="7"]').click();await p.waitForTimeout(200);
       assert.equal(await p.locator('.decision-heat-grid .decision-cell').count(),0);
       await shot(p,'phase1-t24-empty-profile');

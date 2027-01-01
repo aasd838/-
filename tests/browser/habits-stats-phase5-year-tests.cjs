@@ -160,7 +160,7 @@ async function run(engine,label){
       const a=expect('2026','03'), b=expect('2026','04');
       assert.match(line,new RegExp(ar(b.done)+' من '+ar(b.scheduled)),'the later month carries its own count');
       assert.match(line,new RegExp(ar(a.done)+' من '+ar(a.scheduled)),'the earlier month carries its own count');
-      assert.match(line,new RegExp(ar(Math.round(b.done/b.scheduled*100))+'%'));
+      assert.match(line,new RegExp(ar(Math.round(b.done/b.scheduled*100))+'٪'));
       await ctx.close();
       emit(`C1 complete months only, 2026-03 vs 2026-04 with ${a.done}/${a.scheduled} and ${b.done}/${b.scheduled}`);
     }
@@ -196,7 +196,7 @@ async function run(engine,label){
       assert.equal(list,6,'six four-hour bands');
       const cov=(await p.locator('[data-decision-time-coverage]').innerText()).replace(/\s+/g,' ');
       assert.match(cov,new RegExp(ar(20)+' من '+ar(20)));
-      assert.match(cov,/١٠٠%/);
+      assert.match(cov,/١٠٠٪/);
       const top=(await p.locator('[data-decision-time-top]').innerText()).replace(/\s+/g,' ');
       assert.match(top,/أكثر فترة تسجيلًا/);
       await ctx.close();
