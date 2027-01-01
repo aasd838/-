@@ -190,7 +190,7 @@ const DateUtils = {
   isToday(date) { return this.isSameDay(date, new Date()); },
   todayStr() { return this.format(new Date()); },
   startOfDay(date) { return new Date(date.getFullYear(), date.getMonth(), date.getDate()); },
-  formatArabic(date) { return `${WEEKDAY_FULL[date.getDay()]}، ${date.getDate()} ${MONTHS[date.getMonth()]}`; },
+  formatArabic(date) { return `${WEEKDAY_FULL[date.getDay()]}، ${arDigits(date.getDate())} ${MONTHS[date.getMonth()]}`; },
   greeting() {
     const h = new Date().getHours();
     if (h < 5) return 'ليلة هادئة';
@@ -266,6 +266,23 @@ const DAY_NOTE_MAX = 200;
 const ARCHIVE_CAP = 200;
 // One numeral system on screen: every count the user reads is Arabic-Indic.
 const arDigits = v => String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+// A screen built from many small renderers is swept once after it is drawn, so
+// a count that a template forgets to convert cannot stay Latin. Elements that
+// must keep Latin digits (the build number) opt out with data-latin-digits.
+const localizeDigits = root => {
+  const host = root || document.body; if (!host || !host.ownerDocument) return;
+  const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, { acceptNode(n) {
+    if (!/[0-9]/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
+    for (let p = n.parentElement; p && p !== host.parentElement; p = p.parentElement) {
+      const tag = p.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+      if (p.hasAttribute('data-latin-digits')) return NodeFilter.FILTER_REJECT;
+    }
+    return NodeFilter.FILTER_ACCEPT;
+  } });
+  const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
+  nodes.forEach(n => { n.nodeValue = arDigits(n.nodeValue); });
+};
 const gate1Fields = {normal:['multi','perDay','itemsText'], quant:['target','unit','qMode','timer','ramp'], negative:['trigger','alternative','taper'], window:['windowFrom','windowTo','windowReminder']};
 const QuantitySlice = {
   enabled() { return (BRIDGE_OPT_IN || GATE1_OPT_IN || ACTIVATION_LINK_OPT_IN) && window.APP_BUILD === 'phase1-isolated'; },
@@ -4312,7 +4329,7 @@ const Garden = {
   label(n,one,two,many) {return n===1?one:n===2?two:`${n} ${many}`;},
   itemCount(n) {return this.label(n,'بند واحد','بندان',n<=10?'بنود':'بندًا');},
   dayCount(n) {return n===0 ? this.unavailable : this.label(n,'يوم واحد مسجّل','يومان مسجّلان',n<=10?'أيام مسجّلة':'يومًا مسجّلًا');},
-  meta(b) {return b.checklist?(b.items.length?this.itemCount(b.items.length):'بنود غير متاحة'):'شجرة العادة';},
+  meta(b) {return b.checklist?(b.items.length?this.itemCount(b.items.length):'بنود غير متاحة'):'';},
   bed(b) {
     const open=this.openBeds.has(b.id);
     return `<details class="garden-bed" data-garden-habit="${escapeAttr(b.id)}"${open?' open':''}><summary data-garden-bed data-garden-habit="${escapeAttr(b.id)}"><span class="garden-bed-icon" aria-hidden="true">⌄</span><span class="garden-bed-name">حوض <bdi>${escapeHtml(b.name)}</bdi></span><span class="garden-meta">${this.meta(b)}${b.checklist?` <span>${GardenArt.species[b.species]}</span>`:''}${b.neutral?` <span class="garden-neutral">${b.neutral}</span>`:''}</span></summary><div class="garden-bed-body">${open?this.trees(b):''}</div></details>`;
@@ -4321,7 +4338,7 @@ const Garden = {
     return `<div class="garden-grid">${b.checklist ? b.items.map(item=>this.tree(b,item)).join('') : this.tree(b,null)}</div>${b.ambiguous?'<p class="garden-coverage">بعض البنود ما عندها معرّف محفوظ واضح.</p>':''}${b.unavailable.size?'<p class="garden-coverage">في أيام أو تأشيرات قديمة ما قدرنا ننسبها لبند.</p>':''}`;
   },
   strength(b) {
-    try {return `قوة العادة: ${Habits.calculateStrength(b.habit)}%`;}
+    try {return `قوة ${arDigits(Habits.calculateStrength(b.habit))}٪`;}
     catch (_) {return 'قوة العادة غير متاحة.';}
   },
   tree(b,item) {
@@ -4822,6 +4839,7 @@ const UI = {
     this.stackWatch();
     Achievements.check(false);
     if (STABILIZE_OPT_IN) StablePolicies.armWindowClock();
+    localizeDigits(document.body);
   },
   // عند إنجاز عادة مرساة اليوم: ذكّر بالتابعة المنتظرة (يُقارن بلقطة سابقة، فلا يتكرر)
   _doneSnap: null,
@@ -5810,7 +5828,7 @@ const UI = {
       <div class="rh-stats-entries">${checklists.map(h => `<button type="button" class="rh-entry" aria-haspopup="dialog" data-item-history="${escapeAttr(h.id)}"><bdi>${escapeHtml(h.name)}</bdi><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>`).join('')}</div>
     </section>`;
   },
-  renderGardenView() { Garden.render(); },
+  renderGardenView() { Garden.render(); localizeDigits(document.body); },
   renderAchievementsView() {
     if (TRACKS_OPT_IN) {this.renderAchievementTracks();return;}
     const all = Achievements.getAll();
@@ -5843,7 +5861,7 @@ const UI = {
     const card=a=>{
       const upcoming=a.goals.find(n=>!a.reached.includes(n) && !a.retained.includes(n)) || a.goals.at(-1);
       const chips=a.goals.length>1?`<div class="track-levels">${a.goals.map((n,i)=>`<span class="track-level ${a.reached.includes(n) || a.retained.includes(n)?'earned':''}">${a.id==='streak'?`<span class="vi-medal vi-medal-${i}">${VI_ICONS[i===3?'diamond':'medal']}</span><b>${names[i]}</b><small>${uiCount(n,'day')}</small>`:`${names[i]} <bdi>${n}</bdi>`}</span>`).join('')}</div>`:'';
-      return `<article class="track-badge${a.id==='streak'?' ui-streak-hero':''}" data-track-badge="${a.id}" data-unlocked="${a.unlocked}"><div class="track-title"><h3><span class="vi-badge-icon">${VI_ICONS[({streak:'flame',noTwo:'shield',mini:'clock',wave:'wave',engineer:'steps',volume:'strength'})[a.id]||'medal']}</span>${a.title}</h3>${a.unlocked?'<span>مفتوح</span>':a.cur>0?'<span>قيد التقدّم</span>':''}</div><p>${a.desc}</p>${chips}<p class="track-raw" dir="rtl">${progressOutOf(a.cur, upcoming, trackGoalUnit(upcoming, a.unit))}</p><progress aria-label="تقدّم ${a.title}" value="${Math.min(a.cur,upcoming)}" max="${upcoming}"></progress>${a.retained.some(n=>!a.reached.includes(n))?'<p class="track-kept">المستوى السابق محفوظ؛ العدّ يعرض السجل الحالي.</p>':''}</article>`;
+      return `<article class="track-badge${a.id==='streak'?' ui-streak-hero':''}" data-track-badge="${a.id}" data-unlocked="${a.unlocked}"><div class="track-title"><h3><span class="vi-badge-icon">${VI_ICONS[({streak:'flame',noTwo:'shield',mini:'clock',wave:'wave',engineer:'steps',volume:'strength'})[a.id]||'medal']}</span>${a.title}</h3>${a.unlocked?'<span>مفتوح</span>':a.cur>0?'<span>قيد التقدّم</span>':''}</div><p>${a.desc}</p>${chips}<p class="track-raw" dir="rtl">${progressOutOf(Math.min(a.cur,upcoming), upcoming, trackGoalUnit(upcoming, a.unit))}</p><progress aria-label="تقدّم ${a.title}" value="${Math.min(a.cur,upcoming)}" max="${upcoming}"></progress>${a.retained.some(n=>!a.reached.includes(n))?'<p class="track-kept">المستوى السابق محفوظ؛ العدّ يعرض السجل الحالي.</p>':''}</article>`;
     };
     const archived=items=>items.length?`<details class="track-legacy"><summary>إنجازات سابقة محفوظة (${items.length})</summary><ul>${items.map(a=>`<li data-legacy-achievement="${a.id}"><b>${a.title}</b> · مفتوح سابقاً <p>${a.desc}</p></li>`).join('')}</ul></details>`:'';
     this.el('otherView').innerHTML=`<div class="achievements-container achievement-tracks"><header class="insight-card track-intro"><h2>مسارات الإنجازات</h2><p>تقدّمك من السجل، وإنجازاتك السابقة محفوظة.</p></header>${Object.entries(AchievementTracks).map(([key,title])=>`<section class="achievement-track" data-achievement-track="${key}" aria-labelledby="track-${key}"><h2 id="track-${key}">${title}</h2><div class="track-grid">${all.filter(a=>a.track===key).sort((a,b)=>Number(b.id==='streak')-Number(a.id==='streak')).map(card).join('')}</div>${archived(legacy.filter(a=>a.track===key))}</section>`).join('')}</div>`;
@@ -5899,6 +5917,7 @@ const UI = {
       }
     }
     this.el('editorOverlay').classList.add('active');
+    localizeDigits(this.el('editorOverlay'));
     this.el('habitNameInput').focus({preventScroll:true});
     if (restored) this.toast('استعدنا مسودة العادة التي كنت تكتبها.', 'info');
   },
@@ -10378,6 +10397,18 @@ function syncAria() {
 }
 document.addEventListener('click', () => setTimeout(syncAria, 0));
 syncAria();
+
+// A count can be drawn a frame after the view was swept (a deferred card, a
+// toast, a second pass). Watching the tree keeps the numeral system single
+// without every renderer having to remember it.
+if (typeof MutationObserver !== 'undefined' && document.body) {
+  let digitSweepQueued = false;
+  new MutationObserver(() => {
+    if (digitSweepQueued) return;
+    digitSweepQueued = true;
+    queueMicrotask(() => { digitSweepQueued = false; localizeDigits(document.body); });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+}
 
 // Service worker registration is deliberately disabled in this isolated build.
 

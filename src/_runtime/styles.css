@@ -1923,3 +1923,39 @@ h1, h2, h3, .modal-title, .decision-sub, .insight-card-title, .habit-name, .list
 .track-levels { display: flex; flex-wrap: wrap; gap: 6px; }
 .track-level { padding: 4px 10px; font-size: 12px; }
 .achievement-track > h2 { margin: 18px 0 4px; }
+
+/* ---------- «ورق»: مقاسات موحّدة وكثافة أخف (مراجعة 75fe146) ---------- */
+:root { --fs-1: 11px; --fs-2: 13px; --fs-3: 16px; --fs-4: 22px; --fs-5: 44px; }
+body { font-size: var(--fs-2); }
+.habit-card { padding-block: 8px; }
+.habit-meta, .habit-meta span, .row-more summary, .strength-percent,
+.decision-metric-label, .decision-metric-sub, .decision-metric-def,
+.decision-heat-legend span, .paper-strength-name, .paper-strength-val,
+.header-date, .nav-item, .filters .filter-chip, .track-badge small { font-size: var(--fs-1); line-height: 1.5; }
+.habit-name, .decision-sub, .insight-card-title { font-size: var(--fs-3); }
+.vi-hero-figure, .paper-hero-metric .decision-metric-value { font-size: var(--fs-5); }
+.ui-day-hero { padding: 8px 10px; margin-block-end: 6px; }
+.ui-day-hero p { font-size: var(--fs-1); }
+.filters { padding-top: 4px; }
+.row-dots { height: 12px; margin: 4px 0; }
+.row-more summary { padding: 4px 0; }
+.habit-card .row-controls { padding-bottom: 4px; }
+/* رقم واحد لكل معنى: القوة تُقرأ مرة في سطر البطاقة */
+.row-more-strength { display: none; }
+/* الحبر والطين فقط: لا أزرق ولا بنفسجي */
+.habit-icon-circle { background: rgba(30,58,43,.06) !important; color: var(--paper-ink) !important; }
+.habit-icon-circle svg, .habit-icon-circle .vi-icon { stroke: var(--paper-ink); color: var(--paper-ink); }
+[data-vi-type="negative"] .habit-icon-circle svg { stroke: var(--paper-clay); }
+.row-controls .chip, .row-controls .check-item, .row-controls button { color: var(--paper-ink); border-color: var(--paper-line); background: transparent; }
+.row-controls .chip.on, .row-controls .check-item.on { background: var(--paper-ink); border-color: var(--paper-ink); color: var(--paper-bg); }
+/* التركيز حبر، لا لون تحذير */
+:focus-visible { outline: 2px solid var(--paper-ink); outline-offset: 2px; }
+.text-input:focus, textarea:focus, input:focus { border-color: var(--paper-ink) !important; box-shadow: none !important; outline: 2px solid rgba(30,58,43,.22); }
+/* أرقام الورقة بلا صناديق ملوّنة */
+#habitDetailOverlay :is(.detail-stat, .stat-box, .metric-box, .rh-stat) { background: transparent; border: 1px solid var(--paper-line-soft); border-radius: 8px; color: var(--paper-ink); }
+/* التنبيه السلبي آخر المجموعة لا أولها */
+.list-group-title { color: var(--paper-clay); font-size: var(--fs-1); font-weight: 500; }
+.track-badge { padding-block: 11px; }
+.habit-card .row-controls * { --habit-color: var(--paper-ink) !important; }
+.habit-card .row-controls :is(.chip, .check-item, button) { background: transparent; border: 1px solid var(--paper-line); color: var(--paper-ink); }
+.habit-card .row-controls :is(.chip.on, .check-item.on) { background: var(--paper-ink); border-color: var(--paper-ink); color: var(--paper-bg); }
