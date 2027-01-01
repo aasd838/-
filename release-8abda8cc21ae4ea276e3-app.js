@@ -7777,7 +7777,9 @@ const StatsPanel = {
     // With no habits at all there is nothing to rest from: an empty state, never
     // a grid of rest cells.
     if (!o.habitCount) return `<section class="decision-heat" aria-labelledby="decisionHeatTitle"><h3 id="decisionHeatTitle" class="decision-sub">خريطة الأيام</h3><p class="decision-heat-empty" data-decision-heat-empty>لا عادات بعد: أضف عادة لتظهر أيامها هنا.</p></section>`;
-    const lead=(DateUtils.parse(o.rows[0].d).getDay()+1)%7;
+    // A single-week reading is one row of seven; only longer ranges align to
+    // weekday columns, so a 7-day view never breaks into 1 + 6.
+    const lead=o.rows.length<=7?0:(DateUtils.parse(o.rows[0].d).getDay()+1)%7;
     const cells=Array.from({length:lead},()=>'<span class="decision-cell is-blank" aria-hidden="true"></span>');
     for (const r of o.rows) {
       const day=o.dayOf.get(r.d);
