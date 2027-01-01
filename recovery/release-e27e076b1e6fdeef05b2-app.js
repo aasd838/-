@@ -4948,6 +4948,8 @@ const UI = {
     document.body.dataset.uiView=view;
     const section=this.el('uiSectionHeading');
     if(section) section.textContent=({focus:'التركيز',insights:'إحصائيات',garden:'الحديقة',achievements:'الإنجازات'})[view] || '';
+    // «ورق»: عنوان الإحصائيات بحجم عنوان الرئيسية (٣٢px) فوق السطر الرفيع
+    if(section && view==='insights'){ section.setAttribute('data-keep-type',''); section.style.setProperty('font-size','32px','important'); }
     const filters = this.el('filters');
     const fab = this.el('fabBtn');
     const homeView = this.el('homeView');

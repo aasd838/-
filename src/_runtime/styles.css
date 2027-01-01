@@ -2171,8 +2171,9 @@ body, .text-input, button, select, textarea { font-family: var(--font); }
 .decision-heat-grid {
   display: grid !important;
   grid-template-columns: repeat(7, var(--heat-cell, 22px)) !important;
+  grid-auto-rows: var(--heat-cell, 22px) !important;
   gap: 3px !important;
-  justify-content: flex-start;
+  justify-content: center;
   align-content: start;
 }
 .decision-heat-grid .decision-cell {
@@ -2189,3 +2190,14 @@ body, .text-input, button, select, textarea { font-family: var(--font); }
 .decision-cell-unknown { background: #F3EEDF; border: 1px dashed rgba(30,42,34,.42); }
 .decision-cell-rest { background: repeating-linear-gradient(135deg, rgba(30,42,34,.16) 0 2px, transparent 2px 5px); border-color: rgba(30,42,34,.14); }
 .decision-cell-before { background: transparent; border: 1px dotted rgba(30,42,34,.26); }
+
+/* «ورق» — الإحصائيات: عنوان الصفحة كبير بخط أميري فوق السطر الرفيع، كما في الرئيسية */
+body[data-ui-view="insights"] .header-top > .ui-section-heading {
+  font-family: var(--font-head) !important;
+  font-size: 32px !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+  letter-spacing: 0 !important;
+  text-align: right !important;
+  color: var(--paper-ink);
+}
