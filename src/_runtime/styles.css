@@ -1959,3 +1959,13 @@ body { font-size: var(--fs-2); }
 .habit-card .row-controls * { --habit-color: var(--paper-ink) !important; }
 .habit-card .row-controls :is(.chip, .check-item, button) { background: transparent; border: 1px solid var(--paper-line); color: var(--paper-ink); }
 .habit-card .row-controls :is(.chip.on, .check-item.on) { background: var(--paper-ink); border-color: var(--paper-ink); color: var(--paper-bg); }
+
+/* ---------- «ورق»: «المزيد» واحد للأنماط والمنهجية ---------- */
+.stats-more { border-top: 1px solid var(--paper-line); margin-top: 10px; }
+.stats-more > summary { list-style: none; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 12px 2px; font-size: var(--fs-2); font-weight: 700; color: var(--paper-ink); cursor: pointer; }
+.stats-more > summary::-webkit-details-marker { display: none; }
+.stats-more > summary::after { content: "⌄"; color: var(--paper-ink-3); font-weight: 400; }
+.stats-more[open] > summary::after { content: "⌃"; }
+.stats-more-hint { font-size: var(--fs-1); font-weight: 400; color: var(--paper-ink-3); }
+/* ---------- «ورق»: شكل واحد لعلامة الإنجاز، بلا تغيير مناطق اللمس ---------- */
+.vi-today-check, .focus-checkbox, .sheet-check, .detail-check, .check-icon-btn { border-radius: 50% !important; }

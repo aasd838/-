@@ -281,7 +281,7 @@ const localizeDigits = root => {
     return NodeFilter.FILTER_ACCEPT;
   } });
   const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
-  nodes.forEach(n => { n.nodeValue = arDigits(n.nodeValue); });
+  nodes.forEach(n => { n.nodeValue = arDigits(n.nodeValue).replace(/%/g, '٪'); });
 };
 const gate1Fields = {normal:['multi','perDay','itemsText'], quant:['target','unit','qMode','timer','ramp'], negative:['trigger','alternative','taper'], window:['windowFrom','windowTo','windowReminder']};
 const QuantitySlice = {
@@ -7672,7 +7672,7 @@ const StatsPanel = {
   ar(v) {return String(v).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);},
   arDate(d) {return `<bdi dir="ltr">${this.ar(d)}</bdi>`;},
   scheduledText(n) {return n===1?'يوم واحد مجدول':n===2?'يومان مجدولان':n>=3&&n<=10?`${this.ar(n)} أيام مجدولة`:`${this.ar(n)} يومًا مجدولًا`;},
-  pctText(n) {return typeof n==='number'?`<bdi>${this.ar(n)}%</bdi>`:'<span class="decision-na">غير كافٍ</span>';},
+  pctText(n) {return typeof n==='number'?`<bdi>${this.ar(n)}٪</bdi>`:'<span class="decision-na" title="تحتاج أيامًا أكثر">—</span>';},
   deltaText(d) {
     if (d===null || d===undefined) return '<span class="decision-delta flat">لا مقارنة: لا فترة سابقة كافية</span>';
     if (!d) return '<span class="decision-delta flat">بلا تغيير عن الفترة السابقة</span>';
@@ -7797,7 +7797,7 @@ const StatsPanel = {
     if (!o.enough) return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><p class="insight-note">البيانات غير كافية بعد: يحتاج ${this.ar(28)} يومًا.</p></section>`;
     if (!o.best) return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><p class="insight-note">لا يوم متقدّم بوضوح في هذه الفترة.</p></section>`;
     const name=i=>WEEKDAY_LABELS[i];
-    return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><ul><li><strong>الأفضل</strong> <span>${name(o.best.weekday)}</span> <bdi>${this.ar(o.best.pct)}%</bdi></li>${o.worst?`<li><strong>الأصعب</strong> <span>${name(o.worst.weekday)}</span> <bdi>${this.ar(o.worst.pct)}%</bdi></li>`:'<li><strong>الأصعب</strong> <span>لا يوم أضعف بوضوح؛ عدة أيام متعادلة.</span></li>'}</ul></section>`;
+    return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><ul><li><strong>الأفضل</strong> <span>${name(o.best.weekday)}</span> <bdi>${this.ar(o.best.pct)}٪</bdi></li>${o.worst?`<li><strong>الأصعب</strong> <span>${name(o.worst.weekday)}</span> <bdi>${this.ar(o.worst.pct)}٪</bdi></li>`:'<li><strong>الأصعب</strong> <span>لا يوم أضعف بوضوح؛ عدة أيام متعادلة.</span></li>'}</ul></section>`;
   },
   rhythm(o) {
     if (!o.enough) return '';
@@ -7911,7 +7911,7 @@ const StatsPanel = {
         ${lines}
       </svg>
       <div class="decision-year-months" aria-hidden="true">${months.join('')}</div>
-      <p class="decision-year-total">أكملت <bdi>${this.ar(done)}</bdi> من <bdi>${this.ar(scheduled)}</bdi> يومًا مجدولًا${pct === null ? '' : ` (<bdi>${this.ar(pct)}%</bdi>)`}، من ${this.date(cache.from, false)} إلى ${this.date(cache.to, false)}.</p>
+      <p class="decision-year-total">أكملت <bdi>${this.ar(done)}</bdi> من <bdi>${this.ar(scheduled)}</bdi> يومًا مجدولًا${pct === null ? '' : ` (<bdi>${this.ar(pct)}٪</bdi>)`}، من ${this.date(cache.from, false)} إلى ${this.date(cache.to, false)}.</p>
       <div class="decision-toggle" role="group" aria-label="مشاركة الأرقام">
         <button type="button" class="chip" data-decision-csv>صدّر CSV</button>
         <button type="button" class="chip" data-decision-image>صورة للمشاركة</button>
@@ -7949,7 +7949,7 @@ const StatsPanel = {
     const last = closed.slice(-4).reverse();
     const rows = last.map(w => {
       const pct = Math.round(w.done / w.scheduled * 100);
-      return `<li><span>${this.date(w.from, false)} — ${this.date(w.to, false)}</span><bdi>${this.ar(pct)}%</bdi><small><bdi>${this.ar(w.done)}</bdi> من <bdi>${this.ar(w.scheduled)}</bdi> يومًا مجدولًا</small></li>`;
+      return `<li><span>${this.date(w.from, false)} — ${this.date(w.to, false)}</span><bdi>${this.ar(pct)}٪</bdi><small><bdi>${this.ar(w.done)}</bdi> من <bdi>${this.ar(w.scheduled)}</bdi> يومًا مجدولًا</small></li>`;
     }).join('');
     const best = last.reduce((a, b) => (b.done / b.scheduled > a.done / a.scheduled ? b : a), last[0]);
     const sentence = last.length > 1 ? `أفضل أسبوع في هذه الفترة هو ${this.date(best.from, false)} — ${this.date(best.to, false)}.` : '';
@@ -8207,7 +8207,7 @@ const StatsPanel = {
     const top = t.counts.reduce((best, n, i) => (n > t.counts[best] ? i : best), 0);
     const band = i => `${this.ar(t.bands[i][0])}–${this.ar(t.bands[i][1])}`;
     const bars = t.counts.map((n, i) => `<li><span>${band(i)}</span><bdi>${this.ar(n)}</bdi><i class="decision-time-bar" style="--share:${t.stamped ? Math.round(n / t.stamped * 100) : 0}%"></i></li>`).join('');
-    const coverage = `<p class="insight-note" data-decision-time-coverage>التغطية: <bdi>${this.ar(t.stamped)}</bdi> من <bdi>${this.ar(t.eligible)}</bdi> يومًا مسجّلًا (<bdi>${this.ar(t.coverage)}%</bdi>)${t.archived ? `، مع ${this.ar(t.archived)} عادة في الأرشيف` : ''}.</p>`;
+    const coverage = `<p class="insight-note" data-decision-time-coverage>التغطية: <bdi>${this.ar(t.stamped)}</bdi> من <bdi>${this.ar(t.eligible)}</bdi> يومًا مسجّلًا (<bdi>${this.ar(t.coverage)}٪</bdi>)${t.archived ? `، مع ${this.ar(t.archived)} عادة في الأرشيف` : ''}.</p>`;
     if (!enough) {
       return `<section class="insight-card decision-time" aria-labelledby="decisionTimeTitle">
         <h2 class="insight-card-title" id="decisionTimeTitle">وقت اليوم</h2>
@@ -8278,7 +8278,7 @@ const StatsPanel = {
     if (x.pct === null || y.pct === null) return '<p class="insight-note">إحدى الفترتين بلا أيام مجدولة.</p>';
     const delta = y.pct - x.pct;
     const word = delta === 0 ? 'بلا تغيير' : delta > 0 ? `أعلى بـ ${this.ar(delta)} نقطة` : `أقل بـ ${this.ar(Math.abs(delta))} نقطة`;
-    return `<p class="decision-compare-line" data-decision-compare-line>${y.label}: <bdi>${this.ar(y.done)}</bdi> من <bdi>${this.ar(y.scheduled)}</bdi> (<bdi>${this.ar(y.pct)}%</bdi>)، مقابل ${x.label}: <bdi>${this.ar(x.done)}</bdi> من <bdi>${this.ar(x.scheduled)}</bdi> (<bdi>${this.ar(x.pct)}%</bdi>). ${y.label} ${word}.</p>`;
+    return `<p class="decision-compare-line" data-decision-compare-line>${y.label}: <bdi>${this.ar(y.done)}</bdi> من <bdi>${this.ar(y.scheduled)}</bdi> (<bdi>${this.ar(y.pct)}٪</bdi>)، مقابل ${x.label}: <bdi>${this.ar(x.done)}</bdi> من <bdi>${this.ar(x.scheduled)}</bdi> (<bdi>${this.ar(x.pct)}٪</bdi>). ${y.label} ${word}.</p>`;
   },
   insightLine(o) {return o.sentence?`<p class="decision-insight" data-decision-sentence>${this.ar(o.sentence)}</p>`:'';},
   customBar() {
@@ -8448,6 +8448,7 @@ const StatsPanel = {
     const p=StatsPatterns.all(model);
     return `<section class="insight-card decision-patterns" aria-labelledby="decisionPatternsTitle" data-patterns>
       <h2 class="insight-card-title" id="decisionPatternsTitle">الأنماط والعلاقات</h2>
+      <p class="insight-note decision-insufficient-note" data-insufficient-note>البطاقات التي تحمل «—» تحتاج أيامًا أكثر لتُحسب؛ التفصيل أسفل كل بطاقة.</p>
       <p class="insight-note">كل ما هنا يصف ما تزامن في بياناتك، ولا يقول إن شيئًا سبب شيئًا آخر.</p>
       ${this.patternMood(p.mood)}
       ${this.patternPairs(p.pairs)}
@@ -8459,7 +8460,7 @@ const StatsPanel = {
   patternBlock(key,title,body) {
     return `<div class="pattern-block" data-pattern-block="${key}"><h3 class="pattern-title">${title}</h3>${body}</div>`;
   },
-  shortfall(text) {return `<p class="pattern-insufficient" data-pattern-insufficient>غير كافية: ${text}</p>`;},
+  shortfall(text) {return `<p class="pattern-insufficient" data-pattern-insufficient>${text}</p>`;},
   patternMood(m) {
     if (!m.enough) return this.patternBlock('mood','المزاج والإنجاز',this.shortfall(`أيام المزاج المسجّلة ${this.dayCount(m.days)} فقط، وتحتاج ${this.dayCount(m.need)}.`));
     // Every bucket is named, including one with no recorded days: a missing row
@@ -8467,7 +8468,7 @@ const StatsPanel = {
     // number with no days behind it.
     const row=(label,b)=>b.days===0
       ? `<li data-mood-empty="true"><span>${label}</span><small>لا أيام مسجّلة بهذا المزاج</small></li>`
-      : `<li><span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}%</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`;
+      : `<li><span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}٪</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`;
     return this.patternBlock('mood','المزاج والإنجاز',`<ul class="pattern-list">
       ${row('أيام صعبة (١–٢)',m.buckets.hard)}
       ${row('أيام عادية (٣)',m.buckets.normal)}
@@ -8531,19 +8532,19 @@ const StatsPanel = {
   fieldsBalance(b) {
     if (!b.total.judged) return `<div class="pattern-block" data-field-block="balance"><h3 class="pattern-title">توازن المجالات</h3><p class="pattern-insufficient" data-field-insufficient>لا أيام لها نتيجة مسجّلة في هذه الفترة بعد.</p></div>`;
     const rows = b.rows.map(g => {
-      const pct = g.dateCount < b.min || g.pct === null ? `<small>أقل من ${this.ar(b.min)} أيام محسومة: لا نسبة بعد</small>` : `<small>الالتزام <bdi>${this.ar(g.pct)}%</bdi> · ${this.ar(g.done)} من ${this.ar(g.judged)}</small>`;
+      const pct = g.dateCount < b.min || g.pct === null ? `<small>أقل من ${this.ar(b.min)} أيام محسومة: لا نسبة بعد</small>` : `<small>الالتزام <bdi>${this.ar(g.pct)}٪</bdi> · ${this.ar(g.done)} من ${this.ar(g.judged)}</small>`;
       const marks = `${g.habits ? `${this.habitCountText(g.habits)} حالية` : ''}${g.habits && g.archived ? ' · ' : ''}${g.archived ? `${this.ar(g.archived)} مؤرشفة` : ''}`;
       return `<li data-domain-row="${escapeAttr(g.id)}"><span>${escapeHtml(g.label)}${g.unclassified ? ' <small class="decision-na">غير مصنّف</small>' : ''}</span><bdi>${this.ar(g.judged)}</bdi> ${pct}${marks ? `<small>${marks}</small>` : ''}</li>`;
     }).join('');
     const rank = b.ranked
       ? (b.tied
-        ? `<p class="insight-note" data-field-rank>لا فرق بين المجالات المؤهلة: كلها <bdi>${this.ar(b.best.pct)}%</bdi>.</p>`
-        : `<p class="insight-note" data-field-rank>الأقوى: ${b.best.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.best.pct)}%</bdi> · الأضعف: ${b.worst.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.worst.pct)}%</bdi>.</p>`)
+        ? `<p class="insight-note" data-field-rank>لا فرق بين المجالات المؤهلة: كلها <bdi>${this.ar(b.best.pct)}٪</bdi>.</p>`
+        : `<p class="insight-note" data-field-rank>الأقوى: ${b.best.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.best.pct)}٪</bdi> · الأضعف: ${b.worst.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.worst.pct)}٪</bdi>.</p>`)
       : `<p class="insight-note" data-field-rank>لا ترتيب بعد: يحتاج مجالين مؤهلين، كل واحد بـ${this.ar(b.min)} أيام محسومة على الأقل.</p>`;
     return `<div class="pattern-block" data-field-block="balance"><h3 class="pattern-title">توازن المجالات</h3>
       <ul class="pattern-list">${rows}</ul>
       ${rank}
-      <p class="insight-note" data-field-total>الإجمالي: <bdi>${this.ar(b.total.done)}</bdi> من <bdi>${this.ar(b.total.judged)}</bdi> يومًا محسومًا${b.pct === null ? '' : ` · <bdi>${this.ar(b.pct)}%</bdi>`} · ${this.domainCount(b.rows.length)}${b.total.archived ? `، منها ${this.ar(b.total.archived)} عادة مؤرشفة في هذه الفترة` : ''}.</p>
+      <p class="insight-note" data-field-total>الإجمالي: <bdi>${this.ar(b.total.done)}</bdi> من <bdi>${this.ar(b.total.judged)}</bdi> يومًا محسومًا${b.pct === null ? '' : ` · <bdi>${this.ar(b.pct)}٪</bdi>`} · ${this.domainCount(b.rows.length)}${b.total.archived ? `، منها ${this.ar(b.total.archived)} عادة مؤرشفة في هذه الفترة` : ''}.</p>
       <p class="insight-note">اليوم المحسوم: يوم كان فيه عادة مجدولة في هذا المجال وله نتيجة مسجّلة (كامل أو فائت). بلا تسجيل، وغير المثبت، والراحة والإيقاف والتجميد والإجازة، والأيام المصغّرة والجزئية: خارج المقام. والتوازن بحسب مجال كل عادة الآن.</p>
     </div>`;
   },
@@ -8562,7 +8563,7 @@ const StatsPanel = {
   },
   fieldsTime(t) {
     if (!t.rated) return `<div class="pattern-block" data-field-block="time"><h3 class="pattern-title">الوقت المستثمر</h3><p class="pattern-insufficient" data-field-insufficient>لا عادة لها مدة مقدرة. اكتب المدة في محرر العادة ليُحسب الوقت.</p></div>`;
-    if (!t.enough) return `<div class="pattern-block" data-field-block="time"><h3 class="pattern-title">الوقت المستثمر</h3><p class="pattern-insufficient" data-field-insufficient>غير كافية: ${this.minuteText(t.total)} على ${this.dayCount(t.days)} مكتملة، ويحتاج ${this.minuteText(t.min)} على الأقل.</p></div>`;
+    if (!t.enough) return `<div class="pattern-block" data-field-block="time"><h3 class="pattern-title">الوقت المستثمر</h3><p class="pattern-insufficient" data-field-insufficient>${this.minuteText(t.total)} على ${this.dayCount(t.days)} مكتملة، ويحتاج ${this.minuteText(t.min)} على الأقل.</p></div>`;
     const max = Math.max(1, ...t.weeks.map(w => w.minutes));
     const bars = t.weeks.map(w => `<div class="field-week" role="img" aria-label="أسبوع ${this.ar(w.from)}: ${this.ar(w.minutes)} دقيقة"><span style="height:${Math.max(2, 100 * w.minutes / max)}%"></span><small>${this.arDate(w.from)}</small></div>`).join('');
     const months = t.months.map(m => `<li><span>${this.monthLabel(m.key)}</span><bdi>${this.minuteText(m.minutes)}</bdi></li>`).join('');
@@ -8576,7 +8577,7 @@ const StatsPanel = {
   fieldsSkips(s) {
     if (!s.total) return `<div class="pattern-block" data-field-block="skips"><h3 class="pattern-title">أسباب التخطي</h3><p class="pattern-insufficient" data-field-insufficient>لا تخطيات مسجّلة في هذه الفترة.</p></div>`;
     const rows = s.byReason.map(r => `<li><span>${escapeHtml(r.label)}</span><bdi>${this.ar(r.n)}</bdi></li>`).join('');
-    const short = s.enough ? '' : `<p class="pattern-insufficient" data-field-insufficient>غير كافية للمقارنة: ${this.skipCountText(s.total)} مسجّلة، وتحتاج ${this.ar(s.min)}.</p>`;
+    const short = s.enough ? '' : `<p class="pattern-insufficient" data-field-insufficient>للمقارنة نحتاج أكثر: ${this.skipCountText(s.total)} مسجّلة، وتحتاج ${this.ar(s.min)}.</p>`;
     const unreasoned = s.unreasoned ? `<bdi>${this.ar(s.unreasoned)}</bdi> بلا سبب مسجّل` : 'كلها بسبب مسجّل';
     return `<div class="pattern-block" data-field-block="skips"><h3 class="pattern-title">أسباب التخطي</h3>
       ${rows ? `<ul class="pattern-list">${rows}</ul>` : ''}${short}
@@ -8590,15 +8591,16 @@ const StatsPanel = {
     // The direction describes one period by name, so it can never be read as a
     // summary of several. When more than one period qualifies, it says how many
     // and that this is the earliest.
-    const dir=p.direction?`<p class="insight-note" data-pattern-direction>الاتجاه في ٩٠ يومًا حول ${escapeHtml(p.direction.name)} · ${kinds[p.direction.kind]||p.direction.kind} <bdi>${this.arDate(p.direction.from)} – ${this.arDate(p.direction.to)}</bdi>: <bdi>${this.ar(p.direction.before.pct)}%</bdi> قبل الفترة و<bdi>${this.ar(p.direction.after.pct)}%</bdi> بعدها.${p.direction.ready>1?` الفترات المؤهلة ${this.periodCount(p.direction.ready)}، وهذه أقدمها.`:''} وصفي لا سببي.</p>`:'';
+    const dir=p.direction?`<p class="insight-note" data-pattern-direction>الاتجاه في ٩٠ يومًا حول ${escapeHtml(p.direction.name)} · ${kinds[p.direction.kind]||p.direction.kind} <bdi>${this.arDate(p.direction.from)} – ${this.arDate(p.direction.to)}</bdi>: <bdi>${this.ar(p.direction.before.pct)}٪</bdi> قبل الفترة و<bdi>${this.ar(p.direction.after.pct)}٪</bdi> بعدها.${p.direction.ready>1?` الفترات المؤهلة ${this.periodCount(p.direction.ready)}، وهذه أقدمها.`:''} وصفي لا سببي.</p>`:'';
     return this.patternBlock('pauses','أثر التوقف',`<ul class="pattern-list">${rows}</ul>${dir}<p class="insight-note">أيام الإيقاف والإجازة محايدة: لا تُحسب إنجازًا ولا إخفاقًا.</p>`);
   },
   render() {
     const container=UI.el('otherView'), active=document.activeElement;
     const focus=active?.matches('[data-decision-days]')?`[data-decision-days="${Number(active.dataset.decisionDays)}"]`:active?.matches('[data-decision-numbers]')?'[data-decision-numbers]':active?.matches('#decisionHabit')?'#decisionHabit':active?.matches('[data-decision-table]')?'[data-decision-table]':active?.matches('#decisionFrom')?'#decisionFrom':active?.matches('#decisionTo')?'#decisionTo':active?.matches('[data-decision-resume]')?'[data-decision-resume]':active?.matches('[data-decision-custom]')?'[data-decision-custom]':active?.matches('[data-decision-apply]')?'[data-decision-apply]':null;
-    container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><div class="decision-patterns-slot"></div><div class="decision-fields-slot"></div><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
+    container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><details class="stats-more" data-stats-more><summary><span>المزيد</span><span class="stats-more-hint">الأنماط والمنهجية</span></summary><div class="decision-patterns-slot"></div><div class="decision-fields-slot"></div></details><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
     this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-habits-slot'),container.querySelector('.decision-patterns-slot'),container.querySelector('.decision-fields-slot'),container.querySelector('.decision-detail-card'));
     if (focus) container.querySelector(focus)?.focus({preventScroll:true});
+    localizeDigits(container);
   },
   paint(summary,weekly,habits,patterns,fields,detail) {
     const model=this.get(), o=this.cache.overview;

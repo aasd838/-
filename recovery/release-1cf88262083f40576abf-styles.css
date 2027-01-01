@@ -748,9 +748,9 @@ body:has(.modal-overlay.active) #phase1Suggestion { visibility: hidden; }
 #settingsOverlay [hidden] { display:none !important; }
 
 /* Habits Pro: local RTL presentation layer. */
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-9b22d01bf7fbc0e5a2d7-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-9b22d01bf7fbc0e5a2d7-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-9b22d01bf7fbc0e5a2d7-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-1cf88262083f40576abf-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-1cf88262083f40576abf-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-1cf88262083f40576abf-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
 :root{
   --font:'IBM Plex Sans Arabic',system-ui,sans-serif;
   --ui-paper:#f3f5fa;--ui-ink:#14233e;--ui-muted:#405370;--ui-line:#dce3ee;
@@ -1959,3 +1959,13 @@ body { font-size: var(--fs-2); }
 .habit-card .row-controls * { --habit-color: var(--paper-ink) !important; }
 .habit-card .row-controls :is(.chip, .check-item, button) { background: transparent; border: 1px solid var(--paper-line); color: var(--paper-ink); }
 .habit-card .row-controls :is(.chip.on, .check-item.on) { background: var(--paper-ink); border-color: var(--paper-ink); color: var(--paper-bg); }
+
+/* ---------- «ورق»: «المزيد» واحد للأنماط والمنهجية ---------- */
+.stats-more { border-top: 1px solid var(--paper-line); margin-top: 10px; }
+.stats-more > summary { list-style: none; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 12px 2px; font-size: var(--fs-2); font-weight: 700; color: var(--paper-ink); cursor: pointer; }
+.stats-more > summary::-webkit-details-marker { display: none; }
+.stats-more > summary::after { content: "⌄"; color: var(--paper-ink-3); font-weight: 400; }
+.stats-more[open] > summary::after { content: "⌃"; }
+.stats-more-hint { font-size: var(--fs-1); font-weight: 400; color: var(--paper-ink-3); }
+/* ---------- «ورق»: شكل واحد لعلامة الإنجاز، بلا تغيير مناطق اللمس ---------- */
+.vi-today-check, .focus-checkbox, .sheet-check, .detail-check, .check-icon-btn { border-radius: 50% !important; }
