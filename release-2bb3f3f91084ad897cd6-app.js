@@ -4864,13 +4864,13 @@ const UI = {
         if(reserve===2 && strength===100)break;
       }
       this.el('viBestFreeze').textContent=progressOutOf(reserve, 2);
-      this.el('viMaxStrength').textContent=strength+'%';
+      this.el('viMaxStrength').textContent=num(strength)+'٪';
     }
-    this.el('statBestStreak').textContent = Habits.bestStreakAcross().best;
+    this.el('statBestStreak').textContent = num(Habits.bestStreakAcross().best);
     const circumference = 2 * Math.PI * 25;
     const offset = circumference - (stats.percent / 100) * circumference;
     this.el('progressRing').style.strokeDashoffset = offset;
-    this.el('progressText').textContent = stats.percent + '%';
+    this.el('progressText').textContent = num(stats.percent) + '٪';
   },
   renderFilters() {
     const today = new Date();
@@ -5153,6 +5153,7 @@ const UI = {
         ${this.timerHtml(habit)}
       </div>`;
     }
+    const arNum=v=>String(v).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
     return `<div class="${cardClass}" data-vi-type="${habit.hType}" data-habit-id="${habit.id}" style="animation-delay:${index * 0.04}s; --habit-color:${safeColor(habit.color)}">
       <div class="vi-habit-heading"><div class="habit-card-header" data-action="open-detail" data-habit-id="${habit.id}" role="button" tabindex="0" aria-label="تفاصيل ${escapeHtml(habit.name)}">
         <div class="habit-icon-circle">${typeIcon}</div>
@@ -5162,26 +5163,24 @@ const UI = {
             <span>${Habits.scheduleLabel(habit)}</span>
             ${firstReminder?`<bdi class="vi-time">${escapeHtml(firstReminder)}</bdi>`:''}
             <span class="habit-meta-dot"></span>
-            <span>قوة ${strength}%</span>
+            <span>قوة ${arNum(strength)}٪</span>
             ${tagsHtml ? '<span class="habit-meta-dot"></span>' + tagsHtml : ''}
           </div>
         </div>
-        <div class="streak-badge ${streakClass}"><svg class="ui-flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg><bdi>${streak.current}</bdi></div>
+        <div class="streak-badge ${streakClass}"><svg class="ui-flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg><bdi>${arNum(streak.current)}</bdi></div>
       </div>${check}</div>
       <div class="row-dots day-grid">${daysHtml}</div>
+      <div class="row-controls">${quantHtml}${this.multiRowHtml(habit)}${this.checklistHtml(habit)}</div>
       <details class="row-more">
-        <summary><span>المزيد</span><span class="row-more-strength">قوة <bdi>${strength}%</bdi></span></summary>
+        <summary><span>المزيد</span><span class="row-more-strength">قوة <bdi>${arNum(strength)}٪</bdi></span></summary>
         <div class="row-more-body">
           ${this.flexRiskHtml(habit)}${miniAdvice}
           ${low || prominentMini ? mini : ''}
-          ${quantHtml}
-          ${this.multiRowHtml(habit)}
-          ${this.checklistHtml(habit)}
           ${this.habitPlanActions(habit)}
           ${low || prominentMini ? '' : mini}
           <div class="habit-strength">
             <div class="strength-track"><div class="strength-fill" style="width:${strength}%; background:${strengthColor};"></div></div>
-            <div class="strength-percent">${strength}%</div>
+            <div class="strength-percent">${arNum(strength)}٪</div>
           </div>
           ${this.flexCard(habit)}${this.connectedCounts('card',[habit])}${STABILIZE_OPT_IN && habit.hType==='quant'?StablePolicies.raiseHtml(habit):''}
         </div>
@@ -7695,12 +7694,37 @@ const StatsPanel = {
   metric(id,label,value,sub,def) {
     return `<details class="decision-metric" id="${id}"><summary><span class="decision-metric-label">${label}</span><span class="decision-metric-value">${value}</span>${sub?`<span class="decision-metric-sub">${sub}</span>`:''}</summary><p class="decision-metric-def">${def}</p></details>`;
   },
+  strengthList() {
+    // The row is a seven-day reading, so it is measured from the same seven
+    // days it draws: no full-history strength walk on every render.
+    const habits=(State.habits||[]).filter(h=>!h.archived);
+    if (!habits.length) return '';
+    const today=DateUtils.format(new Date()), base=DateUtils.parse(today), days=[];
+    for (let i=6;i>=0;i--) days.push(DateUtils.format(new Date(base.getTime()-i*86400000)));
+    const rows=habits.map(h=>{
+      let done=0, scheduled=0;
+      const dots=days.map(d=>{
+        let st='none';
+        try { st=Habits.dayState(h,d,true); } catch (e) { st='none'; }
+        if (st!=='none' && st!=='rest') { scheduled++; if (st==='done') done++; }
+        const k=st==='done'?'done':st==='rest'?'rest':st==='missed'?'miss':'none';
+        return `<i class="paper-dot paper-dot-${k}"></i>`;
+      }).join('');
+      const pct=scheduled?Math.round(done*100/scheduled):null;
+      return `<li class="paper-strength-row" data-strength-habit="${escapeAttr(h.id)}"><span class="paper-strength-name">${escapeHtml(h.name)}</span><span class="paper-spark" aria-hidden="true">${dots}</span><span class="paper-strength-val"><bdi>${pct===null?'—':this.ar(pct)+'%'}</bdi></span></li>`;
+    }).join('');
+    return `<section class="paper-strength" aria-labelledby="paperStrengthTitle">
+      <h3 id="paperStrengthTitle" class="decision-sub">عاداتك · قوة آخر ٧ أيام</h3>
+      <ul class="paper-strength-list">${rows}</ul></section>`;
+  },
   metrics(o,extra) {
     const a=o.adherence, prev=a.prev;
     const prevText=prev?` · السابقة <bdi>${this.ar(prev.done)}</bdi> من <bdi>${this.ar(prev.scheduled)}</bdi>`:'';
     const perfect=o.perfect.count?this.metric('metricPerfect','الأيام المثالية',`<bdi>${this.ar(o.perfect.count)}</bdi>`,`أطول تتابع <bdi>${this.ar(o.perfect.bestRun)}</bdi>`,`الأيام المثالية: يوم كان فيه ${this.ar(3)} عادات مجدولة على الأقل وأُنجزت كلها.`) : this.metric('metricPerfect','الأيام المثالية','<span class="decision-na">يحتاج ٣ عادات</span>','','اليوم المثالي يحتاج ثلاث عادات مجدولة على الأقل، حتى لا يُسمّى يوم بعادة واحدة يومًا مثاليًا.');
-    return `<div class="decision-metrics">
+    return `<div class="paper-hero-metric">
       ${this.metric('metricAdherence','نسبة الالتزام',this.pctText(a.pct),`<bdi>${this.ar(a.done)}</bdi> من ${this.scheduledText(a.scheduled)}${a.mini?` · أيام مصغّرة: <bdi>${this.ar(a.mini)}</bdi>`:''}${prevText}${this.deltaText(a.delta)}`,`الأيام المنجزة ÷ الأيام المجدولة. كل عادة مجدولة في يوم تُعد مرة واحدة، وأيام الراحة والإيقاف والتجميد والإجازة خارج المقام. الأيام غير المثبتة تخرج من المقام. اليوم المصغّر يُعدّ على حدة ولا يدخل البسط، وهو نفس حساب نسبة الالتزام في الإنجازات.${o.assumed?` ${this.habitCountText(o.assumed)} بلا سجل جدول محفوظ تُحسب بجدولها الحالي، كما في الرئيسية والإنجازات.`:''}`)}
+    </div>
+    <div class="decision-metrics">
       ${this.metric('metricScore','متوسط النتيجة اليومية',this.pctText(o.dailyScore),`<bdi>${this.ar(o.scoredDays)}</bdi> يومًا فيه عادة مجدولة`,`متوسط نسبة الإنجاز في الأيام التي كان فيها عادة مجدولة ومثبتة فقط، لا على كل أيام التقويم. الأيام المحايدة لا تدخل المتوسط.`)}
       ${perfect}
       ${this.metric('metricStreak','أطول سلسلة',`<bdi>${this.ar(extra.streak)}</bdi>`,`كما في الرئيسية`,`أطول سلسلة بلغتها أي عادة، بنفس حساب الرئيسية. السلسلة تُعرض مع نسبة الالتزام، لأن كسرها لا يعني أن الفترة فاشلة.`)}
@@ -8622,6 +8646,7 @@ const StatsPanel = {
       ${yearRange?(yearCache?this.yearCards(yearCache,{rebuilt:false}):this.yearLoadingCard()):''}`;
     const tailHtml=`
       ${this.heatmap(o)}
+      ${this.strengthList(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
       <p class="insight-note decision-rule">اليوم يُحسب مرة واحدة: الكامل أولاً، ثم الجزئي، ثم المصغّر. التسجيلات المتزامنة في تفاصيل العادة.</p>
