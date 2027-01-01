@@ -2163,3 +2163,6 @@ body, .text-input, button, select, textarea { font-family: var(--font); }
 .habit-card .vi-today-mark .vi-mark-ring { width: 26px; height: 26px; }
 .habit-card .vi-mark-negative { color: var(--paper-clay); }
 .habit-card .vi-today-check:focus-visible::before { outline: 2px solid var(--paper-clay); outline-offset: 2px; }
+
+/* «ورق»: اسم العادة في الصف بخط المتن (بلا سيريف)، والعناوين وحدها أميري */
+.habit-card .habit-name { font-family: var(--font) !important; font-weight: 700; font-size: 16px; }
