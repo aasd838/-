@@ -6444,9 +6444,9 @@ const UI = {
     const an = Habits.anchorOf(h);
     const deps = Habits.dependentsOf(h);
     const rows = [];
-    if (h.identity) rows.push(`<div class="plan-identity">«${escapeHtml(h.identity)}»</div>`);
-    if (h.stack || an) rows.push(`<div class="plan-row"><b>خطتي:</b> ${an ? 'بعد أن أنتهي من ' + escapeHtml(an.name) + '، ' : ''}سأفعل «${escapeHtml(h.name)}»${h.stack ? ' ' + escapeHtml(h.stack) : ''}</div>`);
-    if (h.tiny) rows.push(`<div class="plan-row"><b>نسخة الدقيقتين:</b> ${escapeHtml(h.tiny)}</div>`);
+    if (h.identity) rows.push(`<div class="plan-identity">«<bdi data-user-text>${escapeHtml(h.identity)}</bdi>»</div>`);
+    if (h.stack || an) rows.push(`<div class="plan-row"><b>خطتي:</b> ${an ? 'بعد أن أنتهي من ' + '<bdi data-user-text>' + escapeHtml(an.name) + '</bdi>' + '، ' : ''}سأفعل «<bdi data-user-text>${escapeHtml(h.name)}</bdi>»${h.stack ? ' ' + escapeHtml(h.stack) : ''}</div>`);
+    if (h.tiny) rows.push(`<div class="plan-row"><b>نسخة الدقيقتين:</b> <bdi data-user-text>${escapeHtml(h.tiny)}</bdi></div>`);
     if (deps.length) rows.push(`<div class="plan-row"><b>تليها:</b> ${deps.map(d => escapeHtml(d.name)).join('، ')}</div>`);
     el.innerHTML = rows.join('');
     el.style.display = rows.length ? '' : 'none';
@@ -7049,8 +7049,8 @@ const StatsPanel = {
     container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><details class="stats-more" data-stats-more><summary><span>المزيد</span><span class="stats-more-hint">الأنماط والمنهجية</span></summary><div class="decision-patterns-slot"></div><div class="decision-fields-slot"></div></details><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
     this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-habits-slot'),container.querySelector('.decision-patterns-slot'),container.querySelector('.decision-fields-slot'),container.querySelector('.decision-detail-card'));
     if (focus) container.querySelector(focus)?.focus({preventScroll:true});
-    localizeDigits(container);
-    snapType(container);
+    // The observer sweeps this render in the same microtask, so a second pass
+    // over the container only repeated the same work on the same nodes.
   },
   paint(summary,weekly,habits,patterns,fields,detail) {
     const model=this.get(), o=this.cache.overview;

@@ -47,7 +47,9 @@
       // count beside it stays an app figure and localises with the rest.
       return `<li><bdi data-user-text>${escapeHtml(name)}</bdi><bdi>${uncertain?'لا تسجيل مؤكد':n}</bdi>${uncertain?'':`<span class="decision-item-track" aria-hidden="true"><span style="width:${100*n/max}%"></span></span>`}</li>`;
     }).join('');
-    const plan=h.plan.length?`<h3>الفرصة الجاية</h3>${h.plan.map(s=>`<p><bdi>${escapeHtml(s)}</bdi></p>`).join('')}`:'';
+    // Plan lines are built from the user's own words (habit name, stack, tiny
+    // version), so they keep their own digits like every other user string.
+    const plan=h.plan.length?`<h3>الفرصة الجاية</h3>${h.plan.map(s=>`<p><bdi data-user-text>${escapeHtml(s)}</bdi></p>`).join('')}`:'';
     const mixed=[...h.records].filter(([d,r])=>d>=from && d<=through && r.other.length);
     const rawAmounts=[...h.quantityRecords].filter(([d])=>d>=from && d<=through);
     const quantities=rawAmounts.length?`<h3>قراءات بدون هدف تاريخي مثبت</h3><ul class="decision-raw">${rawAmounts.map(([d,v])=>`<li><time datetime="${d}">${this.date(d)}</time> <bdi>${v}</bdi></li>`).join('')}</ul>`:'';
