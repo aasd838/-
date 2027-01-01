@@ -2211,3 +2211,8 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .decision-cell-rest { background: #F6F0E1; border: 1px solid #D9CDB4; background-image: repeating-linear-gradient(135deg, rgba(30,42,34,.22) 0 2px, transparent 2px 5px); }
 .decision-cell-unknown { background: #EDE6D4; border: 1.5px dashed #6F7B69; }
 .decision-cell-before { background: transparent; border: 1px dotted #C6BBA2; }
+
+/* «ورق» — عاداتك في آخر ٧ أيام: خط اتجاه صغير بلون الطين بدل النقاط، والنسبة تبقى */
+.paper-spark { display: block; flex: 0 0 auto; color: var(--paper-clay); }
+.paper-strength-row .paper-spark path { stroke-width: 1.6; }
+.paper-spark.is-empty { color: rgba(30,42,34,.22); }

@@ -112,15 +112,21 @@
     for (let i=6;i>=0;i--) days.push(DateUtils.format(new Date(base.getTime()-i*86400000)));
     const rows=habits.map(h=>{
       let done=0, scheduled=0;
-      const dots=days.map(d=>{
+      // «ورق»: خط اتجاه صغير لكل عادة كما في الصورة، بدل النقاط. القيمة لكل يوم:
+      // منجز = أعلى، لم ينجز = أسفل، ويوم راحة يمدّ الخط على حاله.
+      const pts=days.map((d,i)=>{
         let st='none';
         try { st=Habits.dayState(h,d,true); } catch (e) { st='none'; }
         if (st!=='none' && st!=='rest') { scheduled++; if (st==='done') done++; }
-        const k=st==='done'?'done':st==='rest'?'rest':st==='missed'?'miss':'none';
-        return `<i class="paper-dot paper-dot-${k}"></i>`;
-      }).join('');
+        if (st==='rest') return null;
+        return st==='done'?1:0;
+      });
+      let carry=0; const vals=pts.map(v=>{ if(v!==null) carry=v; return carry; });
+      const W=76,H=18,pad=2,step=(W-2*pad)/6;
+      const line=vals.map((v,i)=>`${i?'L':'M'}${(pad+i*step).toFixed(1)} ${(H-pad-v*(H-2*pad)).toFixed(1)}`).join(' ');
+      const spark=`<svg class="paper-spark${scheduled?'':' is-empty'}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" focusable="false"><path d="${line}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
       const pct=scheduled?Math.round(done*100/scheduled):null;
-      return `<li class="paper-strength-row" data-strength-habit="${escapeAttr(h.id)}"><span class="paper-strength-name">${escapeHtml(h.name)}</span><span class="paper-spark" aria-hidden="true">${dots}</span><span class="paper-strength-val"><bdi>${pct===null?'—':this.ar(pct)+'%'}</bdi></span></li>`;
+      return `<li class="paper-strength-row" data-strength-habit="${escapeAttr(h.id)}"><span class="paper-strength-name">${escapeHtml(h.name)}</span>${spark}<span class="paper-strength-val"><bdi>${pct===null?'—':this.ar(pct)+'%'}</bdi></span></li>`;
     }).join('');
     return `<section class="paper-strength" aria-labelledby="paperStrengthTitle">
       <h3 id="paperStrengthTitle" class="decision-sub">عاداتك · قوة آخر ٧ أيام</h3>

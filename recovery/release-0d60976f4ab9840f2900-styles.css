@@ -748,12 +748,12 @@ body:has(.modal-overlay.active) #phase1Suggestion { visibility: hidden; }
 #settingsOverlay [hidden] { display:none !important; }
 
 /* Habits Pro: local RTL presentation layer. */
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-059ac2abf82907af0f4f-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-059ac2abf82907af0f4f-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-059ac2abf82907af0f4f-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-0d60976f4ab9840f2900-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-0d60976f4ab9840f2900-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-0d60976f4ab9840f2900-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
 /* عنوان «ورق» أميري ويُشحن مع التطبيق، فيُرسم على كل هاتف بدل الاعتماد على خط النظام */
-@font-face{font-family:'Amiri';src:url('./release-059ac2abf82907af0f4f-amiri-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
-@font-face{font-family:'Amiri';src:url('./release-059ac2abf82907af0f4f-amiri-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Amiri';src:url('./release-0d60976f4ab9840f2900-amiri-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Amiri';src:url('./release-0d60976f4ab9840f2900-amiri-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
 :root{
   --font:'IBM Plex Sans Arabic',system-ui,sans-serif;
   --ui-paper:#f3f5fa;--ui-ink:#14233e;--ui-muted:#405370;--ui-line:#dce3ee;
@@ -2211,3 +2211,8 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .decision-cell-rest { background: #F6F0E1; border: 1px solid #D9CDB4; background-image: repeating-linear-gradient(135deg, rgba(30,42,34,.22) 0 2px, transparent 2px 5px); }
 .decision-cell-unknown { background: #EDE6D4; border: 1.5px dashed #6F7B69; }
 .decision-cell-before { background: transparent; border: 1px dotted #C6BBA2; }
+
+/* «ورق» — عاداتك في آخر ٧ أيام: خط اتجاه صغير بلون الطين بدل النقاط، والنسبة تبقى */
+.paper-spark { display: block; flex: 0 0 auto; color: var(--paper-clay); }
+.paper-strength-row .paper-spark path { stroke-width: 1.6; }
+.paper-spark.is-empty { color: rgba(30,42,34,.22); }
