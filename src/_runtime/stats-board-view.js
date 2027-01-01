@@ -165,7 +165,8 @@
     for (const r of o.rows) {
       const day=o.dayOf.get(r.d);
       const state=this.dayState(day,o.habitCount), label=this.stateLabel(state);
-      const glyph=state==='complete'?'✓':state==='partial'?'·':state==='rest'?'–':state==='unknown'?'؟':'';
+      // «ورق»: الخلية بلا علامة داخلية؛ الحالة تُقرأ من اللون والنسيج، والوصف يبقى في aria-label.
+      const glyph='';
       cells.push(`<span class="decision-cell decision-cell-${state}" role="img" aria-label="${this.ar(r.d)}: ${label}"><i aria-hidden="true">${glyph}</i></span>`);
     }
     return `<section class="decision-heat" aria-labelledby="decisionHeatTitle"><h3 id="decisionHeatTitle" class="decision-sub">خريطة الأيام</h3>
