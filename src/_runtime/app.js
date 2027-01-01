@@ -264,11 +264,34 @@ const snapType = root => {
     if (Math.abs(best - size) > 0.01) el.style.setProperty('font-size', best + 'px', 'important');
   }
 };
+// What the user typed is shown exactly as typed: the numeral rule belongs to the
+// values the app computes, never to a habit name, an item, a journal entry or a
+// day note. Those are recognised two ways - by the container they sit in, and by
+// being exactly one of the user's own strings - so a name like «Z1» keeps its
+// Latin digit on every screen while the figures around it still localise.
+const USER_TEXT_SELECTOR = '[data-user-text],.journal-entry,.day-note,.habit-name,.detail-hero-name,.stat-habit-name,.paper-strength-name,.frozen-row-name,.focus-name';
+const userStrings = () => {
+  const set = new Set();
+  const add = v => { const t = String(v ?? '').trim(); if (t && /[0-9%]/.test(t)) set.add(t); };
+  const habits = (typeof State !== 'undefined' && State.habits) || [];
+  for (const h of habits) {
+    add(h.name); add(h.trigger); add(h.alternative); add(h.identity); add(h.stack);
+    if (h.journals) for (const k in h.journals) add(h.journals[k]);
+    if (Array.isArray(h.items)) for (const it of h.items) add(it && it.name);
+  }
+  const notes = (typeof State !== 'undefined' && State.dayNotes) || {};
+  for (const k in notes) add(notes[k]);
+  return set;
+};
 const localizeDigits = root => {
   const host = root || document.body; if (!host || !host.ownerDocument) return;
+  const mine = userStrings();
   const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, { acceptNode(n) {
     if (!/[0-9%]/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
-    for (let p = n.parentElement; p && p !== host.parentElement; p = p.parentElement) {
+    const holder = n.parentElement;
+    if (holder && holder.closest && holder.closest(USER_TEXT_SELECTOR)) return NodeFilter.FILTER_REJECT;
+    if (mine.has(n.nodeValue.trim())) return NodeFilter.FILTER_REJECT;
+    for (let p = holder; p && p !== host.parentElement; p = p.parentElement) {
       const tag = p.tagName;
       if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
       if (p.hasAttribute('data-latin-digits')) return NodeFilter.FILTER_REJECT;
