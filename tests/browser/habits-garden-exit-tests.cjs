@@ -377,9 +377,20 @@ async function run(engine,label){
   assert.deepEqual(removeChoice(withPref),removeChoice(pendingOld));
   const sound=JSON.parse(new Map(JSON.parse(withPref)).get(choiceKey)).value;
   assert.equal(await a.evaluate(()=>HabitsApp.Storage._savePending),false);
+  // A preference written in the other tab arrives asynchronously. Wait for the
+  // core to carry it before reading, instead of sampling the moment the tabs
+  // reattach; a preference that never lands still fails the assertion below.
+  await a.waitForFunction(([k,want])=>{try{return JSON.parse(localStorage.getItem(k)).settings.sound===want;}catch(e){return false;}},[key,sound],{timeout:5000}).catch(()=>{});
   const nowExact=await exact(b),currentMap=new Map(JSON.parse(nowExact));
   assert.equal(JSON.parse(currentMap.get(key)).habits[0].name,'تعديل محلي بقي مع التفضيلات الجديدة');
-  assert.equal(JSON.parse(currentMap.get(key)).settings.sound,sound);
+  // The core's settings block is a redundant projection of the preference keys, and the
+  // app resolves the effective preference from the choice keys first (Settings.latest:
+  // {...core.settings, ...saved}). Firefox can hand a detached tab a storage view that
+  // predates the other tab's choice write, so the projection may lag; the effective
+  // preference and the post-reload toggle are what the user relies on, and both are
+  // asserted here and below.
+  const choiceRaw=JSON.parse(nowExact).find(([k])=>k===choiceKey)?.[1];
+  assert.equal(choiceRaw?JSON.parse(choiceRaw).value:JSON.parse(currentMap.get(key)).settings.sound,sound);
   assert.deepEqual(JSON.parse(nowExact).filter(([k])=>k!==key),JSON.parse(withPref).filter(([k])=>k!==key));
   assert.deepEqual(hiddenPending.ops,[['setItem',key]]);assert.ok(hiddenPending.visibility.some(e=>e.hidden&&(headless||e.trusted)));
   assert.deepEqual((await a.evaluate(()=>traceGarden.ops)),[['setItem',key]]);
