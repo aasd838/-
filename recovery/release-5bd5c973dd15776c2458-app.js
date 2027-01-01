@@ -5223,7 +5223,7 @@ const UI = {
         </div>
         <div class="streak-badge ${streakClass}"><svg class="ui-flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg><bdi>${arDigits(streak.current)}</bdi></div>
       </div></div>
-      <div class="row-dots day-grid">${daysHtml}</div>
+      <div class="row-dots day-grid" data-action="open-detail" data-habit-id="${habit.id}" role="button" tabindex="0" aria-label="تفاصيل ${escapeHtml(habit.name)}">${daysHtml}</div>
       <div class="row-controls">${quantHtml}${this.multiRowHtml(habit)}${this.checklistHtml(habit)}</div>
       <details class="row-more">
         <summary><span>المزيد</span><span class="row-more-strength">قوة <bdi>${arDigits(strength)}٪</bdi></span></summary>
@@ -7773,6 +7773,13 @@ const StatsPanel = {
       <ul class="paper-strength-list">${rows}</ul></section>`;
   },
   metrics(o,extra) {
+    let freeze=0, topStrength=0;
+    for (const h of (State.habits||[])) {
+      if (h.archived) continue;
+      if (FLEX_OPT_IN && freeze<2) { try { freeze=Math.max(freeze, Flex.available(h, DateUtils.todayStr()).credits); } catch (e) {} }
+      if (topStrength<100) { try { topStrength=Math.max(topStrength, Habits.calculateStrength(h)); } catch (e) {} }
+      if (freeze===2 && topStrength===100) break;
+    }
     const a=o.adherence, prev=a.prev;
     const prevText=prev?` · السابقة <bdi>${this.ar(prev.done)}</bdi> من <bdi>${this.ar(prev.scheduled)}</bdi>`:'';
     const perfect=o.perfect.count?this.metric('metricPerfect','الأيام المثالية',`<bdi>${this.ar(o.perfect.count)}</bdi>`,`أطول تتابع <bdi>${this.ar(o.perfect.bestRun)}</bdi>`,`الأيام المثالية: يوم كان فيه ${this.ar(3)} عادات مجدولة على الأقل وأُنجزت كلها.`) : this.metric('metricPerfect','الأيام المثالية','<span class="decision-na">يحتاج ٣ عادات</span>','','اليوم المثالي يحتاج ثلاث عادات مجدولة على الأقل، حتى لا يُسمّى يوم بعادة واحدة يومًا مثاليًا.');
@@ -7783,6 +7790,8 @@ const StatsPanel = {
       ${this.metric('metricScore','متوسط النتيجة اليومية',this.pctText(o.dailyScore),`<bdi>${this.ar(o.scoredDays)}</bdi> يومًا فيه عادة مجدولة`,`متوسط نسبة الإنجاز في الأيام التي كان فيها عادة مجدولة ومثبتة فقط، لا على كل أيام التقويم. الأيام المحايدة لا تدخل المتوسط.`)}
       ${perfect}
       ${this.metric('metricStreak','أطول سلسلة',`<bdi>${this.ar(extra.streak)}</bdi>`,`كما في الرئيسية`,`أطول سلسلة بلغتها أي عادة، بنفس حساب الرئيسية. السلسلة تُعرض مع نسبة الالتزام، لأن كسرها لا يعني أن الفترة فاشلة.`)}
+      ${this.metric('metricFreeze','أعلى رصيد تجميد',`<bdi>${this.ar(freeze)}</bdi>`,`من ${this.ar(2)}`,`أعلى رصيد تجميد متاح لعادة واحدة اليوم، من اثنين. نفس حساب الرئيسية: الرصيد المتاح لكل عادة، ويُعرض أعلاها.`)}
+      ${this.metric('metricTopStrength','أعلى قوة عادة',this.pctText(topStrength),'','أقوى عادة اليوم بقوة من ٠ إلى ١٠٠٪، بنفس حساب قوة العادة في القائمة وفي الإنجازات.')}
     </div>`;
   },
   comebackLine(o,habitId,streak) {

@@ -127,6 +127,13 @@
       <ul class="paper-strength-list">${rows}</ul></section>`;
   },
   metrics(o,extra) {
+    let freeze=0, topStrength=0;
+    for (const h of (State.habits||[])) {
+      if (h.archived) continue;
+      if (FLEX_OPT_IN && freeze<2) { try { freeze=Math.max(freeze, Flex.available(h, DateUtils.todayStr()).credits); } catch (e) {} }
+      if (topStrength<100) { try { topStrength=Math.max(topStrength, Habits.calculateStrength(h)); } catch (e) {} }
+      if (freeze===2 && topStrength===100) break;
+    }
     const a=o.adherence, prev=a.prev;
     const prevText=prev?` · السابقة <bdi>${this.ar(prev.done)}</bdi> من <bdi>${this.ar(prev.scheduled)}</bdi>`:'';
     const perfect=o.perfect.count?this.metric('metricPerfect','الأيام المثالية',`<bdi>${this.ar(o.perfect.count)}</bdi>`,`أطول تتابع <bdi>${this.ar(o.perfect.bestRun)}</bdi>`,`الأيام المثالية: يوم كان فيه ${this.ar(3)} عادات مجدولة على الأقل وأُنجزت كلها.`) : this.metric('metricPerfect','الأيام المثالية','<span class="decision-na">يحتاج ٣ عادات</span>','','اليوم المثالي يحتاج ثلاث عادات مجدولة على الأقل، حتى لا يُسمّى يوم بعادة واحدة يومًا مثاليًا.');
@@ -137,6 +144,8 @@
       ${this.metric('metricScore','متوسط النتيجة اليومية',this.pctText(o.dailyScore),`<bdi>${this.ar(o.scoredDays)}</bdi> يومًا فيه عادة مجدولة`,`متوسط نسبة الإنجاز في الأيام التي كان فيها عادة مجدولة ومثبتة فقط، لا على كل أيام التقويم. الأيام المحايدة لا تدخل المتوسط.`)}
       ${perfect}
       ${this.metric('metricStreak','أطول سلسلة',`<bdi>${this.ar(extra.streak)}</bdi>`,`كما في الرئيسية`,`أطول سلسلة بلغتها أي عادة، بنفس حساب الرئيسية. السلسلة تُعرض مع نسبة الالتزام، لأن كسرها لا يعني أن الفترة فاشلة.`)}
+      ${this.metric('metricFreeze','أعلى رصيد تجميد',`<bdi>${this.ar(freeze)}</bdi>`,`من ${this.ar(2)}`,`أعلى رصيد تجميد متاح لعادة واحدة اليوم، من اثنين. نفس حساب الرئيسية: الرصيد المتاح لكل عادة، ويُعرض أعلاها.`)}
+      ${this.metric('metricTopStrength','أعلى قوة عادة',this.pctText(topStrength),'','أقوى عادة اليوم بقوة من ٠ إلى ١٠٠٪، بنفس حساب قوة العادة في القائمة وفي الإنجازات.')}
     </div>`;
   },
   comebackLine(o,habitId,streak) {

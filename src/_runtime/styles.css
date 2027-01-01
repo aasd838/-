@@ -1663,9 +1663,11 @@ h1, h2, h3, .modal-title, .decision-sub, .insight-card-title, .habit-name, .list
 }
 .ui-day-hero .vi-hero-copy p { font-size: 12px; color: var(--paper-ink-3); margin-top: 2px; }
 .ui-day-hero .progress-ring-wrap { width: 52px; height: 52px; flex: 0 0 52px; }
-.ui-day-hero .progress-ring-bg { stroke: var(--paper-line); }
-.ui-day-hero .progress-ring-fill { stroke: var(--paper-clay); }
-.ui-day-hero .progress-ring-text { font-size: 11px; color: var(--paper-ink); font-family: var(--font-head); }
+.ui-day-hero .progress-ring-bg { stroke: #D8CDB7; stroke-width: 5; }
+.ui-day-hero .progress-ring-fill { stroke: var(--paper-clay); stroke-width: 5; }
+.ui-day-hero .progress-ring-text { font-size: 16px !important; font-weight: 700; line-height: 1; color: var(--paper-clay) !important; font-family: var(--font); direction: rtl; unicode-bidi: isolate; display: grid; place-items: center; letter-spacing: 0; }
+.ui-day-hero .progress-ring-wrap, .ui-day-hero .progress-ring-svg { width: 52px; height: 52px; }
+.ui-day-hero .progress-ring-wrap { flex: 0 0 52px; }
 
 /* ثلاثة أرقام مفصولة بخطوط شعرية */
 .stats-bar { display: flex; gap: 0; background: transparent; border: 0; border-bottom: 1px solid var(--paper-line); border-radius: 0; box-shadow: none; padding: 10px 0; }
@@ -2130,3 +2132,34 @@ body, .text-input, button, select, textarea { font-family: var(--font); }
   letter-spacing: 0 !important;
   font-weight: 700 !important;
 }
+
+/* الرئيسية: شريط الأرقام الثلاثة (أطول سلسلة، رصيد التجميد، أعلى قوة) انتقل إلى الإحصائيات */
+.stats-bar { display: none !important; }
+
+/* «ورق»: لا سطر «المزيد» ظاهرًا؛ الصف نفسه يفتح التفاصيل. يبقى المقبض في الشجرة
+   لقارئ الشاشة ولوحة المفاتيح، فلا تُفقد أي وظيفة كانت تحته. */
+.habit-card .row-more > summary {
+  position: absolute !important; width: 1px; height: 1px; padding: 0 !important; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.habit-card .row-more { flex: 0 0 100%; margin: 0; }
+.habit-card .row-more-body { padding-top: 4px; }
+.habit-card .habit-card-header { cursor: pointer; }
+
+/* «ورق»: الدائرة تُرسم صغيرة بنسبة اسم العادة، ومساحة اللمس تبقى ٤٤ بكسل */
+.habit-card .vi-today-check {
+  width: 44px; height: 44px; flex: 0 0 44px; background: transparent; border: 0;
+  position: relative; color: var(--paper-ink);
+}
+.habit-card .vi-today-check::before {
+  content: ''; position: absolute; inset: 50% auto auto 50%; translate: -50% -50%;
+  width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--paper-line);
+  background: transparent; pointer-events: none;
+}
+.habit-card .vi-today-check[aria-pressed="true"] { background: transparent; color: #fff; }
+.habit-card .vi-today-check[aria-pressed="true"]::before { background: #24352B; border-color: #24352B; }
+.habit-card .vi-today-check .vi-icon { width: 14px; height: 14px; stroke-width: 2.6; position: relative; z-index: 1; }
+.habit-card .vi-today-mark { color: var(--paper-ink); }
+.habit-card .vi-today-mark .vi-mark-ring { width: 26px; height: 26px; }
+.habit-card .vi-mark-negative { color: var(--paper-clay); }
+.habit-card .vi-today-check:focus-visible::before { outline: 2px solid var(--paper-clay); outline-offset: 2px; }
