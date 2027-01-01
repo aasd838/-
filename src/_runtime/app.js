@@ -7015,6 +7015,7 @@ const StatsPanel = {
       ${yearRange?(yearCache?this.yearCards(yearCache,{rebuilt:false}):this.yearLoadingCard()):''}`;
     const tailHtml=`
       ${this.heatmap(o)}
+      ${this.strengthList(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
       <p class="insight-note decision-rule">اليوم يُحسب مرة واحدة: الكامل أولاً، ثم الجزئي، ثم المصغّر. التسجيلات المتزامنة في تفاصيل العادة.</p>

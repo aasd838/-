@@ -1644,3 +1644,252 @@ h1, h2, h3, .modal-title, .decision-sub, .insight-card-title, .habit-name, .list
 .habit-card .row-dots { flex: 0 0 auto; margin-inline-start: 8px; }
 .habit-card .row-more { flex: 0 0 100%; }
 .habit-card .row-more > summary { padding: 0 0 2px; }
+
+/* ---------- «ورق»: الرئيسية كما في الصورة ---------- */
+.ui-day-hero {
+  background: transparent; color: var(--paper-ink);
+  border: 0; border-bottom: 1px solid var(--paper-line); border-radius: 0;
+  box-shadow: none; padding: 10px 0 14px; display: flex; align-items: center; gap: 12px;
+}
+.ui-day-hero .vi-hero-copy { flex: 1 1 auto; }
+.ui-day-hero .vi-hero-copy > span { font-size: 11px; color: var(--paper-ink-3); }
+.ui-day-hero .vi-hero-copy b { display: block; }
+.ui-day-hero .vi-hero-copy b #statDone {
+  font-family: var(--font-head); font-size: 40px; line-height: 1.05; font-weight: 700;
+  color: var(--paper-ink); letter-spacing: 0;
+}
+.ui-day-hero .vi-hero-copy p { font-size: 12px; color: var(--paper-ink-3); margin-top: 2px; }
+.ui-day-hero .progress-ring-wrap { width: 52px; height: 52px; flex: 0 0 52px; }
+.ui-day-hero .progress-ring-bg { stroke: var(--paper-line); }
+.ui-day-hero .progress-ring-fill { stroke: var(--paper-clay); }
+.ui-day-hero .progress-ring-text { font-size: 11px; color: var(--paper-ink); font-family: var(--font-head); }
+
+/* ثلاثة أرقام مفصولة بخطوط شعرية */
+.stats-bar { display: flex; gap: 0; background: transparent; border: 0; border-bottom: 1px solid var(--paper-line); border-radius: 0; box-shadow: none; padding: 10px 0; }
+.stats-bar .stat-chip { flex: 1 1 0; background: transparent; border: 0; border-radius: 0; padding: 0 10px; text-align: center; }
+.stats-bar .stat-chip + .stat-chip { border-inline-start: 1px solid var(--paper-line); }
+.stats-bar .stat-chip-value { font-family: var(--font-head); font-size: 22px; font-weight: 700; color: var(--paper-ink); justify-content: center; }
+.stats-bar .stat-chip-value svg { display: none; }
+.stats-bar .stat-chip-label { font-size: 11px; color: var(--paper-ink-3); }
+
+/* فلاتر نصية بلا حبّات ولا أعداد */
+.filters { display: flex; gap: 18px; padding: 8px 0 0; border: 0; background: transparent; }
+.filters .filter-chip {
+  background: transparent; border: 0; border-radius: 0; padding: 6px 0;
+  font-size: 13px; color: var(--paper-ink-3); box-shadow: none;
+}
+.filters .filter-chip.active { color: var(--paper-ink); font-weight: 700; border-bottom: 2px solid var(--paper-clay); }
+.filters .filter-chip-count { display: none; }
+.filters .filter-chip[data-filter="strong"], .filters .filter-chip[data-filter="weak"] { display: none; }
+
+/* ---------- «ورق»: الإحصائيات ---------- */
+.decision-metrics { display: flex; flex-wrap: wrap; gap: 0; border-top: 1px solid var(--paper-line); border-bottom: 1px solid var(--paper-line); }
+.decision-metric { flex: 1 1 33%; border: 0; border-radius: 0; padding: 12px 8px; }
+.decision-metric + .decision-metric { border-inline-start: 1px solid var(--paper-line); }
+.decision-metric > summary { display: block; }
+.decision-metric-label { display: block; font-size: 11px; color: var(--paper-ink-3); }
+.decision-metric-value { font-family: var(--font-head); font-size: 26px; font-weight: 700; color: var(--paper-ink); }
+.decision-metric-sub, .decision-metric-def { display: none; }
+.decision-metric#metricAdherence { flex: 1 1 100%; border-inline-start: 0; border-bottom: 1px solid var(--paper-line); padding-bottom: 14px; }
+.decision-metric#metricAdherence .decision-metric-value { font-size: 56px; line-height: 1; }
+.decision-metric#metricAdherence .decision-metric-sub { display: block; font-size: 12px; color: var(--paper-ink-3); margin-top: 4px; }
+.decision-metric .decision-delta { font-size: 11px; }
+
+/* ---------- «ورق»: تصحيحات ---------- */
+/* الحلقة على يمين الرقم كما في الصورة */
+.ui-day-hero { flex-direction: row-reverse; }
+.ui-day-hero .vi-hero-copy { text-align: right; }
+/* شريط «عاداتي» وورقة الخلفية */
+.header, .header-top, .list-header, .filters { background: var(--paper-bg); }
+.header { border-bottom: 1px solid var(--paper-line); }
+.list-header { border-bottom: 0; }
+.sort-btn { background: transparent; border: 0; color: var(--paper-ink-3); font-size: 11px; }
+/* الإحصائيات: ألوان الخريطة والوسوم */
+.decision-cell-complete { background: #1E3A2B; }
+.decision-cell-partial { background: #A9C4AE; }
+.decision-cell-none { background: #EFE7D4; background-image: radial-gradient(circle, rgba(30,58,43,.28) 1px, transparent 1.4px); background-size: 5px 5px; }
+.decision-cell-rest { background: repeating-linear-gradient(135deg, #F1EAD8 0 3px, #DCD2BC 3px 4px); }
+.decision-cell-unknown { background: transparent; border: 1px dashed var(--paper-line); }
+.decision-cell-before { background: none; border: 1px dotted rgba(30,58,43,.18); }
+.decision-heat-legend span:nth-child(5), .decision-heat-legend span:nth-child(6) { display: none; }
+.decision-na { font-family: var(--font-head); font-size: 18px; color: var(--paper-ink-3); }
+.decision-metric summary { list-style: none; cursor: default; }
+.decision-metric summary::-webkit-details-marker { display: none; }
+.decision-metric summary::after { content: none; }
+.decision-coverage, [data-decision-coverage] { font-size: 11px; color: var(--paper-ink-3); background: transparent; border: 0; padding: 6px 0; }
+.decision-dist-bar { background: var(--card-2); }
+.decision-dist-complete { background: #1E3A2B; }
+.decision-dist-partial { background: #A9C4AE; }
+.decision-dist-none { background: repeating-linear-gradient(90deg,#EFE7D4 0 3px,#DCD2BC 3px 4px); }
+
+/* المؤشر الثاني: رقم دائمًا، لا جملة ناقصة */
+.decision-metric#metricPerfect .decision-na { font-size: 0; }
+.decision-metric#metricPerfect .decision-na::after { content: "٠"; font-family: var(--font-head); font-size: 26px; font-weight: 700; color: var(--paper-ink); }
+.decision-metric#metricPerfect .decision-metric-value { display: block; }
+
+/* ---------- «ورق»: التركيز والحديقة والإنجازات ---------- */
+.focus-intro-title, .garden-tree-name, .achievement-title, .garden-header-title { font-family: var(--font-head); font-weight: 700; }
+.focus-item, .garden-tree-card, .garden-tree-header, .achievement-card, .track-card, .garden-card {
+  background: transparent; box-shadow: none; border: 0; border-radius: 0;
+  border-bottom: 1px solid var(--paper-line-soft);
+}
+.focus-item { padding: 12px 0; }
+.focus-check, .focus-item .check-circle, .focus-done-btn {
+  background: transparent; border: 1px solid var(--paper-line); color: var(--paper-ink);
+}
+.focus-item.done .focus-check, .focus-check.done { background: var(--paper-ink); border-color: var(--paper-ink); color: var(--paper-bg); }
+.garden-stage { background: transparent; border: 1px solid var(--paper-line); border-radius: 999px; }
+.achievement-icon { background: transparent; border: 1px solid var(--paper-line); border-radius: 50%; }
+.achievement-card.locked { opacity: .55; filter: none; }
+.track-progress-fill, .progress-fill, .strength-fill { background: var(--paper-ink); }
+.track-progress, .progress-track, .strength-track { background: rgba(30,58,43,.12); }
+
+/* ---------- «ورق»: ضبط دقيق للأصناف الحقيقية ---------- */
+.focus-checkbox { width: 40px; height: 40px; border-radius: 10px; background: transparent; border: 1px solid var(--paper-line); }
+.focus-item.rest .focus-checkbox { border-style: dashed; }
+.focus-item.done .focus-checkbox { background: var(--paper-ink); border-color: var(--paper-ink); }
+.focus-checkbox svg { stroke: var(--paper-bg); }
+.focus-quant-btn { background: transparent; border: 1px solid var(--paper-line); color: var(--paper-ink); border-radius: 8px; }
+.focus-intro-sub, .focus-meta { color: var(--paper-ink-3); }
+.garden-intro { display: block; padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--paper-line); border-radius: 0; background: none; }
+.garden-intro h2 { font-family: var(--font-head); font-size: 1.4rem; }
+.garden-tools { padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--paper-line-soft); border-radius: 0; background: none; }
+.garden-tools .text-input { background: transparent; border: 1px solid var(--paper-line); border-radius: 8px; color: var(--paper-ink); }
+.rh-control { background: transparent; border: 1px solid var(--paper-line); border-radius: 8px; color: var(--paper-ink); }
+.garden-bed { background: none; border: 0; border-bottom: 1px solid var(--paper-line-soft); border-radius: 0; box-shadow: none; margin-bottom: 0; }
+.garden-bed[open] { border-bottom-color: var(--paper-line); }
+.garden-bed-icon { color: var(--paper-ink); }
+.garden-stage, .garden-stage-name { background: transparent; border: 1px solid var(--paper-line); border-radius: 999px; color: var(--paper-ink); }
+.garden-tree { border-radius: 0; background: none; border: 1px solid transparent; }
+.achievement-icon { background: none; border: 1px solid var(--paper-line); color: var(--paper-ink); }
+.achievement-card.locked .achievement-icon { background: none; border-style: dashed; }
+.achievement-card { background: none; border: 0; border-bottom: 1px solid var(--paper-line-soft); border-radius: 0; box-shadow: none; }
+
+/* ---------- «ورق»: مسارات الإنجازات ---------- */
+.track-intro, .track-badge, .track-legacy {
+  background: none; border: 0; border-bottom: 1px solid var(--paper-line-soft);
+  border-radius: 0; box-shadow: none; padding: 14px 0;
+}
+.track-intro { border-bottom-color: var(--paper-line); }
+.track-intro h2, .achievement-track > h2, .track-title h3 { font-family: var(--font-head); }
+.track-level { border: 1px solid var(--paper-line); border-radius: 999px; background: none; }
+.track-level.earned { border-color: var(--paper-ink); }
+.track-badge progress, .track-legacy progress {
+  appearance: none; -webkit-appearance: none; inline-size: 100%; block-size: 4px;
+  border: 0; border-radius: 0; background: rgba(30,58,43,.12); color: var(--paper-ink);
+}
+.track-badge progress::-webkit-progress-bar { background: rgba(30,58,43,.12); border-radius: 0; }
+.track-badge progress::-webkit-progress-value { background: var(--paper-ink); border-radius: 0; }
+.track-badge progress::-moz-progress-bar { background: var(--paper-ink); border-radius: 0; }
+.ach-progress { background: rgba(30,58,43,.12); border-radius: 0; }
+.ach-progress-fill { background: var(--paper-ink); border-radius: 0; }
+.track-raw, .track-kept { color: var(--paper-ink-3); }
+
+/* ---------- «ورق»: الإحصائيات ---------- */
+.decision-metrics { border: 0; border-top: 1px solid var(--paper-line); border-bottom: 1px solid var(--paper-line); border-radius: 0; background: none; display: grid; grid-template-columns: repeat(3, 1fr); }
+.decision-metric { border: 0; border-inline-start: 1px solid var(--paper-line); border-radius: 0; background: none; padding: 12px 8px; text-align: center; }
+.decision-metric:first-child { border-inline-start: 0; }
+.decision-metric-value { font-family: var(--font-head); font-size: 1.5rem; font-weight: 700; }
+.decision-toggle { background: none; border: 0; gap: 14px; padding: 0; }
+.decision-toggle button { background: none; border: 0; border-bottom: 1px solid transparent; border-radius: 0; padding: 2px 0; color: var(--paper-ink-3); font-size: 13px; }
+.decision-toggle button[aria-pressed="true"] { color: var(--paper-ink); border-bottom-color: var(--clay, #B4553A); font-weight: 700; }
+.decision-current-line, .decision-coverage, .insight-note { background: none; border: 0; }
+.paper-strength { margin: 18px 0 8px; }
+.paper-strength-list { list-style: none; margin: 0; padding: 0; }
+.paper-strength-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--paper-line-soft); }
+.paper-strength-name { flex: 1 1 auto; font-size: 14px; color: var(--paper-ink); }
+.paper-spark { display: inline-flex; gap: 3px; direction: ltr; }
+.paper-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; background: rgba(30,58,43,.13); }
+.paper-dot-done { background: var(--paper-ink); }
+.paper-dot-miss { background: #C8A08C; }
+.paper-dot-rest { background: transparent; box-shadow: inset 0 0 0 1px var(--paper-line); }
+.paper-strength-val { min-width: 42px; text-align: end; font-size: 13px; color: var(--paper-ink-2); font-variant-numeric: tabular-nums; }
+.stat-habit { border: 0; border-bottom: 1px solid var(--paper-line-soft); border-radius: 0; background: none; box-shadow: none; }
+
+/* ---------- «ورق»: هيرو الإحصائيات + صف المؤشرات ---------- */
+.paper-hero-metric { text-align: center; padding: 4px 0 14px; }
+.paper-hero-metric .decision-metric { border: 0; background: none; padding: 0; }
+.paper-hero-metric .decision-metric-label { display: block; font-size: 12px; color: var(--paper-ink-3); }
+.paper-hero-metric .decision-metric-value { display: block; font-family: var(--font-head); font-size: 3.6rem; font-weight: 700; line-height: 1.1; color: var(--paper-ink); }
+.paper-hero-metric .decision-metric-sub { display: block; font-size: 12px; color: var(--paper-ink-3); margin-top: 2px; }
+.paper-hero-metric .decision-metric-def { display: none; }
+.paper-hero-metric .decision-metric[open] .decision-metric-def { display: block; }
+.decision-metric-value { font-family: var(--font-head); font-size: 1.45rem; font-weight: 700; }
+.decision-delta.up { color: #B4553A; }
+.decision-toggle { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+.decision-toggle button { flex: 0 0 auto; }
+.decision-toggle { flex-wrap: wrap; overflow: visible; justify-content: flex-start; gap: 14px; }
+
+/* ---------- «ورق»: ألوان الحالات في الإحصائيات ---------- */
+.decision-complete { --decision-fill: var(--paper-ink); }
+.decision-partial { --decision-fill: #A7C1AC; }
+.decision-mini { --decision-fill: repeating-linear-gradient(135deg,#C9D8CB 0 3px,#1E3A2B 3px 5px); }
+.decision-fail { --decision-fill: #C8A08C; }
+.decision-none { --decision-fill: rgba(30,58,43,.08); }
+.decision-cell-complete { background: var(--paper-ink); }
+.decision-cell-partial { background: #A7C1AC; }
+.decision-cell-none { background: rgba(30,58,43,.08); }
+.decision-insight { background: none; border-top: 1px solid var(--paper-line-soft); border-radius: 0; padding: 10px 0 0; }
+.decision-comeback { background: none; border: 1px solid var(--paper-line); border-radius: 0; padding: 10px 0; }
+.decision-legend li { background: none; border: 0; padding: 0; }
+
+/* ---------- «ورق»: تحويل رموز السطح القديمة إلى الورق ---------- */
+:root:not([data-theme="dark"]):not([data-theme="amoled"]), html[data-theme="paper"] {
+  --vi-bg: #F6F1E4;
+  --vi-sheet: #FBF7EC;
+  --vi-surf: rgba(30,58,43,.05);
+  --vi-ink: #1E3A2B;
+  --vi-muted: #4B5B51;
+  --vi-line: rgba(30,58,43,.16);
+  --vi-primary: #1E3A2B;
+  --vi-green: #1E3A2B;
+  --vi-hero-a: #F6F1E4;
+  --vi-hero-b: #FBF7EC;
+  --vi-hero-text: #1E3A2B;
+  --vi-warm-ink: #B4553A;
+  --vi-warm-soft: #F3E3DC;
+  --vi-warm-line: rgba(180,85,58,.32);
+  --vi-toolbar: rgba(246,241,228,.94);
+  --vi-glass: rgba(246,241,228,.96);
+  --vi-sky-a: #EFE8D8;
+  --vi-sky-b: #E7E0CE;
+  --vi-ground: #D9D3C0;
+  --vi-glow: #B4553A;
+  --vi-switch-line: rgba(30,58,43,.32);
+  --vi-shadow: none;
+  --green: #1E3A2B;
+  --success: #1E3A2B;
+  --orange: #B4553A;
+  --yellow: #B4553A;
+  --danger: #A33A2A;
+}
+.heatmap-cell { background: rgba(30,58,43,.07); border-radius: 2px; }
+.heatmap-cell.level-1 { background: rgba(30,58,43,.20); opacity: 1; }
+.heatmap-cell.level-2 { background: rgba(30,58,43,.38); opacity: 1; }
+.heatmap-cell.level-3 { background: rgba(30,58,43,.62); opacity: 1; }
+.heatmap-cell.level-4 { background: var(--paper-ink); opacity: 1; }
+.heatmap-cell.future { background: transparent; border: 1px solid var(--paper-line-soft); opacity: 1; }
+.heatmap-cell.slipped { background: #C8A08C; opacity: 1; }
+.chip { background: transparent; border: 1px solid var(--paper-line); color: var(--paper-ink); }
+.chip.on, .chip.check-item.on { background: var(--paper-ink); border-color: var(--paper-ink); color: var(--paper-bg); }
+.text-input { background: transparent; border: 1px solid var(--paper-line); border-radius: 6px; color: var(--paper-ink); }
+.primary-wide, .btn-primary, .sheet-save { background: var(--paper-ink); color: var(--paper-bg); border-radius: 8px; }
+.action-sheet-group { background: var(--paper-bg-2); border: 1px solid var(--paper-line); border-radius: 10px; box-shadow: none; }
+.action-sheet-btn { border-bottom-color: var(--paper-line-soft); color: var(--paper-ink); }
+.rh-dialog { background: var(--paper-bg-2); border: 1px solid var(--paper-line); border-radius: 14px 14px 0 0; box-shadow: none; }
+
+/* ---------- «ورق»: ورقة المحرّر ---------- */
+#editorOverlay #editorSave { background: var(--paper-ink); color: var(--paper-bg); border-radius: 8px; }
+#editorOverlay :is(#habitTypeSegmented,#scheduleSegmented) .segmented-btn.active {
+  background: var(--paper-ink); color: var(--paper-bg); border-color: var(--paper-ink); box-shadow: none;
+}
+#editorOverlay #habitTypeSegmented [data-htype=negative].active {
+  background: var(--paper-clay-soft); color: var(--paper-clay); border-color: rgba(180,85,58,.35);
+}
+.segmented { background: transparent; border: 1px solid var(--paper-line); border-radius: 8px; }
+.segmented-btn { color: var(--paper-ink-2); }
+.segmented-btn.active { background: transparent; color: var(--paper-ink); box-shadow: none; font-weight: 700; }
+.modal-btn { color: var(--paper-ink); }
+#editorOverlay .modal-title { font-family: var(--font-head); }
+.modal { background: var(--paper-bg-2); border: 1px solid var(--paper-line); border-radius: 14px 14px 0 0; box-shadow: none; }
+.modal-overlay.active { background: rgba(30,58,43,.28); backdrop-filter: blur(2px); }
