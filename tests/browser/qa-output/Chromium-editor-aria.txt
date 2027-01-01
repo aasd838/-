@@ -4,7 +4,7 @@
   - button "حفظ"
   - text: اسم العادة
   - textbox "اسم العادة":
-    - /placeholder: "مثال: قراءة 20 دقيقة"
+    - /placeholder: "مثال: قراءة ٢٠ دقيقة"
   - text: نوع العادة
   - group "نوع العادة":
     - button "عادية" [pressed]

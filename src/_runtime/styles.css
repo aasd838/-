@@ -1969,3 +1969,10 @@ body { font-size: var(--fs-2); }
 .stats-more-hint { font-size: var(--fs-1); font-weight: 400; color: var(--paper-ink-3); }
 /* ---------- «ورق»: شكل واحد لعلامة الإنجاز، بلا تغيير مناطق اللمس ---------- */
 .vi-today-check, .focus-checkbox, .sheet-check, .detail-check, .check-icon-btn { border-radius: 50% !important; }
+/* التركيز داخل المحرّر حبر أيضاً: الإطار الأحمر يُقرأ خطأً */
+#editorOverlay input:focus, #editorOverlay textarea:focus, #editorOverlay select:focus,
+#editorOverlay .text-input:focus, .modal input:focus, .modal textarea:focus {
+  border-color: var(--paper-ink) !important;
+  box-shadow: 0 0 0 2px rgba(30,58,43,.18) !important;
+  outline: none !important;
+}
