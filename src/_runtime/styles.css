@@ -2220,3 +2220,16 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .stat-habit-month-grid .decision-cell i { display: none; }
 .decision-cell-mini { background: #A9B89B; border: 1px solid #A9B89B; }
 .decision-cell-fail { background: #E3C8B9; border: 1px solid #D3AE9B; }
+
+/* ===== ورقة إضافة/تعديل العادة ===== */
+#editorOverlay .editor-preview-label{font-size:11px;color:var(--paper-ink-3);padding:10px 18px 4px;text-align:start}
+#editorOverlay .editor-preview{display:flex;align-items:center;gap:12px;margin:0 18px 6px;padding:14px;border:1px solid var(--paper-line);border-radius:12px;background:var(--paper-bg-2)}
+#editorOverlay .editor-preview-dot{width:12px;height:12px;border-radius:50%;background:var(--paper-clay);flex:none}
+#editorOverlay .editor-preview-main{flex:1;min-width:0}
+#editorOverlay .editor-preview-name{font-family:'Amiri',serif;font-size:20px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#editorOverlay .editor-preview-meta{font-size:11.5px;color:var(--paper-ink-3);margin-top:3px}
+#editorOverlay .editor-preview-ring{width:34px;height:34px;border-radius:50%;border:1px solid var(--paper-line);flex:none}
+#editorOverlay .editor-two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#editorOverlay .editor-col{min-width:0}
+#editorOverlay .editor-bottom-save{padding:14px 18px 4px}
+#editorOverlay .editor-save-wide{width:100%;padding:14px;border-radius:10px;border:0;background:var(--paper-ink);color:var(--paper-bg);font-family:var(--font);font-size:15px;font-weight:700}

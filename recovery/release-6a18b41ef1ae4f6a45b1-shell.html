@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-bf85f97db55ef6e90dd8">
+<html lang="ar" dir="rtl" data-release-build="release-6a18b41ef1ae4f6a45b1">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء عادات ثابتة">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-bf85f97db55ef6e90dd8-manifest.webmanifest">
-<link rel="icon" href="release-bf85f97db55ef6e90dd8-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-bf85f97db55ef6e90dd8-icon-180.png">
-<link rel="stylesheet" href="release-bf85f97db55ef6e90dd8-styles.css">
+<link rel="manifest" href="release-6a18b41ef1ae4f6a45b1-manifest.webmanifest">
+<link rel="icon" href="release-6a18b41ef1ae4f6a45b1-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-6a18b41ef1ae4f6a45b1-icon-180.png">
+<link rel="stylesheet" href="release-6a18b41ef1ae4f6a45b1-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -135,6 +135,15 @@
       <div class="modal-title" id="editorTitle">عادة جديدة</div>
       <button type="button" class="modal-btn" id="editorSave">حفظ</button>
       <p id="editorError" class="editor-error" role="alert" hidden></p>
+    </div>
+    <div class="editor-preview-label">معاينة</div>
+    <div class="editor-preview" id="editorPreview">
+      <div class="editor-preview-dot" id="editorPreviewDot" aria-hidden="true"></div>
+      <div class="editor-preview-main">
+        <div class="editor-preview-name" id="editorPreviewName">عادة جديدة</div>
+        <div class="editor-preview-meta" id="editorPreviewMeta"></div>
+      </div>
+      <div class="editor-preview-ring" id="editorPreviewRing" aria-hidden="true"></div>
     </div>
     <div id="editorBridgePanel" class="modal-section" hidden>
       <button id="editorBridgePreview" class="modal-btn" type="button">معاينة التحويل التجريبي المحلي</button>
@@ -339,6 +348,9 @@
     </div>
     </details>
     </details>
+    <div class="modal-section editor-bottom-save">
+      <button type="button" class="editor-save-wide" id="editorSaveBottom">حفظ العادة</button>
+    </div>
     <div class="modal-section" id="deleteSection" style="display:none">
       <button type="button" class="modal-btn danger" id="editorDelete" style="width:100%; text-align:center; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600;">أرشفة العادة</button>
       <div class="field-hint" id="editorArchiveHint">تخرج من القائمة والتذكيرات، ويبقى سجلها في الإحصائيات. أرقامك السابقة لا تتغيّر، وتقدر ترجعها من تراجع.</div>
@@ -669,12 +681,12 @@
     </section>
   </div>
 </dialog>
-<script src="release-bf85f97db55ef6e90dd8-phase1.js"></script>
-<script src="release-bf85f97db55ef6e90dd8-sync-client.js"></script>
-<script src="release-bf85f97db55ef6e90dd8-app.js"></script>
-<script src="release-bf85f97db55ef6e90dd8-qr.js"></script>
-<script src="release-bf85f97db55ef6e90dd8-version.js"></script>
-<script src="release-bf85f97db55ef6e90dd8-push.js"></script>
-<script src="release-bf85f97db55ef6e90dd8-boot.js"></script>
+<script src="release-6a18b41ef1ae4f6a45b1-phase1.js"></script>
+<script src="release-6a18b41ef1ae4f6a45b1-sync-client.js"></script>
+<script src="release-6a18b41ef1ae4f6a45b1-app.js"></script>
+<script src="release-6a18b41ef1ae4f6a45b1-qr.js"></script>
+<script src="release-6a18b41ef1ae4f6a45b1-version.js"></script>
+<script src="release-6a18b41ef1ae4f6a45b1-push.js"></script>
+<script src="release-6a18b41ef1ae4f6a45b1-boot.js"></script>
 </body>
 </html>

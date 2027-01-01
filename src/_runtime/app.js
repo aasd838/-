@@ -6014,6 +6014,23 @@ const UI = {
     note.hidden=!times.length; note.textContent=windowed?'أول النافذة':'أول وقت محفوظ';
     this.el('editorFirstReminder').textContent=times[0] || 'بدون تذكير';
     this.el('editorReminderManage').textContent=`إدارة التذكيرات (${times.length})`;
+    this.paintEditorPreview(schedule[d.scheduleType] || '');
+  },
+  paintEditorPreview(scheduleText) {
+    const d = State.formDraft || {};
+    const name = this.el('editorPreviewName'), meta = this.el('editorPreviewMeta'), dot = this.el('editorPreviewDot');
+    if (!name || !meta) return;
+    const types = { normal: 'عادية', quant: 'كمية', negative: 'سلبية', window: 'نافذة زمنية' };
+    const minutes = Number(d.minutes);
+    const parts = [];
+    if (scheduleText) parts.push(scheduleText);
+    if (types[d.hType]) parts.push(types[d.hType]);
+    if (Number.isFinite(minutes) && minutes > 0) parts.push(`${uiCount(minutes, 'دقيقة')}`);
+    const rem = (Array.isArray(d.reminders) ? [...d.reminders].sort() : [])[0];
+    if (rem) parts.push(rem);
+    name.textContent = String(d.name || '').trim() || 'عادة جديدة';
+    meta.textContent = parts.join(' · ');
+    if (dot) dot.style.background = d.color || 'var(--paper-clay)';
   },
   updateBridgePreview() {
     const h=Habits.getById(State.editingHabitId), m=QuantitySlice.marker(h);
@@ -7464,7 +7481,7 @@ const Events = {
     // ملاحظة اليوم: حفظ تلقائي أثناء الكتابة
     this.on('input', '#journalInput', () => { clearTimeout(UI._journalTimer); UI._journalTimer = setTimeout(() => UI.saveJournal(), 400); });
     this.on('input', '#dayNoteInput', function () { clearTimeout(UI._dayNoteTimer); const v=this.value; UI._dayNoteTimer=setTimeout(() => UI.setDayNote(v), 400); });
-    this.on('input', '#habitNameInput', (e) => { State.formDraft.name = e.target.value; });
+    this.on('input', '#habitNameInput', (e) => { State.formDraft.name = e.target.value; UI.paintEditorPreview(UI.el('editorFrequencySummary')?.textContent || ''); });
     this.on('input', '#unitInput', (e) => { State.formDraft.unit = e.target.value; });
     this.on('input', '#stackInput', (e) => { State.formDraft.stack = e.target.value; });
     this.on('input', '#tinyInput', (e) => { State.formDraft.tiny = e.target.value; });
@@ -7543,6 +7560,7 @@ const Events = {
     this.on('click', '#openWeeklyReview', function () { UI.openWeeklyReview(this); });
     this.on('input', '#responseBody .review-input', function () { UI.saveReview(this); });
     this.on('click', '#detailPause', () => { if (State.detailHabitId) UI.togglePause(State.detailHabitId); });
+    this.on('click', '#editorSaveBottom', () => { if (UI.el('editorSave')) UI.el('editorSave').click(); });
     this.on('click', '#actionCancel', () => UI.hideActionSheet());
     this.on('click', '.filter-chip', (e) => {
       State.activeFilter = e.target.closest('.filter-chip').dataset.filter;
