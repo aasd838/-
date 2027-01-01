@@ -249,26 +249,65 @@ const arDigits = v => String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]
 // The paper scale is five steps. Anything a renderer sets between them is
 // snapped to the nearest step, so one screen cannot drift into a dozen sizes.
 const TYPE_STEPS = [11, 13, 16, 22, 44];
+// One sweep over the screen, in two phases: read every computed size first, then
+// write the ones that need snapping. Interleaving the two forced a style
+// recalculation per element and made this the most expensive step of a render.
 const snapType = root => {
   const host = root || document.body; if (!host || !host.querySelectorAll) return;
   const els = host.querySelectorAll('body *');
+  const hasKeep = !!host.querySelector('[data-keep-type]');
+  const pending = [];
   for (const el of els) {
-    if (el.closest('[data-keep-type]')) continue;
     const tag = el.tagName;
     if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'svg' || tag === 'SVG' || tag === 'PATH') continue;
-    if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
+    // Already snapped by an earlier sweep: the inline size is !important, so its
+    // computed size cannot have changed since. Re-reading it is pure cost.
+    if (el.style.fontSize) continue;
+    let hasText = false;
+    for (let n = el.firstChild; n; n = n.nextSibling) { if (n.nodeType === 3 && n.textContent.trim()) { hasText = true; break; } }
+    if (!hasText) continue;
     const size = parseFloat(getComputedStyle(el).fontSize);
     if (!size) continue;
     let best = TYPE_STEPS[0];
     for (const step of TYPE_STEPS) if (Math.abs(step - size) < Math.abs(best - size)) best = step;
-    if (Math.abs(best - size) > 0.01) el.style.setProperty('font-size', best + 'px', 'important');
+    if (Math.abs(best - size) > 0.01) pending.push([el, best]);
+  }
+  for (const [el, best] of pending) {
+    if (hasKeep && el.closest('[data-keep-type]')) continue;
+    el.style.setProperty('font-size', best + 'px', 'important');
   }
 };
-const localizeDigits = root => {
+// What the user typed is shown exactly as typed: the numeral rule belongs to the
+// values the app computes, never to a habit name, an item, a journal entry or a
+// day note. Those are recognised two ways - by the container they sit in, and by
+// being exactly one of the user's own strings - so a name like «Z1» keeps its
+// Latin digit on every screen while the figures around it still localise.
+const USER_TEXT_SELECTOR = '[data-user-text],.journal-entry,.day-note,.habit-name,.detail-hero-name,.stat-habit-name,.paper-strength-name,.frozen-row-name,.focus-name';
+const userStrings = () => {
+  const set = new Set();
+  const add = v => { const t = String(v ?? '').trim(); if (t && /[0-9%]/.test(t)) set.add(t); };
+  const habits = (typeof State !== 'undefined' && State.habits) || [];
+  for (const h of habits) {
+    add(h.name); add(h.trigger); add(h.alternative); add(h.identity); add(h.stack);
+    if (h.journals) for (const k in h.journals) add(h.journals[k]);
+    if (Array.isArray(h.items)) for (const it of h.items) add(it && it.name);
+  }
+  const notes = (typeof State !== 'undefined' && State.dayNotes) || {};
+  for (const k in notes) add(notes[k]);
+  return set;
+};
+const localizeDigits = (root, preset) => {
   const host = root || document.body; if (!host || !host.ownerDocument) return;
+  // One query for "does this screen hold any user text at all" is far cheaper
+  // than an ancestor walk on every text node.
+  const hasUserNodes = !!host.querySelector(USER_TEXT_SELECTOR);
+  const mine = hasUserNodes ? (preset || userStrings()) : null;
   const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, { acceptNode(n) {
     if (!/[0-9%]/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
-    for (let p = n.parentElement; p && p !== host.parentElement; p = p.parentElement) {
+    const holder = n.parentElement;
+    if (hasUserNodes && holder && holder.closest && holder.closest(USER_TEXT_SELECTOR)) return NodeFilter.FILTER_REJECT;
+    if (mine && mine.size && mine.has(n.nodeValue.trim())) return NodeFilter.FILTER_REJECT;
+    for (let p = holder; p && p !== host.parentElement; p = p.parentElement) {
       const tag = p.tagName;
       if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
       if (p.hasAttribute('data-latin-digits')) return NodeFilter.FILTER_REJECT;
@@ -5078,7 +5117,7 @@ const UI = {
       const pctText=atMost?(over?'تجاوزت':(typeof v==='number'?'ضمن الحد':'')):(value>target?'+'+(value-target):Math.round(pct)+'%');
       quantHtml = `<div class="quant-progress">
         <div class="quant-progress-header">
-          <span class="quant-progress-value">${value}<span style="color:var(--text-2); font-size:13px; font-weight:500;"> / ${targetText} ${escapeHtml(habit.unit || '')}</span></span>
+          <span class="quant-progress-value">${value}<span style="color:var(--text-2); font-size:13px; font-weight:500;"> / ${targetText} <bdi data-user-text>${escapeHtml(habit.unit || '')}</bdi></span></span>
           <span class="quant-progress-target">${pctText}</span>
         </div>
         <div class="quant-progress-bar"><div class="quant-progress-fill" style="width:${pct}%${over ? ';background:var(--danger)' : ''}"></div></div>
@@ -5086,7 +5125,7 @@ const UI = {
           ${Habits.quickAdds(habit).map(n => `<button type="button" class="chip" data-action="quant-add" data-delta="${n}" data-habit-id="${habit.id}">+${n}</button>`).join('')}
           <select class="quant-select" data-habit-id="${habit.id}" aria-label="سجّل كمية">
             <option value="">سجّل كمية…</option>
-            ${Habits.quantOptions(habit).map(n => `<option value="${n}">${n} ${escapeHtml(habit.unit || '')}</option>`).join('')}
+            ${Habits.quantOptions(habit).map(n => `<option value="${n}">${n} <span data-user-text>${escapeHtml(habit.unit || '')}</span></option>`).join('')}
           </select>
         </div>
         ${this.timerHtml(habit)}
@@ -6402,9 +6441,9 @@ const UI = {
     const an = Habits.anchorOf(h);
     const deps = Habits.dependentsOf(h);
     const rows = [];
-    if (h.identity) rows.push(`<div class="plan-identity">«${escapeHtml(h.identity)}»</div>`);
-    if (h.stack || an) rows.push(`<div class="plan-row"><b>خطتي:</b> ${an ? 'بعد أن أنتهي من ' + escapeHtml(an.name) + '، ' : ''}سأفعل «${escapeHtml(h.name)}»${h.stack ? ' ' + escapeHtml(h.stack) : ''}</div>`);
-    if (h.tiny) rows.push(`<div class="plan-row"><b>نسخة الدقيقتين:</b> ${escapeHtml(h.tiny)}</div>`);
+    if (h.identity) rows.push(`<div class="plan-identity">«<bdi data-user-text>${escapeHtml(h.identity)}</bdi>»</div>`);
+    if (h.stack || an) rows.push(`<div class="plan-row"><b>خطتي:</b> ${an ? 'بعد أن أنتهي من ' + '<bdi data-user-text>' + escapeHtml(an.name) + '</bdi>' + '، ' : ''}سأفعل «<bdi data-user-text>${escapeHtml(h.name)}</bdi>»${h.stack ? ' ' + escapeHtml(h.stack) : ''}</div>`);
+    if (h.tiny) rows.push(`<div class="plan-row"><b>نسخة الدقيقتين:</b> <bdi data-user-text>${escapeHtml(h.tiny)}</bdi></div>`);
     if (deps.length) rows.push(`<div class="plan-row"><b>تليها:</b> ${deps.map(d => escapeHtml(d.name)).join('، ')}</div>`);
     el.innerHTML = rows.join('');
     el.style.display = rows.length ? '' : 'none';

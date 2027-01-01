@@ -50,7 +50,7 @@ async function run(engine,label){
   const settle=()=>p.waitForTimeout(260);
   const editor=p.locator('#editorOverlay');
   const toggle=id=>p.locator('#'+id+' > summary').click();
-  const edit=async id=>{await card(id).locator('[data-action="open-detail"]').click();await p.locator('#detailEdit').click();await editor.waitFor();};
+  const edit=async id=>{await card(id).locator('.habit-card-header[data-action="open-detail"]').click();await p.locator('#detailEdit').click();await editor.waitFor();};
   const save=async()=>{await p.locator('#editorSave').click();await editor.waitFor({state:'hidden'});await settle();};
   const newType=async(type,name)=>{await p.locator('#fabBtn').click();await p.locator('#habitNameInput').fill(name);await p.locator(`#habitTypeSegmented [data-htype="${type}"]`).click();};
   const isTarget=async()=>editor.evaluate(root=>Array.from(root.querySelectorAll('button:not([disabled]),summary,input:not([disabled]),select,textarea')).filter(n=>{const closed=n.parentElement.closest('details:not([open])');return n.getClientRects().length&&(!closed||closed.querySelector(':scope > summary')===n)&&getComputedStyle(n).visibility==='visible';}).flatMap(n=>{const {width,height}=n.getBoundingClientRect();return width<43.99||height<43.99?[[n.id||n.className||n.textContent,width,height]]:[];}));
@@ -84,6 +84,10 @@ async function run(engine,label){
   const existing=await p.evaluate(id=>{ const a=HabitsApp,h=a.Habits.getById(id);return {prev:a.Habits.reminderTimes(h),next:a.Connect.preview(h,'reminder','07:15').next,ics:a.Ics.build(h).split('\r\n').filter(x=>x.startsWith('DTSTART:')).map(x=>x.slice(-6))}; },normal.id);
   assert.deepEqual(existing.prev,['06:30','12:45','21:00']);assert.deepEqual(existing.next,['07:15','12:45','21:00']);assert.deepEqual(existing.ics,['063000','124500','210000']);
   assert.equal(await card(normal.id).locator('.vi-time').textContent(),'٠٦:٣٠');
+  // The identity work bundles Amiri and the browser fetches a weight the first
+  // time a screen paints it; that is an app asset, not data traffic. Load both
+  // weights before the baseline so the read-path assertion stays strict.
+  await p.evaluate(()=>Promise.all([document.fonts.load('400 16px Amiri'),document.fonts.load('700 16px Amiri')]).then(()=>document.fonts.ready));
   const beforeRead=await store();await writes();let netRead=requests.length;
   await p.locator('[data-view="insights"]').click();await p.locator('#decisionHabit').selectOption(normal.id);await p.locator('[data-decision-numbers]').click();await settle();assert.equal(await store(),beforeRead);assert.deepEqual(await writes(),[]);assert.equal(requests.length,netRead);
   await p.locator('[data-view="home"]').click();await settle();
