@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-bf85f97db55ef6e90dd8">
+<html lang="ar" dir="rtl" data-release-build="release-a96c7bd494867a902c81">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء عادات ثابتة">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-bf85f97db55ef6e90dd8-manifest.webmanifest">
-<link rel="icon" href="release-bf85f97db55ef6e90dd8-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-bf85f97db55ef6e90dd8-icon-180.png">
-<link rel="stylesheet" href="release-bf85f97db55ef6e90dd8-styles.css">
+<link rel="manifest" href="release-a96c7bd494867a902c81-manifest.webmanifest">
+<link rel="icon" href="release-a96c7bd494867a902c81-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-a96c7bd494867a902c81-icon-180.png">
+<link rel="stylesheet" href="release-a96c7bd494867a902c81-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -362,58 +362,92 @@
     <div class="modal-header">
       <button type="button" class="modal-btn muted" id="detailClose">إغلاق</button>
       <div class="modal-title">تفاصيل العادة</div>
-      <button type="button" class="modal-btn" id="detailEdit">تعديل</button>
+      <div class="detail-head-actions">
+        <button type="button" class="modal-btn" id="detailEdit">تعديل</button>
+        <button type="button" class="detail-more-btn" id="detailMore" aria-haspopup="true" aria-expanded="false" aria-label="المزيد">⋯</button>
+      </div>
+    </div>
+    <div class="detail-more-menu" id="detailMoreMenu" hidden>
+      <button type="button" data-detail-action="pause">إيقاف مؤقت</button>
+      <button type="button" data-detail-action="share">مشاركة صورة السلسلة</button>
+      <button type="button" data-detail-action="ics">إضافة التذكيرات للتقويم</button>
+      <button type="button" data-detail-action="archive" class="danger">أرشفة العادة</button>
     </div>
     <div class="detail-hero">
       <div class="detail-hero-icon" id="detailHeroIcon"></div>
       <div class="detail-hero-info">
         <div class="detail-hero-name" id="detailName">—</div>
         <div class="detail-hero-schedule" id="detailSchedule">—</div>
-        <button type="button" class="detail-pause-btn" id="detailPause">⏸ إيقاف مؤقت</button>
-        <div class="detail-pause-note" id="detailPauseNote"></div>
       </div>
     </div>
-    <div class="detail-plan" id="detailPlan" style="display:none"></div>
-    <div class="detail-stats">
-      <div class="stat-box"><div class="stat-value" id="statCurrent" style="color:var(--orange)">0</div><div class="stat-label">السلسلة الحالية</div></div>
-      <div class="stat-box"><div class="stat-value" id="statBest">0</div><div class="stat-label">أطول سلسلة</div></div>
-      <div class="stat-box"><div class="stat-value" id="statStrength" style="color:var(--accent)">0%</div><div class="stat-label">قوة العادة</div></div>
+    <div class="detail-figures">
+      <div class="fig-main">
+        <b id="statCurrent">0</b>
+        <span>السلسلة الحالية</span>
+      </div>
+      <div class="fig-side">
+        <span>أطول سلسلة <b id="statBest">0</b></span>
+        <span>قوة العادة <b id="statStrength">0%</b></span>
+      </div>
+      <div class="fig-strip" id="detailStrip" aria-hidden="true"></div>
     </div>
-    <button type="button" id="itemHistoryFromDetail" class="rh-entry" data-item-history="" aria-haspopup="dialog" hidden>
-      <span>سجل وإحصائيات البنود</span><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
-    </button>
-    <div class="heatmap-section">
-      <div class="section-header"><div class="section-title">آخر 3 أشهر</div></div>
-      <div class="heatmap-wrapper">
-        <div class="heatmap-scroll">
-          <div class="month-labels" id="monthLabels"></div>
-          <div class="heatmap-grid" id="heatmap"></div>
+    <div class="detail-pause-note" id="detailPauseNote"></div>
+    <section class="detail-card" id="detailDayCard">
+      <div class="detail-card-head">
+        <div class="detail-card-day" id="detailDayLabel">اليوم</div>
+        <div class="detail-card-state" id="detailDayState"></div>
+        <button type="button" class="detail-today-btn" id="detailBackToday" hidden>اليوم</button>
+      </div>
+      <div class="detail-items" id="detailItems"></div>
+      <label class="sr-only" for="journalInput">ملاحظة اليوم</label>
+      <textarea class="journal-input" id="journalInput" placeholder="ملاحظة اليوم…"></textarea>
+      <div class="detail-note-read" id="detailNoteRead" hidden></div>
+    </section>
+    <section class="detail-history">
+      <div class="detail-row-head">
+        <span>السجل</span>
+        <button type="button" class="detail-link" id="detailAllHistory">كل السجل ‹</button>
+      </div>
+      <div id="detailHistoryRows"></div>
+    </section>
+    <section class="detail-map">
+      <div class="detail-row-head">
+        <span>آخر ٣ أشهر</span>
+        <button type="button" class="detail-link" id="detailOpenMap" aria-expanded="false">افتح الخريطة ‹</button>
+      </div>
+      <div class="detail-strip-map" id="detailStripMap" aria-hidden="true"></div>
+      <div class="heatmap-section" id="detailMapFull" hidden>
+        <div class="heatmap-wrapper">
+          <div class="heatmap-scroll">
+            <div class="month-labels" id="monthLabels"></div>
+            <div class="heatmap-grid" id="heatmap"></div>
+          </div>
+        </div>
+        <div class="heatmap-legend" id="heatmapLegend">
+          <span>أقل</span>
+          <div class="legend-cell" style="background:var(--card-2)"></div>
+          <div class="legend-cell legend-mid" style="opacity:0.25"></div>
+          <div class="legend-cell legend-mid" style="opacity:0.5"></div>
+          <div class="legend-cell legend-mid" style="opacity:0.75"></div>
+          <div class="legend-cell legend-mid" style="opacity:1"></div>
+          <span>أكثر</span>
         </div>
       </div>
-      <div class="heatmap-legend" id="heatmapLegend">
-        <span>أقل</span>
-        <div class="legend-cell" style="background:var(--card-2)"></div>
-        <div class="legend-cell legend-mid" style="opacity:0.25"></div>
-        <div class="legend-cell legend-mid" style="opacity:0.5"></div>
-        <div class="legend-cell legend-mid" style="opacity:0.75"></div>
-        <div class="legend-cell legend-mid" style="opacity:1"></div>
-        <span>أكثر</span>
-      </div>
-    </div>
-    <div class="recent-days">
-      <div class="section-title" style="margin-bottom:8px;">آخر 7 أيام</div>
-      <div id="recentDaysList"></div>
-    </div>
-    <div class="journal-section">
-      <div class="section-title" style="margin-bottom:8px;">ملاحظة اليوم</div>
-      <label class="sr-only" for="journalInput">ملاحظة اليوم</label>
-      <textarea class="journal-input" id="journalInput" placeholder="كيف كان يومك مع هذه العادة؟"></textarea>
-      <div class="journal-history" id="journalHistory"></div>
+    </section>
+    <div class="detail-rows">
+      <button type="button" class="detail-row" id="detailPlanRow" aria-expanded="false">
+        <span>خطتي</span><span class="detail-row-hint" id="detailPlanHint"></span><span class="ch">‹</span>
+      </button>
+      <div class="detail-plan" id="detailPlan" style="display:none"></div>
+      <button type="button" class="detail-row" id="itemHistoryFromDetail" data-item-history="" aria-haspopup="dialog" hidden>
+        <span>سجل وإحصائيات البنود</span><span class="ch">‹</span>
+      </button>
     </div>
     <div class="modal-section">
-      <button type="button" class="modal-btn" id="detailIcs" style="display:none; width:100%; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600; text-align:center; margin-bottom:8px;">📅 أضف التذكيرات لتقويم الهاتف</button>
-      <button type="button" class="modal-btn" id="shareStreakBtn" style="width:100%; padding:14px; background:var(--card-2); border-radius:var(--radius-sm); font-weight:600; text-align:center;">📤 مشاركة صورة السلسلة</button>
+      <button type="button" class="modal-btn detail-wide" id="detailIcs" style="display:none;">📅 أضف التذكيرات لتقويم الهاتف</button>
+      <button type="button" class="modal-btn detail-wide" id="shareStreakBtn">📤 مشاركة صورة السلسلة</button>
     </div>
+    <div class="journal-history" id="journalHistory"></div>
   </div>
 </div>
 
@@ -669,12 +703,12 @@
     </section>
   </div>
 </dialog>
-<script src="release-bf85f97db55ef6e90dd8-phase1.js"></script>
-<script src="release-bf85f97db55ef6e90dd8-sync-client.js"></script>
-<script src="release-bf85f97db55ef6e90dd8-app.js"></script>
-<script src="release-bf85f97db55ef6e90dd8-qr.js"></script>
-<script src="release-bf85f97db55ef6e90dd8-version.js"></script>
-<script src="release-bf85f97db55ef6e90dd8-push.js"></script>
-<script src="release-bf85f97db55ef6e90dd8-boot.js"></script>
+<script src="release-a96c7bd494867a902c81-phase1.js"></script>
+<script src="release-a96c7bd494867a902c81-sync-client.js"></script>
+<script src="release-a96c7bd494867a902c81-app.js"></script>
+<script src="release-a96c7bd494867a902c81-qr.js"></script>
+<script src="release-a96c7bd494867a902c81-version.js"></script>
+<script src="release-a96c7bd494867a902c81-push.js"></script>
+<script src="release-a96c7bd494867a902c81-boot.js"></script>
 </body>
 </html>

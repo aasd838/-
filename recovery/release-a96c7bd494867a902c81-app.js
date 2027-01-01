@@ -54,7 +54,9 @@ function trackGoalUnit(total, unit) {
   return trackGoalUnits[unit]?.[tail >= 3 && tail <= 10 ? 1 : tail >= 11 ? 2 : 0] || unit;
 }
 const VI_ICONS={'leaf': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c-9 0-15 5-15 11 0 3 2 5 5 5 6 0 11-6 10-16ZM4 21l11-11"/></svg>', 'shield': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-5-3-8-6-8-12V5l8-3 8 3v5c0 6-3 9-8 12Z"/><path d="M12 7v9m-4-7 8 5m0-5-8 5"/></svg>', 'strength': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 15 6-5 4 3 8-8m-5 0h5v5M3 20h18"/></svg>', 'book': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1m0-14c3-2 6-2 9-1v14c-3-1-6-1-9 1Zm0 0v14"/></svg>', 'drop': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z"/><path d="M9 16a3 3 0 0 0 3 3"/></svg>', 'wave': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13c3 0 3-4 6-4s3 4 6 4 3-4 6-4h2M2 18c3 0 3-4 6-4s3 4 6 4 3-4 6-4h2"/></svg>', 'clock': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>', 'steps': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h5v-5h5v-5h5V5h2M4 15h1m4-5h1m4-5h1"/></svg>', 'check': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>', 'medal': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="m7 10-3-6h5l3 5m5 1 3-6h-5l-3 5m-2 6 1 1 3-3"/></svg>', 'diamond': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8l4 5-8 10-8-10Zm-4 5h16m-11 0 3 10 3-10m-7-5 1 5m7-5-1 5"/></svg>', 'flame': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg>'};
-const viHabitCount=n=>[null,null,null,'ثلاث عادات','أربع عادات','خمس عادات','ست عادات','سبع عادات','ثماني عادات','تسع عادات','عشر عادات'][n] || uiCount(n,'habit');
+
+const HABIT_TYPE_ICON={normal:'book',quant:'drop',negative:'wave',window:'clock'};
+const habitTypeIcon=habit=>VI_ICONS[HABIT_TYPE_ICON[habit&&habit.hType]]||VI_ICONS.leaf;const viHabitCount=n=>[null,null,null,'ثلاث عادات','أربع عادات','خمس عادات','ست عادات','سبع عادات','ثماني عادات','تسع عادات','عشر عادات'][n] || uiCount(n,'habit');
 const WEEKDAY_FULL = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const MONTHS_SHORT = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
@@ -63,6 +65,7 @@ const State = {
   habits: [],
   editingHabitId: null,
   detailHabitId: null,
+  detailDay: null,
   pendingDayAction: null,
   activeFilter: 'all',
   sortMode: 'streak',
@@ -190,7 +193,7 @@ const DateUtils = {
   isToday(date) { return this.isSameDay(date, new Date()); },
   todayStr() { return this.format(new Date()); },
   startOfDay(date) { return new Date(date.getFullYear(), date.getMonth(), date.getDate()); },
-  formatArabic(date) { return `${WEEKDAY_FULL[date.getDay()]}، ${date.getDate()} ${MONTHS[date.getMonth()]}`; },
+  formatArabic(date) { return `${WEEKDAY_FULL[date.getDay()]}، ${String(date.getDate()).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d])} ${MONTHS[date.getMonth()]}`; },
   greeting() {
     const h = new Date().getHours();
     if (h < 5) return 'ليلة هادئة';
@@ -266,6 +269,80 @@ const DAY_NOTE_MAX = 200;
 const ARCHIVE_CAP = 200;
 // One numeral system on screen: every count the user reads is Arabic-Indic.
 const arDigits = v => String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+// A screen built from many small renderers is swept once after it is drawn, so
+// a count that a template forgets to convert cannot stay Latin. Elements that
+// must keep Latin digits (the build number) opt out with data-latin-digits.
+// The paper scale is five steps. Anything a renderer sets between them is
+// snapped to the nearest step, so one screen cannot drift into a dozen sizes.
+const TYPE_STEPS = [11, 13, 16, 22, 44];
+// One sweep over the screen, in two phases: read every computed size first, then
+// write the ones that need snapping. Interleaving the two forced a style
+// recalculation per element and made this the most expensive step of a render.
+const snapType = root => {
+  const host = root || document.body; if (!host || !host.querySelectorAll) return;
+  const els = host.querySelectorAll('body *');
+  const hasKeep = !!host.querySelector('[data-keep-type]');
+  const pending = [];
+  for (const el of els) {
+    const tag = el.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'svg' || tag === 'SVG' || tag === 'PATH') continue;
+    // Already snapped by an earlier sweep: the inline size is !important, so its
+    // computed size cannot have changed since. Re-reading it is pure cost.
+    if (el.style.fontSize) continue;
+    let hasText = false;
+    for (let n = el.firstChild; n; n = n.nextSibling) { if (n.nodeType === 3 && n.textContent.trim()) { hasText = true; break; } }
+    if (!hasText) continue;
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    if (!size) continue;
+    let best = TYPE_STEPS[0];
+    for (const step of TYPE_STEPS) if (Math.abs(step - size) < Math.abs(best - size)) best = step;
+    if (Math.abs(best - size) > 0.01) pending.push([el, best]);
+  }
+  for (const [el, best] of pending) {
+    if (hasKeep && el.closest('[data-keep-type]')) continue;
+    el.style.setProperty('font-size', best + 'px', 'important');
+  }
+};
+// What the user typed is shown exactly as typed: the numeral rule belongs to the
+// values the app computes, never to a habit name, an item, a journal entry or a
+// day note. Those are recognised two ways - by the container they sit in, and by
+// being exactly one of the user's own strings - so a name like «Z1» keeps its
+// Latin digit on every screen while the figures around it still localise.
+const USER_TEXT_SELECTOR = '[data-user-text],.journal-entry,.day-note,.habit-name,.detail-hero-name,.stat-habit-name,.paper-strength-name,.frozen-row-name,.focus-name';
+const userStrings = () => {
+  const set = new Set();
+  const add = v => { const t = String(v ?? '').trim(); if (t && /[0-9%]/.test(t)) set.add(t); };
+  const habits = (typeof State !== 'undefined' && State.habits) || [];
+  for (const h of habits) {
+    add(h.name); add(h.trigger); add(h.alternative); add(h.identity); add(h.stack);
+    if (h.journals) for (const k in h.journals) add(h.journals[k]);
+    if (Array.isArray(h.items)) for (const it of h.items) add(it && it.name);
+  }
+  const notes = (typeof State !== 'undefined' && State.dayNotes) || {};
+  for (const k in notes) add(notes[k]);
+  return set;
+};
+const localizeDigits = (root, preset) => {
+  const host = root || document.body; if (!host || !host.ownerDocument) return;
+  // One query for "does this screen hold any user text at all" is far cheaper
+  // than an ancestor walk on every text node.
+  const hasUserNodes = !!host.querySelector(USER_TEXT_SELECTOR);
+  const mine = hasUserNodes ? (preset || userStrings()) : null;
+  const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, { acceptNode(n) {
+    if (!/[0-9%]/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
+    const holder = n.parentElement;
+    if (hasUserNodes && holder && holder.closest && holder.closest(USER_TEXT_SELECTOR)) return NodeFilter.FILTER_REJECT;
+    if (mine && mine.size && mine.has(n.nodeValue.trim())) return NodeFilter.FILTER_REJECT;
+    for (let p = holder; p && p !== host.parentElement; p = p.parentElement) {
+      const tag = p.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+      if (p.hasAttribute('data-latin-digits')) return NodeFilter.FILTER_REJECT;
+    }
+    return NodeFilter.FILTER_ACCEPT;
+  } });
+  const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
+  nodes.forEach(n => { n.nodeValue = arDigits(n.nodeValue).replace(/%/g, '٪'); });
+};
 const gate1Fields = {normal:['multi','perDay','itemsText'], quant:['target','unit','qMode','timer','ramp'], negative:['trigger','alternative','taper'], window:['windowFrom','windowTo','windowReminder']};
 const QuantitySlice = {
   enabled() { return (BRIDGE_OPT_IN || GATE1_OPT_IN || ACTIVATION_LINK_OPT_IN) && window.APP_BUILD === 'phase1-isolated'; },
@@ -4312,7 +4389,7 @@ const Garden = {
   label(n,one,two,many) {return n===1?one:n===2?two:`${n} ${many}`;},
   itemCount(n) {return this.label(n,'بند واحد','بندان',n<=10?'بنود':'بندًا');},
   dayCount(n) {return n===0 ? this.unavailable : this.label(n,'يوم واحد مسجّل','يومان مسجّلان',n<=10?'أيام مسجّلة':'يومًا مسجّلًا');},
-  meta(b) {return b.checklist?(b.items.length?this.itemCount(b.items.length):'بنود غير متاحة'):'شجرة العادة';},
+  meta(b) {return b.checklist?(b.items.length?this.itemCount(b.items.length):'بنود غير متاحة'):'';},
   bed(b) {
     const open=this.openBeds.has(b.id);
     return `<details class="garden-bed" data-garden-habit="${escapeAttr(b.id)}"${open?' open':''}><summary data-garden-bed data-garden-habit="${escapeAttr(b.id)}"><span class="garden-bed-icon" aria-hidden="true">⌄</span><span class="garden-bed-name">حوض <bdi>${escapeHtml(b.name)}</bdi></span><span class="garden-meta">${this.meta(b)}${b.checklist?` <span>${GardenArt.species[b.species]}</span>`:''}${b.neutral?` <span class="garden-neutral">${b.neutral}</span>`:''}</span></summary><div class="garden-bed-body">${open?this.trees(b):''}</div></details>`;
@@ -4321,7 +4398,7 @@ const Garden = {
     return `<div class="garden-grid">${b.checklist ? b.items.map(item=>this.tree(b,item)).join('') : this.tree(b,null)}</div>${b.ambiguous?'<p class="garden-coverage">بعض البنود ما عندها معرّف محفوظ واضح.</p>':''}${b.unavailable.size?'<p class="garden-coverage">في أيام أو تأشيرات قديمة ما قدرنا ننسبها لبند.</p>':''}`;
   },
   strength(b) {
-    try {return `قوة العادة: ${Habits.calculateStrength(b.habit)}%`;}
+    try {return `قوة ${arDigits(Habits.calculateStrength(b.habit))}٪`;}
     catch (_) {return 'قوة العادة غير متاحة.';}
   },
   tree(b,item) {
@@ -4822,6 +4899,8 @@ const UI = {
     this.stackWatch();
     Achievements.check(false);
     if (STABILIZE_OPT_IN) StablePolicies.armWindowClock();
+    localizeDigits(document.body);
+    snapType(document.body);
   },
   // عند إنجاز عادة مرساة اليوم: ذكّر بالتابعة المنتظرة (يُقارن بلقطة سابقة، فلا يتكرر)
   _doneSnap: null,
@@ -4848,14 +4927,18 @@ const UI = {
   renderHeader() {
     this.el('greetingLabel').textContent = DateUtils.greeting();
     const stats = Habits.dailyStats();
-    this.el('headerDate').textContent = DateUtils.formatArabic(new Date());
-    if (State.habits.length === 0) this.el('greetingTitle').textContent = 'أضف عادتك الأولى';
-    else if (stats.scheduled === 0) this.el('greetingTitle').textContent = 'يوم راحة، استمتع به';
-    else if (stats.done === stats.scheduled) this.el('greetingTitle').textContent = 'أحسنت! أكملت كل عاداتك';
-    else if (stats.percent >= 50) this.el('greetingTitle').textContent = 'تقدم رائع اليوم';
-    else this.el('greetingTitle').textContent = 'عاداتك بانتظارك';
-    this.el('statDone').textContent = stats.done ? viHabitCount(stats.done) : 'لا عادات مكتملة';
-    this.el('statPending').textContent = stats.pending ? `متبقّي: ${viHabitCount(stats.pending)}` : 'لا توجد عادات متبقية';
+    const todayLabel = DateUtils.formatArabic(new Date());
+    this.el('headerDate').textContent = todayLabel;
+    document.querySelectorAll('.greeting-title').forEach(el => { el.setAttribute('data-keep-type',''); el.style.setProperty('font-size','32px','important'); });
+    const heroLabel = document.querySelector('.vi-hero-copy > span');
+    if (heroLabel) heroLabel.textContent = `أُنجز اليوم · ${todayLabel}`;
+    // «ورق»: عنوان ثابت للشاشة، والمحصّلة رقم واحد «س من ص» بدل نسبة صفر.
+    this.el('greetingTitle').textContent = State.habits.length === 0 ? 'أضف عادتك الأولى' : 'عاداتي';
+    const scheduledToday = Math.max(stats.scheduled, 0);
+    // «ورق»: «٣ من ٧» بأرقام عربية-هندية فقط، بلا كلمات عدد.
+    const num=n=>String(n).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+    this.el('statDone').textContent = scheduledToday ? `${num(stats.done)} من ${num(scheduledToday)}` : 'لا عادات مجدولة اليوم';
+    this.el('statPending').textContent = stats.pending ? `${num(stats.pending)} عادات متبقية` : 'لا عادات متبقية';
     if(State.currentView==='home') {
       const today=DateUtils.todayStr();let reserve=0, strength=0;
       for(const h of State.habits){
@@ -4864,13 +4947,13 @@ const UI = {
         if(reserve===2 && strength===100)break;
       }
       this.el('viBestFreeze').textContent=progressOutOf(reserve, 2);
-      this.el('viMaxStrength').textContent=strength+'%';
+      this.el('viMaxStrength').textContent=num(strength)+'٪';
     }
-    this.el('statBestStreak').textContent = Habits.bestStreakAcross().best;
+    this.el('statBestStreak').textContent = num(Habits.bestStreakAcross().best);
     const circumference = 2 * Math.PI * 25;
     const offset = circumference - (stats.percent / 100) * circumference;
     this.el('progressRing').style.strokeDashoffset = offset;
-    this.el('progressText').textContent = stats.percent + '%';
+    this.el('progressText').textContent = num(stats.percent) + '٪';
   },
   renderFilters() {
     const today = new Date();
@@ -4907,6 +4990,8 @@ const UI = {
     document.body.dataset.uiView=view;
     const section=this.el('uiSectionHeading');
     if(section) section.textContent=({focus:'التركيز',insights:'إحصائيات',garden:'الحديقة',achievements:'الإنجازات'})[view] || '';
+    // «ورق»: عنوان الإحصائيات بحجم عنوان الرئيسية (٣٢px) فوق السطر الرفيع
+    if(section && view==='insights'){ section.setAttribute('data-keep-type',''); section.style.setProperty('font-size','32px','important'); }
     const filters = this.el('filters');
     const fab = this.el('fabBtn');
     const homeView = this.el('homeView');
@@ -5109,17 +5194,31 @@ const UI = {
     const miniAdvice=CONNECT_OPT_IN && mini && Connect.lowMood() && !this.flexRisk(habit) && !Habits.isDoneOn(habit,DateUtils.todayStr()) ? '<p class="connected-advice">مزاجك منخفض اليوم. جرّب نسخة الدقيقتين إذا كانت تناسبك.</p>' : '';
     const completedToday = Habits.isCompletedToday(habit);
     const firstReminder = Habits.orderedSavedReminders(habit)[0];
-    const typeIcon=VI_ICONS[({normal:'book',quant:'drop',negative:'wave',window:'clock'})[habit.hType]] || VI_ICONS.leaf;
+    const typeIcon=habitTypeIcon(habit);
     const todayKey=DateUtils.todayStr();
     const todayState=Habits.dayState(habit,todayKey);
+    // كل نوع له علامة في الخانة نفسها: العادي دائرة إنجاز، والكمي حلقة تقدّم
+    // اليوم، والسلبي درع صمود. العلامة عرض لا فعل، فتبقى أزرار الصف كما هي.
+    const quantMark=(() => {
+      if (habit.hType!=='quant') return '';
+      const v=Habits.getCompletion(habit, DateUtils.todayStr());
+      const target=habit.target||1, value=typeof v==='number'?v:0;
+      const pct=Math.max(0, Math.min(1, value/target));
+      const c=2*Math.PI*15.5;
+      return `<span class="vi-today-check vi-today-mark" aria-hidden="true"><svg viewBox="0 0 36 36" class="vi-mark-ring"><circle cx="18" cy="18" r="15.5" class="vi-mark-track"/><circle cx="18" cy="18" r="15.5" class="vi-mark-fill" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-pct)).toFixed(1)}"/></svg></span>`;
+    })();
+    const windowMark=habit.hType==='window'?`<span class="vi-today-check vi-today-mark vi-mark-window" aria-hidden="true">${VI_ICONS.clock||VI_ICONS.check}</span>`:'';
+    const negativeMark=habit.hType==='negative'?`<span class="vi-today-check vi-today-mark vi-mark-negative" aria-hidden="true">${VI_ICONS.shield||VI_ICONS.check}</span>`:'';
     const check=habit.hType==='normal' && !Habits.isMulti(habit) && !habit.items.length && ['done','pending','mini','missed'].includes(todayState)
-      ? `<button type="button" class="vi-today-check" aria-label="${completedToday?'تراجع عن إكمال اليوم':'سجّل إكمال اليوم'}: ${escapeAttr(habit.name)}" aria-pressed="${completedToday}" data-action="toggle-day" data-date="${todayKey}" data-habit-id="${habit.id}">${VI_ICONS.check}</button>`:'';
+      ? `<button type="button" class="vi-today-check" aria-label="${completedToday?'تراجع عن إكمال اليوم':'سجّل إكمال اليوم'}: ${escapeAttr(habit.name)}" aria-pressed="${completedToday}" data-action="toggle-day" data-date="${todayKey}" data-habit-id="${habit.id}">${VI_ICONS.check}</button>`
+      : (quantMark || negativeMark || windowMark || '');
     let cardClass = 'habit-card';
     if (completedToday) cardClass += ' completed-today';
     if (habit.hType === 'quant') cardClass += ' is-quant';
     if (habit.hType === 'negative') cardClass += ' negative';
     if (Habits.isPaused(habit)) cardClass += ' is-paused';
     let tagsHtml = '';
+    if (habit.hType === 'window' && habit.windowFrom && habit.windowTo) tagsHtml += `<span class="habit-tag window"><bdi dir="ltr">${arDigits(habit.windowFrom)}–${arDigits(habit.windowTo)}</bdi></span>`;
     if (habit.hType === 'quant') tagsHtml += `<span class="habit-tag quant">${habit.timer ? 'مؤقت' : (habit.qMode === 'atMost' ? 'حد أقصى' : 'كمية')}</span>`;
     if (Habits.isMulti(habit)) tagsHtml += `<span class="habit-tag multi">${habit.perDay > 1 ? uiCount(habit.perDay,'time') : 'أكثر من مرة'}</span>`;
     if (habit.hType === 'negative') tagsHtml += `<span class="habit-tag neg">سلبية</span>`;
@@ -5139,7 +5238,7 @@ const UI = {
       const pctText=atMost?(over?'تجاوزت':(typeof v==='number'?'ضمن الحد':'')):(value>target?'+'+(value-target):Math.round(pct)+'%');
       quantHtml = `<div class="quant-progress">
         <div class="quant-progress-header">
-          <span class="quant-progress-value">${value}<span style="color:var(--text-2); font-size:13px; font-weight:500;"> / ${targetText} ${escapeHtml(habit.unit || '')}</span></span>
+          <span class="quant-progress-value">${value}<span style="color:var(--text-2); font-size:13px; font-weight:500;"> / ${targetText} <bdi data-user-text>${escapeHtml(habit.unit || '')}</bdi></span></span>
           <span class="quant-progress-target">${pctText}</span>
         </div>
         <div class="quant-progress-bar"><div class="quant-progress-fill" style="width:${pct}%${over ? ';background:var(--danger)' : ''}"></div></div>
@@ -5147,14 +5246,14 @@ const UI = {
           ${Habits.quickAdds(habit).map(n => `<button type="button" class="chip" data-action="quant-add" data-delta="${n}" data-habit-id="${habit.id}">+${n}</button>`).join('')}
           <select class="quant-select" data-habit-id="${habit.id}" aria-label="سجّل كمية">
             <option value="">سجّل كمية…</option>
-            ${Habits.quantOptions(habit).map(n => `<option value="${n}">${n} ${escapeHtml(habit.unit || '')}</option>`).join('')}
+            ${Habits.quantOptions(habit).map(n => `<option value="${n}">${n} <span data-user-text>${escapeHtml(habit.unit || '')}</span></option>`).join('')}
           </select>
         </div>
         ${this.timerHtml(habit)}
       </div>`;
     }
     return `<div class="${cardClass}" data-vi-type="${habit.hType}" data-habit-id="${habit.id}" style="animation-delay:${index * 0.04}s; --habit-color:${safeColor(habit.color)}">
-      <div class="vi-habit-heading"><div class="habit-card-header" data-action="open-detail" data-habit-id="${habit.id}" role="button" tabindex="0" aria-label="تفاصيل ${escapeHtml(habit.name)}">
+      <div class="vi-habit-heading">${check}<div class="habit-card-header" data-action="open-detail" data-habit-id="${habit.id}" role="button" tabindex="0" aria-label="تفاصيل ${escapeHtml(habit.name)}">
         <div class="habit-icon-circle">${typeIcon}</div>
         <div class="habit-info">
           <div class="habit-name">${escapeHtml(habit.name)}</div>
@@ -5162,25 +5261,32 @@ const UI = {
             <span>${Habits.scheduleLabel(habit)}</span>
             ${firstReminder?`<bdi class="vi-time">${escapeHtml(firstReminder)}</bdi>`:''}
             <span class="habit-meta-dot"></span>
-            <span>قوة ${strength}%</span>
+            <span>قوة ${arDigits(strength)}٪</span>
             ${tagsHtml ? '<span class="habit-meta-dot"></span>' + tagsHtml : ''}
           </div>
         </div>
-        <div class="streak-badge ${streakClass}"><svg class="ui-flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg><bdi>${streak.current}</bdi></div>
-      </div>${check}</div>
-      ${this.flexRiskHtml(habit)}${miniAdvice}
-      ${low || prominentMini ? mini : ''}
-      ${quantHtml}
-      ${this.multiRowHtml(habit)}
-      ${this.checklistHtml(habit)}
-      ${this.habitPlanActions(habit)}
-      ${low || prominentMini ? '' : mini}
-      <div class="habit-strength">
-        <div class="strength-track"><div class="strength-fill" style="width:${strength}%; background:${strengthColor};"></div></div>
-        <div class="strength-percent">${strength}%</div>
-      </div>
-      ${this.flexCard(habit)}${this.connectedCounts('card',[habit])}${STABILIZE_OPT_IN && habit.hType==='quant'?StablePolicies.raiseHtml(habit):''}
-      <div class="day-grid">${daysHtml}</div>
+        <div class="streak-badge ${streakClass}"><svg class="ui-flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg><bdi>${arDigits(streak.current)}</bdi></div>
+      </div></div>
+      <!-- The title above is the only control announced for Details. The strip
+           stays tappable for the pointer, but it is out of the accessibility tree
+           and out of the tab order so a screen reader hears one control, not two
+           with the same name. -->
+      <div class="row-dots day-grid" data-action="open-detail" data-habit-id="${habit.id}" aria-hidden="true">${daysHtml}</div>
+      <div class="row-controls">${quantHtml}${this.multiRowHtml(habit)}${this.checklistHtml(habit)}</div>
+      <details class="row-more">
+        <summary><span>المزيد</span><span class="row-more-strength">قوة <bdi>${arDigits(strength)}٪</bdi></span></summary>
+        <div class="row-more-body">
+          ${this.flexRiskHtml(habit)}${miniAdvice}
+          ${low || prominentMini ? mini : ''}
+          ${this.habitPlanActions(habit)}
+          ${low || prominentMini ? '' : mini}
+          <div class="habit-strength">
+            <div class="strength-track"><div class="strength-fill" style="width:${strength}%; background:${strengthColor};"></div></div>
+            <div class="strength-percent">${arDigits(strength)}٪</div>
+          </div>
+          ${this.flexCard(habit)}${this.connectedCounts('card',[habit])}${STABILIZE_OPT_IN && habit.hType==='quant'?StablePolicies.raiseHtml(habit):''}
+        </div>
+      </details>
     </div>`;
   },
   connectedButton(action,label,attrs='') { return `<button type="button" class="chip plan-chip" data-p4="${action}" ${attrs}>${label}</button>`; },
@@ -5611,10 +5717,10 @@ const UI = {
     return new Date(ts).toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' });
   },
   // صف التسجيلات في بطاقة العادة المتعددة: تسجيلات اليوم + زر تسجيل + زر تراجع
-  checklistHtml(habit) {
+  checklistHtml(habit, dateStr = DateUtils.todayStr()) {
     if (!Habits.isChecklist(habit)) return '';
-    const on = Habits.checkedIds(habit, DateUtils.todayStr());
-    return `<div class="checklist-row">${habit.items.map(i => `<button type="button" class="chip check-item ${on.includes(i.id) ? 'on' : ''}" data-action="check-item" data-habit-id="${habit.id}" data-item-id="${i.id}" aria-pressed="${on.includes(i.id)}">${on.includes(i.id) ? '✓ ' : ''}${escapeHtml(i.name)}</button>`).join('')}</div>`;
+    const on = Habits.checkedIds(habit, dateStr);
+    return `<div class="checklist-row">${habit.items.map(i => `<button type="button" class="chip check-item ${on.includes(i.id) ? 'on' : ''}" data-action="check-item" data-habit-id="${habit.id}" data-item-id="${i.id}" data-date="${dateStr}" aria-pressed="${on.includes(i.id)}">${on.includes(i.id) ? '✓ ' : ''}${escapeHtml(i.name)}</button>`).join('')}</div>`;
   },
   multiRowHtml(habit) {
     if (!Habits.isMulti(habit)) return '';
@@ -5806,7 +5912,7 @@ const UI = {
       <div class="rh-stats-entries">${checklists.map(h => `<button type="button" class="rh-entry" aria-haspopup="dialog" data-item-history="${escapeAttr(h.id)}"><bdi>${escapeHtml(h.name)}</bdi><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>`).join('')}</div>
     </section>`;
   },
-  renderGardenView() { Garden.render(); },
+  renderGardenView() { Garden.render(); localizeDigits(document.body); snapType(document.body); },
   renderAchievementsView() {
     if (TRACKS_OPT_IN) {this.renderAchievementTracks();return;}
     const all = Achievements.getAll();
@@ -5839,7 +5945,7 @@ const UI = {
     const card=a=>{
       const upcoming=a.goals.find(n=>!a.reached.includes(n) && !a.retained.includes(n)) || a.goals.at(-1);
       const chips=a.goals.length>1?`<div class="track-levels">${a.goals.map((n,i)=>`<span class="track-level ${a.reached.includes(n) || a.retained.includes(n)?'earned':''}">${a.id==='streak'?`<span class="vi-medal vi-medal-${i}">${VI_ICONS[i===3?'diamond':'medal']}</span><b>${names[i]}</b><small>${uiCount(n,'day')}</small>`:`${names[i]} <bdi>${n}</bdi>`}</span>`).join('')}</div>`:'';
-      return `<article class="track-badge${a.id==='streak'?' ui-streak-hero':''}" data-track-badge="${a.id}" data-unlocked="${a.unlocked}"><div class="track-title"><h3><span class="vi-badge-icon">${VI_ICONS[({streak:'flame',noTwo:'shield',mini:'clock',wave:'wave',engineer:'steps',volume:'strength'})[a.id]||'medal']}</span>${a.title}</h3>${a.unlocked?'<span>مفتوح</span>':a.cur>0?'<span>قيد التقدّم</span>':''}</div><p>${a.desc}</p>${chips}<p class="track-raw" dir="rtl">${progressOutOf(a.cur, upcoming, trackGoalUnit(upcoming, a.unit))}</p><progress aria-label="تقدّم ${a.title}" value="${Math.min(a.cur,upcoming)}" max="${upcoming}"></progress>${a.retained.some(n=>!a.reached.includes(n))?'<p class="track-kept">المستوى السابق محفوظ؛ العدّ يعرض السجل الحالي.</p>':''}</article>`;
+      return `<article class="track-badge${a.id==='streak'?' ui-streak-hero':''}" data-track-badge="${a.id}" data-unlocked="${a.unlocked}"><div class="track-title"><h3><span class="vi-badge-icon">${VI_ICONS[({streak:'flame',noTwo:'shield',mini:'clock',wave:'wave',engineer:'steps',volume:'strength'})[a.id]||'medal']}</span>${a.title}</h3>${a.unlocked?'<span>مفتوح</span>':a.cur>0?'<span>قيد التقدّم</span>':''}</div><p>${a.desc}</p>${chips}<p class="track-raw" dir="rtl">${progressOutOf(Math.min(a.cur,upcoming), upcoming, trackGoalUnit(upcoming, a.unit))}</p><progress aria-label="تقدّم ${a.title}" value="${Math.min(a.cur,upcoming)}" max="${upcoming}"></progress>${a.retained.some(n=>!a.reached.includes(n))?'<p class="track-kept">المستوى السابق محفوظ؛ العدّ يعرض السجل الحالي.</p>':''}</article>`;
     };
     const archived=items=>items.length?`<details class="track-legacy"><summary>إنجازات سابقة محفوظة (${items.length})</summary><ul>${items.map(a=>`<li data-legacy-achievement="${a.id}"><b>${a.title}</b> · مفتوح سابقاً <p>${a.desc}</p></li>`).join('')}</ul></details>`:'';
     this.el('otherView').innerHTML=`<div class="achievements-container achievement-tracks"><header class="insight-card track-intro"><h2>مسارات الإنجازات</h2><p>تقدّمك من السجل، وإنجازاتك السابقة محفوظة.</p></header>${Object.entries(AchievementTracks).map(([key,title])=>`<section class="achievement-track" data-achievement-track="${key}" aria-labelledby="track-${key}"><h2 id="track-${key}">${title}</h2><div class="track-grid">${all.filter(a=>a.track===key).sort((a,b)=>Number(b.id==='streak')-Number(a.id==='streak')).map(card).join('')}</div>${archived(legacy.filter(a=>a.track===key))}</section>`).join('')}</div>`;
@@ -5895,6 +6001,7 @@ const UI = {
       }
     }
     this.el('editorOverlay').classList.add('active');
+    localizeDigits(this.el('editorOverlay'));
     this.el('habitNameInput').focus({preventScroll:true});
     if (restored) this.toast('استعدنا مسودة العادة التي كنت تكتبها.', 'info');
   },
@@ -6492,8 +6599,10 @@ const UI = {
     const h = Habits.getById(habitId); if (!h) return;
     const detail=this.el('detailOverlay');
     State.detailHabitId = habitId;
+    State.detailDay = null;
     this.el('detailName').textContent = h.name;
     this.el('detailHeroIcon').style.background = h.color;
+    this.el('detailHeroIcon').innerHTML = habitTypeIcon(h);
     this.el('detailSchedule').textContent = 'التكرار: ' + Habits.scheduleLabel(h) + ' • ' + Habits.typeLabel(h);
     this.renderPauseBtn(h);
     this.renderPlan(h);
@@ -6506,8 +6615,12 @@ const UI = {
     const historyButton = this.el('itemHistoryFromDetail');
     historyButton.hidden = !ItemHistory.canOpen(h);
     historyButton.dataset.itemHistory = historyButton.hidden ? '' : habitId;
+    this.renderFigures(h);
     this.renderHeatmap(h);
+    this.renderStripMap(h);
+    this.renderDetailDay(h);
     this.renderRecentDays(h);
+    this.renderPlanRow(h);
     this.renderJournal(h);
     detail.classList.add('active');
   },
@@ -6516,9 +6629,9 @@ const UI = {
     const an = Habits.anchorOf(h);
     const deps = Habits.dependentsOf(h);
     const rows = [];
-    if (h.identity) rows.push(`<div class="plan-identity">«${escapeHtml(h.identity)}»</div>`);
-    if (h.stack || an) rows.push(`<div class="plan-row"><b>خطتي:</b> ${an ? 'بعد أن أنتهي من ' + escapeHtml(an.name) + '، ' : ''}سأفعل «${escapeHtml(h.name)}»${h.stack ? ' ' + escapeHtml(h.stack) : ''}</div>`);
-    if (h.tiny) rows.push(`<div class="plan-row"><b>نسخة الدقيقتين:</b> ${escapeHtml(h.tiny)}</div>`);
+    if (h.identity) rows.push(`<div class="plan-identity">«<bdi data-user-text>${escapeHtml(h.identity)}</bdi>»</div>`);
+    if (h.stack || an) rows.push(`<div class="plan-row"><b>خطتي:</b> ${an ? 'بعد أن أنتهي من ' + '<bdi data-user-text>' + escapeHtml(an.name) + '</bdi>' + '، ' : ''}سأفعل «<bdi data-user-text>${escapeHtml(h.name)}</bdi>»${h.stack ? ' ' + escapeHtml(h.stack) : ''}</div>`);
+    if (h.tiny) rows.push(`<div class="plan-row"><b>نسخة الدقيقتين:</b> <bdi data-user-text>${escapeHtml(h.tiny)}</bdi></div>`);
     if (deps.length) rows.push(`<div class="plan-row"><b>تليها:</b> ${deps.map(d => escapeHtml(d.name)).join('، ')}</div>`);
     el.innerHTML = rows.join('');
     el.style.display = rows.length ? '' : 'none';
@@ -6562,7 +6675,7 @@ const UI = {
     this.render();
   },
   closeDetail() {
-    this.el('detailOverlay').classList.remove('active'); State.detailHabitId = null; this.render();
+    this.el('detailOverlay').classList.remove('active'); State.detailHabitId = null; State.detailDay = null; this.render();
   },
   renderHeatmap(habit) {
     const WEEKS = 13;
@@ -6616,6 +6729,79 @@ const UI = {
     if (legend) {
       legend.querySelectorAll('.legend-mid').forEach(cell => { cell.style.background = habit.color; });
     }
+  },
+  renderFigures(h) {
+    const strip = this.el('detailStrip'); if (!strip) return;
+    const today = new Date(); const cells = [];
+    for (let i = 20; i >= 0; i--) {
+      const ds = DateUtils.format(DateUtils.addDays(today, -i));
+      const cls = Habits.dayState(h, ds) === 'before' ? '' : (Habits.isDoneOn(h, ds) ? 'on' : 'off');
+      cells.push(`<i class="${cls}"></i>`);
+    }
+    strip.innerHTML = cells.join('');
+  },
+  renderStripMap(h) {
+    const box = this.el('detailStripMap'); if (!box) return;
+    const today = new Date(); let cells = '';
+    for (let i = 89; i >= 0; i--) {
+      const ds = DateUtils.format(DateUtils.addDays(today, -i));
+      let cls = 'sm';
+      if (Habits.dayState(h, ds) === 'before') cls += ' blank';
+      else if (Habits.isDoneOn(h, ds)) cls += ' done';
+      else if (Habits.getCompletion(h, ds) === 'skipped') cls += ' skip';
+      cells += `<i class="${cls}"></i>`;
+    }
+    box.innerHTML = cells;
+  },
+  detailDayState(h, day) {
+    if (Habits.dayState(h, day) === 'before') return 'قبل إنشاء العادة';
+    const st = Habits.getCompletion(h, day);
+    if (Habits.isPausedOn(h, day)) return Habits.isFrozen(h) ? 'مجمّدة' : 'موقوفة';
+    if (st === 'skipped') return 'راحة';
+    if (Habits.isDoneOn(h, day)) return 'مكتمل';
+    if (Habits.dayState(h, day) === 'mini') return 'نسخة الدقيقتين';
+    if (day === DateUtils.todayStr()) return 'بانتظار الإكمال';
+    return 'غير مكتمل';
+  },
+  renderDetailDay(h) {
+    const day = State.detailDay || DateUtils.todayStr();
+    const isToday = day === DateUtils.todayStr();
+    const label = this.el('detailDayLabel'); if (!label) return;
+    label.textContent = isToday ? 'اليوم' : DateUtils.formatArabic(DateUtils.parse(day));
+    const back = this.el('detailBackToday'); if (back) back.hidden = isToday;
+    const state = this.el('detailDayState'); if (state) state.textContent = this.detailDayState(h, day);
+    const items = this.el('detailItems');
+    if (items) {
+      const has = Habits.isChecklist(h);
+      items.hidden = !has;
+      items.innerHTML = has ? `<div class="checklist-row">${h.items.map(i => {
+        const on = Habits.checkedIds(h, day).includes(i.id);
+        return `<button type="button" class="chip check-item ${on ? 'on' : ''}" data-action="check-item" data-habit-id="${h.id}" data-item-id="${i.id}" data-date="${day}" aria-pressed="${on}">${on ? '✓ ' : ''}<bdi data-user-text>${escapeHtml(i.name)}</bdi></button>`;
+      }).join('')}</div>` : '';
+    }
+    const ta = this.el('journalInput'), ro = this.el('detailNoteRead');
+    const note = (State.dayNotes && State.dayNotes[day]) || '';
+    if (ta) { ta.hidden = !isToday; if (isToday) ta.value = note; }
+    if (ro) { ro.hidden = isToday; ro.textContent = note || 'لا ملاحظة لهذا اليوم'; }
+  },
+  renderPlanRow(h) {
+    const hint = this.el('detailPlanHint'); if (!hint) return;
+    const row = this.el('detailPlanRow'); if (!row) return;
+    const an = Habits.anchorOf(h);
+    const parts = [];
+    if (h.identity) parts.push(h.identity);
+    if (h.stack || an) parts.push(h.stack || '');
+    if (h.tiny) parts.push(h.tiny);
+    const text = parts.filter(Boolean).join(' · ');
+    hint.textContent = text;
+    row.hidden = !text;
+  },
+  selectDetailDay(day) {
+    const h = Habits.getById(State.detailHabitId); if (!h) return;
+    State.detailDay = day;
+    this.renderDetailDay(h);
+    this.renderRecentDays(h);
+    const card = this.el('detailDayCard'); if (card && card.scrollIntoView) card.scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
   renderRecentDays(habit) {
     const today = new Date();
@@ -6676,8 +6862,8 @@ const UI = {
       // إصلاح: تفعيل زر ✓ للعادات الكمية أيضًا
       const completeActive = (status !== 'skipped' && Habits.isDoneOn(habit, dateStr)) ? 'active complete' : '';
       const skipActive = status === 'skipped' ? 'active skip' : '';
-      html += `<div class="recent-day-row${isBefore ? ' before' : ''}">
-        <div class="recent-day-info">
+      const dots = Habits.isChecklist(habit) ? `<div class="recent-day-dots" aria-hidden="true">${habit.items.map(it => `<i class="${Habits.checkedIds(habit, dateStr).includes(it.id) ? 'on' : ''}"></i>`).join('')}</div>` : '';
+      html += `<div class="recent-day-row${isBefore ? ' before' : ''}${State.detailDay === dateStr ? ' selected' : ''}" data-detail-day="${dateStr}"${isBefore ? '' : ' role="button" tabindex="-1"'}>\n        ${dots}\n        <div class="recent-day-info">
           <div class="recent-day-date">${dateLabel}</div>
           <div class="recent-day-status ${statusClass}">${statusLabel}</div>
         </div>
@@ -6692,7 +6878,7 @@ const UI = {
       </div>`;
     }
     if (habit.hType === 'negative') html = '<div class="neg-note">عادة سلبية: ✓ = صمدت، ✗ = زلّة. اليوم بلا تسجيل لا يُحسب نجاحاً: السلسلة من الأيام التي اخترت فيها «صمدت» فقط. الضغط مرة ثانية على اليوم يلغي التسجيل.</div>' + html;
-    this.el('recentDaysList').innerHTML = html;
+    const box = this.el('detailHistoryRows'); if (box) box.innerHTML = html;
   },
   renderJournal(habit) {
     const todayStr = DateUtils.todayStr();
@@ -7630,9 +7816,13 @@ const StatsPanel = {
     const max=Math.max(1,...counts.values());
     const bars=[...h.itemMap].map(([id,name])=>{
       const n=counts.get(id), uncertain=!n && unavailable>0;
-      return `<li><bdi>${escapeHtml(name)}</bdi><bdi>${uncertain?'لا تسجيل مؤكد':n}</bdi>${uncertain?'':`<span class="decision-item-track" aria-hidden="true"><span style="width:${100*n/max}%"></span></span>`}</li>`;
+      // The item name is the user's own text: it keeps its own digits, while the
+      // count beside it stays an app figure and localises with the rest.
+      return `<li><bdi data-user-text>${escapeHtml(name)}</bdi><bdi>${uncertain?'لا تسجيل مؤكد':n}</bdi>${uncertain?'':`<span class="decision-item-track" aria-hidden="true"><span style="width:${100*n/max}%"></span></span>`}</li>`;
     }).join('');
-    const plan=h.plan.length?`<h3>الفرصة الجاية</h3>${h.plan.map(s=>`<p><bdi>${escapeHtml(s)}</bdi></p>`).join('')}`:'';
+    // Plan lines are built from the user's own words (habit name, stack, tiny
+    // version), so they keep their own digits like every other user string.
+    const plan=h.plan.length?`<h3>الفرصة الجاية</h3>${h.plan.map(s=>`<p><bdi data-user-text>${escapeHtml(s)}</bdi></p>`).join('')}`:'';
     const mixed=[...h.records].filter(([d,r])=>d>=from && d<=through && r.other.length);
     const rawAmounts=[...h.quantityRecords].filter(([d])=>d>=from && d<=through);
     const quantities=rawAmounts.length?`<h3>قراءات بدون هدف تاريخي مثبت</h3><ul class="decision-raw">${rawAmounts.map(([d,v])=>`<li><time datetime="${d}">${this.date(d)}</time> <bdi>${v}</bdi></li>`).join('')}</ul>`:'';
@@ -7649,7 +7839,7 @@ const StatsPanel = {
   ar(v) {return String(v).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);},
   arDate(d) {return `<bdi dir="ltr">${this.ar(d)}</bdi>`;},
   scheduledText(n) {return n===1?'يوم واحد مجدول':n===2?'يومان مجدولان':n>=3&&n<=10?`${this.ar(n)} أيام مجدولة`:`${this.ar(n)} يومًا مجدولًا`;},
-  pctText(n) {return typeof n==='number'?`<bdi>${this.ar(n)}%</bdi>`:'<span class="decision-na">غير كافٍ</span>';},
+  pctText(n) {return typeof n==='number'?`<bdi>${this.ar(n)}٪</bdi>`:'<span class="decision-na" title="تحتاج أيامًا أكثر">—</span>';},
   deltaText(d) {
     if (d===null || d===undefined) return '<span class="decision-delta flat">لا مقارنة: لا فترة سابقة كافية</span>';
     if (!d) return '<span class="decision-delta flat">بلا تغيير عن الفترة السابقة</span>';
@@ -7690,15 +7880,65 @@ const StatsPanel = {
   metric(id,label,value,sub,def) {
     return `<details class="decision-metric" id="${id}"><summary><span class="decision-metric-label">${label}</span><span class="decision-metric-value">${value}</span>${sub?`<span class="decision-metric-sub">${sub}</span>`:''}</summary><p class="decision-metric-def">${def}</p></details>`;
   },
+  strengthList() {
+    // The row is a seven-day reading, so it is measured from the same seven
+    // days it draws: no full-history strength walk on every render.
+    const habits=(State.habits||[]).filter(h=>!h.archived);
+    if (!habits.length) return '';
+    const today=DateUtils.format(new Date()), base=DateUtils.parse(today), days=[];
+    for (let i=6;i>=0;i--) days.push(DateUtils.format(new Date(base.getTime()-i*86400000)));
+    const rows=habits.map(h=>{
+      let done=0, scheduled=0;
+      // «ورق»: خط اتجاه صغير لكل عادة كما في الصورة، بدل النقاط. القيمة لكل يوم:
+      // منجز = أعلى، لم ينجز = أسفل، ويوم راحة يمدّ الخط على حاله.
+      // A scheduled day is a point: done high, missed low. A day with nothing
+      // scheduled (rest, unrecorded) is not a miss, so the line breaks there
+      // instead of drawing a value the day never had.
+      const vals=days.map(d=>{
+        let st='missed', sched=false;
+        try { st=Habits.dayState(h,d,true); } catch (e) { st='missed'; }
+        try { sched=Habits.isScheduled(h, DateUtils.parse(d)); } catch (e) { sched=false; }
+        if (!sched || st==='rest' || st==='before' || st==='pending') return null;
+        scheduled++;
+        if (st==='done') { done++; return 1; }
+        return st==='mini'?0.5:0;
+      });
+      const W=76,H=18,pad=2,step=(W-2*pad)/6;
+      const X=i=>+(pad+i*step).toFixed(1), Y=v=>+(H-pad-v*(H-2*pad)).toFixed(1);
+      const segs=[]; let cur=[];
+      vals.forEach((v,i)=>{ if(v===null){ if(cur.length) segs.push(cur); cur=[]; } else cur.push([i,v]); });
+      if(cur.length) segs.push(cur);
+      const line=segs.map(seg=>seg.length===1
+        ? `M${X(seg[0][0])-0.9} ${Y(seg[0][1])} a0.9 0.9 0 1 0 1.8 0 a0.9 0.9 0 1 0 -1.8 0`
+        : seg.map(([i,v],k)=>`${k?'L':'M'}${X(i)} ${Y(v)}`).join(' ')).join(' ');
+      const spark=`<svg class="paper-spark${scheduled?'':' is-empty'}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" focusable="false"><path d="${line}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      const pct=scheduled?Math.round(done*100/scheduled):null;
+      return `<li class="paper-strength-row" data-strength-habit="${escapeAttr(h.id)}"><span class="paper-strength-name">${escapeHtml(h.name)}</span>${spark}<span class="paper-strength-val"><bdi>${pct===null?'—':this.ar(pct)+'%'}</bdi></span></li>`;
+    }).join('');
+    return `<section class="paper-strength" aria-labelledby="paperStrengthTitle">
+      <h3 id="paperStrengthTitle" class="decision-sub">عاداتك · قوة آخر ٧ أيام</h3>
+      <ul class="paper-strength-list">${rows}</ul></section>`;
+  },
   metrics(o,extra) {
+    let freeze=0, topStrength=0;
+    for (const h of (State.habits||[])) {
+      if (h.archived) continue;
+      if (FLEX_OPT_IN && freeze<2) { try { freeze=Math.max(freeze, Flex.available(h, DateUtils.todayStr()).credits); } catch (e) {} }
+      if (topStrength<100) { try { topStrength=Math.max(topStrength, Habits.calculateStrength(h)); } catch (e) {} }
+      if (freeze===2 && topStrength===100) break;
+    }
     const a=o.adherence, prev=a.prev;
     const prevText=prev?` · السابقة <bdi>${this.ar(prev.done)}</bdi> من <bdi>${this.ar(prev.scheduled)}</bdi>`:'';
     const perfect=o.perfect.count?this.metric('metricPerfect','الأيام المثالية',`<bdi>${this.ar(o.perfect.count)}</bdi>`,`أطول تتابع <bdi>${this.ar(o.perfect.bestRun)}</bdi>`,`الأيام المثالية: يوم كان فيه ${this.ar(3)} عادات مجدولة على الأقل وأُنجزت كلها.`) : this.metric('metricPerfect','الأيام المثالية','<span class="decision-na">يحتاج ٣ عادات</span>','','اليوم المثالي يحتاج ثلاث عادات مجدولة على الأقل، حتى لا يُسمّى يوم بعادة واحدة يومًا مثاليًا.');
-    return `<div class="decision-metrics">
+    return `<div class="paper-hero-metric">
       ${this.metric('metricAdherence','نسبة الالتزام',this.pctText(a.pct),`<bdi>${this.ar(a.done)}</bdi> من ${this.scheduledText(a.scheduled)}${a.mini?` · أيام مصغّرة: <bdi>${this.ar(a.mini)}</bdi>`:''}${prevText}${this.deltaText(a.delta)}`,`الأيام المنجزة ÷ الأيام المجدولة. كل عادة مجدولة في يوم تُعد مرة واحدة، وأيام الراحة والإيقاف والتجميد والإجازة خارج المقام. الأيام غير المثبتة تخرج من المقام. اليوم المصغّر يُعدّ على حدة ولا يدخل البسط، وهو نفس حساب نسبة الالتزام في الإنجازات.${o.assumed?` ${this.habitCountText(o.assumed)} بلا سجل جدول محفوظ تُحسب بجدولها الحالي، كما في الرئيسية والإنجازات.`:''}`)}
+    </div>
+    <div class="decision-metrics">
       ${this.metric('metricScore','متوسط النتيجة اليومية',this.pctText(o.dailyScore),`<bdi>${this.ar(o.scoredDays)}</bdi> يومًا فيه عادة مجدولة`,`متوسط نسبة الإنجاز في الأيام التي كان فيها عادة مجدولة ومثبتة فقط، لا على كل أيام التقويم. الأيام المحايدة لا تدخل المتوسط.`)}
       ${perfect}
       ${this.metric('metricStreak','أطول سلسلة',`<bdi>${this.ar(extra.streak)}</bdi>`,`كما في الرئيسية`,`أطول سلسلة بلغتها أي عادة، بنفس حساب الرئيسية. السلسلة تُعرض مع نسبة الالتزام، لأن كسرها لا يعني أن الفترة فاشلة.`)}
+      ${this.metric('metricFreeze','أعلى رصيد تجميد',`<bdi>${this.ar(freeze)}</bdi>`,`من ${this.ar(2)}`,`أعلى رصيد تجميد متاح لعادة واحدة اليوم، من اثنين. نفس حساب الرئيسية: الرصيد المتاح لكل عادة، ويُعرض أعلاها.`)}
+      ${this.metric('metricTopStrength','أعلى قوة عادة',this.pctText(topStrength),'','أقوى عادة اليوم بقوة من ٠ إلى ١٠٠٪، بنفس حساب قوة العادة في القائمة وفي الإنجازات.')}
     </div>`;
   },
   comebackLine(o,habitId,streak) {
@@ -7711,17 +7951,20 @@ const StatsPanel = {
     // With no habits at all there is nothing to rest from: an empty state, never
     // a grid of rest cells.
     if (!o.habitCount) return `<section class="decision-heat" aria-labelledby="decisionHeatTitle"><h3 id="decisionHeatTitle" class="decision-sub">خريطة الأيام</h3><p class="decision-heat-empty" data-decision-heat-empty>لا عادات بعد: أضف عادة لتظهر أيامها هنا.</p></section>`;
-    const lead=(DateUtils.parse(o.rows[0].d).getDay()+1)%7;
+    // A single-week reading is one row of seven; only longer ranges align to
+    // weekday columns, so a 7-day view never breaks into 1 + 6.
+    const lead=o.rows.length<=7?0:(DateUtils.parse(o.rows[0].d).getDay()+1)%7;
     const cells=Array.from({length:lead},()=>'<span class="decision-cell is-blank" aria-hidden="true"></span>');
     for (const r of o.rows) {
       const day=o.dayOf.get(r.d);
       const state=this.dayState(day,o.habitCount), label=this.stateLabel(state);
-      const glyph=state==='complete'?'✓':state==='partial'?'·':state==='rest'?'–':state==='unknown'?'؟':'';
+      // «ورق»: الخلية بلا علامة داخلية؛ الحالة تُقرأ من اللون والنسيج، والوصف يبقى في aria-label.
+      const glyph='';
       cells.push(`<span class="decision-cell decision-cell-${state}" role="img" aria-label="${this.ar(r.d)}: ${label}"><i aria-hidden="true">${glyph}</i></span>`);
     }
     return `<section class="decision-heat" aria-labelledby="decisionHeatTitle"><h3 id="decisionHeatTitle" class="decision-sub">خريطة الأيام</h3>
       <div class="decision-heat-legend" aria-hidden="true"><span><i class="decision-cell decision-cell-complete"></i>كامل</span><span><i class="decision-cell decision-cell-partial"></i>جزئي</span><span><i class="decision-cell decision-cell-none"></i>بلا تسجيل</span><span><i class="decision-cell decision-cell-unknown"></i>غير مثبت</span><span><i class="decision-cell decision-cell-rest"></i>راحة</span><span><i class="decision-cell decision-cell-before"></i>قبل البدء</span></div>
-      <div class="decision-heat-grid">${cells.join('')}</div>
+      <div class="decision-heat-grid" data-heat-days="${o.rows.length}" style="--heat-cell:${o.rows.length>180?'12px':o.rows.length>31?'16px':'22px'}">${cells.join('')}</div>
       <button type="button" class="chip decision-table-toggle" data-decision-table aria-expanded="${this.showTable}" aria-controls="decisionHeatTable">${this.showTable?'أخفِ جدول الأيام':'جدول الأيام'}</button>
       <div id="decisionHeatTable" ${this.showTable?'':'hidden'}>${this.showTable?this.heatTable(o):''}</div></section>`;
   },
@@ -7749,7 +7992,7 @@ const StatsPanel = {
     if (!o.enough) return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><p class="insight-note">البيانات غير كافية بعد: يحتاج ${this.ar(28)} يومًا.</p></section>`;
     if (!o.best) return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><p class="insight-note">لا يوم متقدّم بوضوح في هذه الفترة.</p></section>`;
     const name=i=>WEEKDAY_LABELS[i];
-    return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><ul><li><strong>الأفضل</strong> <span>${name(o.best.weekday)}</span> <bdi>${this.ar(o.best.pct)}%</bdi></li>${o.worst?`<li><strong>الأصعب</strong> <span>${name(o.worst.weekday)}</span> <bdi>${this.ar(o.worst.pct)}%</bdi></li>`:'<li><strong>الأصعب</strong> <span>لا يوم أضعف بوضوح؛ عدة أيام متعادلة.</span></li>'}</ul></section>`;
+    return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><ul><li><strong>الأفضل</strong> <span>${name(o.best.weekday)}</span> <bdi>${this.ar(o.best.pct)}٪</bdi></li>${o.worst?`<li><strong>الأصعب</strong> <span>${name(o.worst.weekday)}</span> <bdi>${this.ar(o.worst.pct)}٪</bdi></li>`:'<li><strong>الأصعب</strong> <span>لا يوم أضعف بوضوح؛ عدة أيام متعادلة.</span></li>'}</ul></section>`;
   },
   rhythm(o) {
     if (!o.enough) return '';
@@ -7863,7 +8106,7 @@ const StatsPanel = {
         ${lines}
       </svg>
       <div class="decision-year-months" aria-hidden="true">${months.join('')}</div>
-      <p class="decision-year-total">أكملت <bdi>${this.ar(done)}</bdi> من <bdi>${this.ar(scheduled)}</bdi> يومًا مجدولًا${pct === null ? '' : ` (<bdi>${this.ar(pct)}%</bdi>)`}، من ${this.date(cache.from, false)} إلى ${this.date(cache.to, false)}.</p>
+      <p class="decision-year-total">أكملت <bdi>${this.ar(done)}</bdi> من <bdi>${this.ar(scheduled)}</bdi> يومًا مجدولًا${pct === null ? '' : ` (<bdi>${this.ar(pct)}٪</bdi>)`}، من ${this.date(cache.from, false)} إلى ${this.date(cache.to, false)}.</p>
       <div class="decision-toggle" role="group" aria-label="مشاركة الأرقام">
         <button type="button" class="chip" data-decision-csv>صدّر CSV</button>
         <button type="button" class="chip" data-decision-image>صورة للمشاركة</button>
@@ -7901,7 +8144,7 @@ const StatsPanel = {
     const last = closed.slice(-4).reverse();
     const rows = last.map(w => {
       const pct = Math.round(w.done / w.scheduled * 100);
-      return `<li><span>${this.date(w.from, false)} — ${this.date(w.to, false)}</span><bdi>${this.ar(pct)}%</bdi><small><bdi>${this.ar(w.done)}</bdi> من <bdi>${this.ar(w.scheduled)}</bdi> يومًا مجدولًا</small></li>`;
+      return `<li><span>${this.date(w.from, false)} — ${this.date(w.to, false)}</span><bdi>${this.ar(pct)}٪</bdi><small><bdi>${this.ar(w.done)}</bdi> من <bdi>${this.ar(w.scheduled)}</bdi> يومًا مجدولًا</small></li>`;
     }).join('');
     const best = last.reduce((a, b) => (b.done / b.scheduled > a.done / a.scheduled ? b : a), last[0]);
     const sentence = last.length > 1 ? `أفضل أسبوع في هذه الفترة هو ${this.date(best.from, false)} — ${this.date(best.to, false)}.` : '';
@@ -8159,7 +8402,7 @@ const StatsPanel = {
     const top = t.counts.reduce((best, n, i) => (n > t.counts[best] ? i : best), 0);
     const band = i => `${this.ar(t.bands[i][0])}–${this.ar(t.bands[i][1])}`;
     const bars = t.counts.map((n, i) => `<li><span>${band(i)}</span><bdi>${this.ar(n)}</bdi><i class="decision-time-bar" style="--share:${t.stamped ? Math.round(n / t.stamped * 100) : 0}%"></i></li>`).join('');
-    const coverage = `<p class="insight-note" data-decision-time-coverage>التغطية: <bdi>${this.ar(t.stamped)}</bdi> من <bdi>${this.ar(t.eligible)}</bdi> يومًا مسجّلًا (<bdi>${this.ar(t.coverage)}%</bdi>)${t.archived ? `، مع ${this.ar(t.archived)} عادة في الأرشيف` : ''}.</p>`;
+    const coverage = `<p class="insight-note" data-decision-time-coverage>التغطية: <bdi>${this.ar(t.stamped)}</bdi> من <bdi>${this.ar(t.eligible)}</bdi> يومًا مسجّلًا (<bdi>${this.ar(t.coverage)}٪</bdi>)${t.archived ? `، مع ${this.ar(t.archived)} عادة في الأرشيف` : ''}.</p>`;
     if (!enough) {
       return `<section class="insight-card decision-time" aria-labelledby="decisionTimeTitle">
         <h2 class="insight-card-title" id="decisionTimeTitle">وقت اليوم</h2>
@@ -8230,7 +8473,7 @@ const StatsPanel = {
     if (x.pct === null || y.pct === null) return '<p class="insight-note">إحدى الفترتين بلا أيام مجدولة.</p>';
     const delta = y.pct - x.pct;
     const word = delta === 0 ? 'بلا تغيير' : delta > 0 ? `أعلى بـ ${this.ar(delta)} نقطة` : `أقل بـ ${this.ar(Math.abs(delta))} نقطة`;
-    return `<p class="decision-compare-line" data-decision-compare-line>${y.label}: <bdi>${this.ar(y.done)}</bdi> من <bdi>${this.ar(y.scheduled)}</bdi> (<bdi>${this.ar(y.pct)}%</bdi>)، مقابل ${x.label}: <bdi>${this.ar(x.done)}</bdi> من <bdi>${this.ar(x.scheduled)}</bdi> (<bdi>${this.ar(x.pct)}%</bdi>). ${y.label} ${word}.</p>`;
+    return `<p class="decision-compare-line" data-decision-compare-line>${y.label}: <bdi>${this.ar(y.done)}</bdi> من <bdi>${this.ar(y.scheduled)}</bdi> (<bdi>${this.ar(y.pct)}٪</bdi>)، مقابل ${x.label}: <bdi>${this.ar(x.done)}</bdi> من <bdi>${this.ar(x.scheduled)}</bdi> (<bdi>${this.ar(x.pct)}٪</bdi>). ${y.label} ${word}.</p>`;
   },
   insightLine(o) {return o.sentence?`<p class="decision-insight" data-decision-sentence>${this.ar(o.sentence)}</p>`:'';},
   customBar() {
@@ -8333,7 +8576,8 @@ const StatsPanel = {
     }
     if (t.kind==='items') {
       if (!t.items.length) return '';
-      const rows=t.items.map(i=>`<li><bdi>${escapeHtml(i.name)}</bdi><bdi>${i.pct===null?'لا أيام مؤهلة':this.ar(i.pct)+'%'}</bdi><small>${this.ar(i.n)} من ${this.ar(t.eligible)}</small></li>`).join('');
+      // Item names are the user's own text; the figures beside them are ours.
+      const rows=t.items.map(i=>`<li><bdi data-user-text>${escapeHtml(i.name)}</bdi><bdi>${i.pct===null?'لا أيام مؤهلة':this.ar(i.pct)+'%'}</bdi><small>${this.ar(i.n)} من ${this.ar(t.eligible)}</small></li>`).join('');
       return `<div class="stat-habit-items"><h4>نسبة كل بند</h4><p class="insight-note">المقام أيام فيها تفاصيل محفوظة فقط${t.unavailable?`، و${this.ar(t.unavailable)} يومًا ناقصة التفاصيل خارج المقام`:''}.</p><ul>${rows}</ul></div>`;
     }
     return `<p class="insight-note stat-habit-figures">نافذة زمنية: تسجيلات بتاريخها فقط، بلا نسبة (${this.ar(t.records)} تسجيلًا في الفترة).</p>`;
@@ -8373,7 +8617,8 @@ const StatsPanel = {
         if (day>today) {cells.push('<span class="decision-cell is-blank" aria-hidden="true"></span>');continue;}
         const st=h.states.get(day)||'preborn';
         const cls=st==='open'||st==='preborn'?'unknown':st;
-        const glyph=st==='complete'?'✓':st==='mini'||st==='partial'?'·':st==='fail'?'×':st==='rest'?'–':st==='open'?'؟':'';
+        // «ورق»: بلا علامات داخل المربّعات، كما في خريطة الأيام؛ الحالة في aria-label.
+        const glyph='';
         cells.push(`<span class="decision-cell decision-cell-${cls}" role="img" aria-label="${this.ar(day)}: ${labels[st]}"><i aria-hidden="true">${glyph}</i></span>`);
       }
       return `<div class="stat-habit-month"><span class="stat-habit-month-label">${this.monthLabel(m)}</span><div class="stat-habit-month-grid">${cells.join('')}</div></div>`;
@@ -8400,6 +8645,7 @@ const StatsPanel = {
     const p=StatsPatterns.all(model);
     return `<section class="insight-card decision-patterns" aria-labelledby="decisionPatternsTitle" data-patterns>
       <h2 class="insight-card-title" id="decisionPatternsTitle">الأنماط والعلاقات</h2>
+      <p class="insight-note decision-insufficient-note" data-insufficient-note>البطاقات التي تحمل «—» تحتاج أيامًا أكثر لتُحسب؛ التفصيل أسفل كل بطاقة.</p>
       <p class="insight-note">كل ما هنا يصف ما تزامن في بياناتك، ولا يقول إن شيئًا سبب شيئًا آخر.</p>
       ${this.patternMood(p.mood)}
       ${this.patternPairs(p.pairs)}
@@ -8411,7 +8657,7 @@ const StatsPanel = {
   patternBlock(key,title,body) {
     return `<div class="pattern-block" data-pattern-block="${key}"><h3 class="pattern-title">${title}</h3>${body}</div>`;
   },
-  shortfall(text) {return `<p class="pattern-insufficient" data-pattern-insufficient>غير كافية: ${text}</p>`;},
+  shortfall(text) {return `<p class="pattern-insufficient" data-pattern-insufficient>${text}</p>`;},
   patternMood(m) {
     if (!m.enough) return this.patternBlock('mood','المزاج والإنجاز',this.shortfall(`أيام المزاج المسجّلة ${this.dayCount(m.days)} فقط، وتحتاج ${this.dayCount(m.need)}.`));
     // Every bucket is named, including one with no recorded days: a missing row
@@ -8419,7 +8665,7 @@ const StatsPanel = {
     // number with no days behind it.
     const row=(label,b)=>b.days===0
       ? `<li data-mood-empty="true"><span>${label}</span><small>لا أيام مسجّلة بهذا المزاج</small></li>`
-      : `<li><span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}%</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`;
+      : `<li><span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}٪</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`;
     return this.patternBlock('mood','المزاج والإنجاز',`<ul class="pattern-list">
       ${row('أيام صعبة (١–٢)',m.buckets.hard)}
       ${row('أيام عادية (٣)',m.buckets.normal)}
@@ -8483,19 +8729,19 @@ const StatsPanel = {
   fieldsBalance(b) {
     if (!b.total.judged) return `<div class="pattern-block" data-field-block="balance"><h3 class="pattern-title">توازن المجالات</h3><p class="pattern-insufficient" data-field-insufficient>لا أيام لها نتيجة مسجّلة في هذه الفترة بعد.</p></div>`;
     const rows = b.rows.map(g => {
-      const pct = g.dateCount < b.min || g.pct === null ? `<small>أقل من ${this.ar(b.min)} أيام محسومة: لا نسبة بعد</small>` : `<small>الالتزام <bdi>${this.ar(g.pct)}%</bdi> · ${this.ar(g.done)} من ${this.ar(g.judged)}</small>`;
+      const pct = g.dateCount < b.min || g.pct === null ? `<small>أقل من ${this.ar(b.min)} أيام محسومة: لا نسبة بعد</small>` : `<small>الالتزام <bdi>${this.ar(g.pct)}٪</bdi> · ${this.ar(g.done)} من ${this.ar(g.judged)}</small>`;
       const marks = `${g.habits ? `${this.habitCountText(g.habits)} حالية` : ''}${g.habits && g.archived ? ' · ' : ''}${g.archived ? `${this.ar(g.archived)} مؤرشفة` : ''}`;
       return `<li data-domain-row="${escapeAttr(g.id)}"><span>${escapeHtml(g.label)}${g.unclassified ? ' <small class="decision-na">غير مصنّف</small>' : ''}</span><bdi>${this.ar(g.judged)}</bdi> ${pct}${marks ? `<small>${marks}</small>` : ''}</li>`;
     }).join('');
     const rank = b.ranked
       ? (b.tied
-        ? `<p class="insight-note" data-field-rank>لا فرق بين المجالات المؤهلة: كلها <bdi>${this.ar(b.best.pct)}%</bdi>.</p>`
-        : `<p class="insight-note" data-field-rank>الأقوى: ${b.best.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.best.pct)}%</bdi> · الأضعف: ${b.worst.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.worst.pct)}%</bdi>.</p>`)
+        ? `<p class="insight-note" data-field-rank>لا فرق بين المجالات المؤهلة: كلها <bdi>${this.ar(b.best.pct)}٪</bdi>.</p>`
+        : `<p class="insight-note" data-field-rank>الأقوى: ${b.best.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.best.pct)}٪</bdi> · الأضعف: ${b.worst.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.worst.pct)}٪</bdi>.</p>`)
       : `<p class="insight-note" data-field-rank>لا ترتيب بعد: يحتاج مجالين مؤهلين، كل واحد بـ${this.ar(b.min)} أيام محسومة على الأقل.</p>`;
     return `<div class="pattern-block" data-field-block="balance"><h3 class="pattern-title">توازن المجالات</h3>
       <ul class="pattern-list">${rows}</ul>
       ${rank}
-      <p class="insight-note" data-field-total>الإجمالي: <bdi>${this.ar(b.total.done)}</bdi> من <bdi>${this.ar(b.total.judged)}</bdi> يومًا محسومًا${b.pct === null ? '' : ` · <bdi>${this.ar(b.pct)}%</bdi>`} · ${this.domainCount(b.rows.length)}${b.total.archived ? `، منها ${this.ar(b.total.archived)} عادة مؤرشفة في هذه الفترة` : ''}.</p>
+      <p class="insight-note" data-field-total>الإجمالي: <bdi>${this.ar(b.total.done)}</bdi> من <bdi>${this.ar(b.total.judged)}</bdi> يومًا محسومًا${b.pct === null ? '' : ` · <bdi>${this.ar(b.pct)}٪</bdi>`} · ${this.domainCount(b.rows.length)}${b.total.archived ? `، منها ${this.ar(b.total.archived)} عادة مؤرشفة في هذه الفترة` : ''}.</p>
       <p class="insight-note">اليوم المحسوم: يوم كان فيه عادة مجدولة في هذا المجال وله نتيجة مسجّلة (كامل أو فائت). بلا تسجيل، وغير المثبت، والراحة والإيقاف والتجميد والإجازة، والأيام المصغّرة والجزئية: خارج المقام. والتوازن بحسب مجال كل عادة الآن.</p>
     </div>`;
   },
@@ -8514,7 +8760,7 @@ const StatsPanel = {
   },
   fieldsTime(t) {
     if (!t.rated) return `<div class="pattern-block" data-field-block="time"><h3 class="pattern-title">الوقت المستثمر</h3><p class="pattern-insufficient" data-field-insufficient>لا عادة لها مدة مقدرة. اكتب المدة في محرر العادة ليُحسب الوقت.</p></div>`;
-    if (!t.enough) return `<div class="pattern-block" data-field-block="time"><h3 class="pattern-title">الوقت المستثمر</h3><p class="pattern-insufficient" data-field-insufficient>غير كافية: ${this.minuteText(t.total)} على ${this.dayCount(t.days)} مكتملة، ويحتاج ${this.minuteText(t.min)} على الأقل.</p></div>`;
+    if (!t.enough) return `<div class="pattern-block" data-field-block="time"><h3 class="pattern-title">الوقت المستثمر</h3><p class="pattern-insufficient" data-field-insufficient>${this.minuteText(t.total)} على ${this.dayCount(t.days)} مكتملة، ويحتاج ${this.minuteText(t.min)} على الأقل.</p></div>`;
     const max = Math.max(1, ...t.weeks.map(w => w.minutes));
     const bars = t.weeks.map(w => `<div class="field-week" role="img" aria-label="أسبوع ${this.ar(w.from)}: ${this.ar(w.minutes)} دقيقة"><span style="height:${Math.max(2, 100 * w.minutes / max)}%"></span><small>${this.arDate(w.from)}</small></div>`).join('');
     const months = t.months.map(m => `<li><span>${this.monthLabel(m.key)}</span><bdi>${this.minuteText(m.minutes)}</bdi></li>`).join('');
@@ -8528,7 +8774,7 @@ const StatsPanel = {
   fieldsSkips(s) {
     if (!s.total) return `<div class="pattern-block" data-field-block="skips"><h3 class="pattern-title">أسباب التخطي</h3><p class="pattern-insufficient" data-field-insufficient>لا تخطيات مسجّلة في هذه الفترة.</p></div>`;
     const rows = s.byReason.map(r => `<li><span>${escapeHtml(r.label)}</span><bdi>${this.ar(r.n)}</bdi></li>`).join('');
-    const short = s.enough ? '' : `<p class="pattern-insufficient" data-field-insufficient>غير كافية للمقارنة: ${this.skipCountText(s.total)} مسجّلة، وتحتاج ${this.ar(s.min)}.</p>`;
+    const short = s.enough ? '' : `<p class="pattern-insufficient" data-field-insufficient>للمقارنة نحتاج أكثر: ${this.skipCountText(s.total)} مسجّلة، وتحتاج ${this.ar(s.min)}.</p>`;
     const unreasoned = s.unreasoned ? `<bdi>${this.ar(s.unreasoned)}</bdi> بلا سبب مسجّل` : 'كلها بسبب مسجّل';
     return `<div class="pattern-block" data-field-block="skips"><h3 class="pattern-title">أسباب التخطي</h3>
       ${rows ? `<ul class="pattern-list">${rows}</ul>` : ''}${short}
@@ -8542,15 +8788,17 @@ const StatsPanel = {
     // The direction describes one period by name, so it can never be read as a
     // summary of several. When more than one period qualifies, it says how many
     // and that this is the earliest.
-    const dir=p.direction?`<p class="insight-note" data-pattern-direction>الاتجاه في ٩٠ يومًا حول ${escapeHtml(p.direction.name)} · ${kinds[p.direction.kind]||p.direction.kind} <bdi>${this.arDate(p.direction.from)} – ${this.arDate(p.direction.to)}</bdi>: <bdi>${this.ar(p.direction.before.pct)}%</bdi> قبل الفترة و<bdi>${this.ar(p.direction.after.pct)}%</bdi> بعدها.${p.direction.ready>1?` الفترات المؤهلة ${this.periodCount(p.direction.ready)}، وهذه أقدمها.`:''} وصفي لا سببي.</p>`:'';
+    const dir=p.direction?`<p class="insight-note" data-pattern-direction>الاتجاه في ٩٠ يومًا حول ${escapeHtml(p.direction.name)} · ${kinds[p.direction.kind]||p.direction.kind} <bdi>${this.arDate(p.direction.from)} – ${this.arDate(p.direction.to)}</bdi>: <bdi>${this.ar(p.direction.before.pct)}٪</bdi> قبل الفترة و<bdi>${this.ar(p.direction.after.pct)}٪</bdi> بعدها.${p.direction.ready>1?` الفترات المؤهلة ${this.periodCount(p.direction.ready)}، وهذه أقدمها.`:''} وصفي لا سببي.</p>`:'';
     return this.patternBlock('pauses','أثر التوقف',`<ul class="pattern-list">${rows}</ul>${dir}<p class="insight-note">أيام الإيقاف والإجازة محايدة: لا تُحسب إنجازًا ولا إخفاقًا.</p>`);
   },
   render() {
     const container=UI.el('otherView'), active=document.activeElement;
     const focus=active?.matches('[data-decision-days]')?`[data-decision-days="${Number(active.dataset.decisionDays)}"]`:active?.matches('[data-decision-numbers]')?'[data-decision-numbers]':active?.matches('#decisionHabit')?'#decisionHabit':active?.matches('[data-decision-table]')?'[data-decision-table]':active?.matches('#decisionFrom')?'#decisionFrom':active?.matches('#decisionTo')?'#decisionTo':active?.matches('[data-decision-resume]')?'[data-decision-resume]':active?.matches('[data-decision-custom]')?'[data-decision-custom]':active?.matches('[data-decision-apply]')?'[data-decision-apply]':null;
-    container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><div class="decision-patterns-slot"></div><div class="decision-fields-slot"></div><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
+    container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><details class="stats-more" data-stats-more><summary><span>المزيد</span><span class="stats-more-hint">الأنماط والمنهجية</span></summary><div class="decision-patterns-slot"></div><div class="decision-fields-slot"></div></details><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
     this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-habits-slot'),container.querySelector('.decision-patterns-slot'),container.querySelector('.decision-fields-slot'),container.querySelector('.decision-detail-card'));
     if (focus) container.querySelector(focus)?.focus({preventScroll:true});
+    // The observer sweeps this render in the same microtask, so a second pass
+    // over the container only repeated the same work on the same nodes.
   },
   paint(summary,weekly,habits,patterns,fields,detail) {
     const model=this.get(), o=this.cache.overview;
@@ -8617,6 +8865,7 @@ const StatsPanel = {
       ${yearRange?(yearCache?this.yearCards(yearCache,{rebuilt:false}):this.yearLoadingCard()):''}`;
     const tailHtml=`
       ${this.heatmap(o)}
+      ${this.strengthList(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
       <p class="insight-note decision-rule">اليوم يُحسب مرة واحدة: الكامل أولاً، ثم الجزئي، ثم المصغّر. التسجيلات المتزامنة في تفاصيل العادة.</p>
@@ -9281,7 +9530,7 @@ const Recovery = {
     box.setAttribute('role', 'region');
     box.setAttribute('aria-label', 'استرجاع البيانات');
     box.innerHTML = `<b>بياناتك من إصدار أحدث</b>
-      <p id="recoveryHeld">على هذا الجهاز ${now.habits} عادة و${now.days} يوم مسجّل من إصدار أحدث، ولم تُمسّ. هذا إصدار الاسترجاع ${version}.</p>
+      <p id="recoveryHeld">على هذا الجهاز ${now.habits} عادة و${now.days} يوم مسجّل من إصدار أحدث، ولم تُمسّ. هذا إصدار الاسترجاع <bdi data-latin-digits>${version}</bdi>.</p>
       <p>يمكنك تصدير بيانات الإصدار الأحدث كما هي للقراءة فقط، أو استعادة نسخة احتياطية أقدم من إصدار سابق. الاستعادة تحفظ نسخة كاملة من بيانات الإصدار الأحدث — العادات والسجلات الأربعة — على هذا الجهاز قبل أي كتابة.</p>
       <div class="chip-row">
         <button type="button" class="chip" id="recoveryExportNewer">تصدير بيانات الإصدار الأحدث</button>
@@ -9817,6 +10066,56 @@ const Events = {
     this.on('click', '#openWeeklyReview', function () { UI.openWeeklyReview(this); });
     this.on('input', '#responseBody .review-input', function () { UI.saveReview(this); });
     this.on('click', '#detailPause', () => { if (State.detailHabitId) UI.togglePause(State.detailHabitId); });
+    this.on('click', '#detailMore', () => {
+      const m = UI.el('detailMoreMenu'); if (!m) return;
+      const open = m.hidden; m.hidden = !open;
+      UI.el('detailMore').setAttribute('aria-expanded', String(open));
+    });
+    this.on('click', '[data-detail-action]', (e) => {
+      const btn = e.target.closest('[data-detail-action]'); if (!btn) return;
+      const act = btn.dataset.detailAction;
+      const menu = UI.el('detailMoreMenu'); if (menu) menu.hidden = true;
+      const id = State.detailHabitId; const h = id && Habits.getById(id);
+      if (act === 'pause') { if (id) UI.togglePause(id); return; }
+      if (act === 'share') { if (h) { UI.saveJournal(); ShareImage.share(h); } return; }
+      if (act === 'ics') { if (h && Ics.download(h)) UI.toast('حمّلنا ملف التقويم. افتحه لتضيف التذكير للتقويم', 'success'); return; }
+      if (act === 'archive' && h) {
+        if (!confirm('أرشفة هذه العادة؟\n\nتخرج من القائمة والتذكيرات، وتتوقف سلاسلها الحالية وأنماطها وبطاقتها وتقدّم إنجازاتها عن الحساب.\n\nيبقى سجل أيامها في أرقام المدى الطويل، وتقدر ترجعها من «تراجع» بعد الأرشفة.')) return;
+        const deletedHabit = Habits.getById(id);
+        if (!Habits.delete(id)) { UI.toast('تعذّر حفظ سجل العادة قبل إخفائها. لم نحذف شيئاً.', 'error'); return; }
+        Notifications.scheduleAll(); UI.closeDetail(); UI.render();
+        UI.toastWithAction('تمت أرشفة العادة', 'تراجع', () => {
+          if (!deletedHabit) return;
+          HabitArchive.remove(deletedHabit.id); State.habits.push(deletedHabit);
+          Habits._invalidateCache(); Storage.save(); Notifications.scheduleAll(); UI.render();
+          UI.toast('تم استرجاع العادة ✓', 'success');
+        });
+        return;
+      }
+    });
+    this.on('click', '#detailPlanRow', () => {
+      const row = UI.el('detailPlanRow'), plan = UI.el('detailPlan'); if (!row || !plan) return;
+      const open = plan.style.display === 'none' || !plan.style.display;
+      plan.style.display = open ? '' : 'none';
+      row.setAttribute('aria-expanded', String(open));
+    });
+    this.on('click', '#detailOpenMap', () => {
+      const btn = UI.el('detailOpenMap'), full = UI.el('detailMapFull'); if (!btn || !full) return;
+      const open = full.hidden; full.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = open ? 'اطوِ الخريطة ‹' : 'افتح الخريطة ‹';
+    });
+    this.on('click', '#detailBackToday', () => UI.selectDetailDay(null));
+    this.on('click', '#detailHistoryRows .recent-day-row', (e) => {
+      if (e.target.closest('button')) return;
+      const row = e.target.closest('[data-detail-day]'); if (!row) return;
+      if (row.classList.contains('before')) return;
+      UI.selectDetailDay(row.dataset.detailDay === DateUtils.todayStr() ? null : row.dataset.detailDay);
+    });
+    this.on('click', '#detailAllHistory', () => {
+      const h = Habits.getById(State.detailHabitId); if (!h) return;
+      if (ItemHistory.canOpen(h)) { UI.saveJournal(); ItemHistory.open(h); }
+    });
     this.on('click', '#actionCancel', () => UI.hideActionSheet());
     this.on('click', '.filter-chip', (e) => {
       State.activeFilter = e.target.closest('.filter-chip').dataset.filter;
@@ -9933,7 +10232,9 @@ const Events = {
       const chk = e.target.closest('[data-action="check-item"]');
       if (chk) {
         const habit = Habits.getById(chk.dataset.habitId);
-        const r = habit && Habits.toggleItem(habit, DateUtils.todayStr(), chk.dataset.itemId);
+        const inSheet = chk.closest('#detailOverlay');
+        const day = (inSheet && State.detailDay) || DateUtils.todayStr();
+        const r = habit && Habits.toggleItem(habit, day, chk.dataset.itemId);
         if (r) {
           if (r.justDone) { Feedback.haptic(15); Feedback.playSound('complete'); Feedback.celebrate(); } else Feedback.haptic(8);
           UI.renderView(); UI.renderHeader();
@@ -10348,6 +10649,18 @@ function syncAria() {
 }
 document.addEventListener('click', () => setTimeout(syncAria, 0));
 syncAria();
+
+// A count can be drawn a frame after the view was swept (a deferred card, a
+// toast, a second pass). Watching the tree keeps the numeral system single
+// without every renderer having to remember it.
+if (typeof MutationObserver !== 'undefined' && document.body) {
+  let digitSweepQueued = false;
+  new MutationObserver(() => {
+    if (digitSweepQueued) return;
+    digitSweepQueued = true;
+    queueMicrotask(() => { digitSweepQueued = false; localizeDigits(document.body); snapType(document.body); });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+}
 
 // Service worker registration is deliberately disabled in this isolated build.
 
