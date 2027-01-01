@@ -4767,7 +4767,10 @@ const UI = {
   renderHeader() {
     this.el('greetingLabel').textContent = DateUtils.greeting();
     const stats = Habits.dailyStats();
-    this.el('headerDate').textContent = DateUtils.formatArabic(new Date());
+    const todayLabel = DateUtils.formatArabic(new Date());
+    this.el('headerDate').textContent = todayLabel;
+    const heroLabel = document.querySelector('.vi-hero-copy > span');
+    if (heroLabel) heroLabel.textContent = `أُنجز اليوم · ${todayLabel}`;
     // «ورق»: عنوان ثابت للشاشة، والمحصّلة رقم واحد «س من ص» بدل نسبة صفر.
     this.el('greetingTitle').textContent = State.habits.length === 0 ? 'أضف عادتك الأولى' : 'عاداتي';
     const scheduledToday = Math.max(stats.scheduled, 0);
