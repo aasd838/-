@@ -2095,3 +2095,28 @@ body, .text-input, button, select, textarea { font-family: var(--font); }
 .header-top > .greeting-title { grid-area: title !important; }
 .header-top > .ui-section-heading { grid-area: title !important; }
 .header-top > .header-icon-btn { grid-area: gear !important; }
+/* علامة موحّدة في أول الصف لكل نوع */
+.vi-today-mark { pointer-events: none; display: inline-flex; align-items: center; justify-content: center; }
+.vi-mark-ring { width: 28px; height: 28px; transform: rotate(-90deg); }
+.vi-mark-track { fill: none; stroke: rgba(30,58,43,.16); stroke-width: 2.5; }
+.vi-mark-fill { fill: none; stroke: var(--paper-ink); stroke-width: 2.5; stroke-linecap: round; }
+.vi-mark-negative svg { width: 22px; height: 22px; stroke: var(--paper-clay); }
+.habit-tag.window { font-size: 11px; color: var(--paper-ink-2); border-color: var(--paper-line); }
+/* عنوان الرئيسية بحجم الصورة، والتحية صغيرة فوقه */
+.header-top > .greeting-title { font-size: 22px !important; line-height: 1.2; }
+.header-top > .header-greeting { font-size: 11px !important; }
+.progress-ring-text { font-size: 13px !important; font-weight: 800; }
+/* نقاط الأيام مربّعات صغيرة كما في الصورة */
+.row-dots i, .row-dots span { border-radius: 1px !important; width: 5px !important; height: 5px !important; }
+/* الرأس: التحية والعنوان على اليمين تماماً */
+.header-top > .greeting-title, .header-top > .ui-section-heading { text-align: right !important; }
+.header-top > .header-greeting { text-align: right !important; justify-content: flex-end !important; align-items: flex-end; }
+.header-top > .header-greeting .greeting-label, .header-top > .header-greeting .header-date { text-align: right; }
+/* الكمية أهدأ: الشريط والعدّادات فقط، بلا تكرار الرقم */
+.habit-card.is-quant .quant-progress-target { display: none; }
+.habit-card.is-quant .quant-progress-value { font-size: 13px; }
+.habit-card.is-quant .quant-quick .chip, .habit-card.is-quant .quant-quick select { font-size: 11px; padding: 4px 8px; }
+.mood-btn { font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", "EmojiOne Color", sans-serif; }
+/* في RTL نهاية المحور هي اليسار: نستخدم flex-start لوضع التحية على اليمين */
+.header-top > .header-greeting { justify-content: flex-start !important; align-items: flex-start !important; }
+.vi-mark-window svg { width: 22px; height: 22px; stroke: var(--paper-ink-2); }

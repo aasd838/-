@@ -5152,14 +5152,28 @@ const UI = {
     const typeIcon=VI_ICONS[({normal:'book',quant:'drop',negative:'wave',window:'clock'})[habit.hType]] || VI_ICONS.leaf;
     const todayKey=DateUtils.todayStr();
     const todayState=Habits.dayState(habit,todayKey);
+    // كل نوع له علامة في الخانة نفسها: العادي دائرة إنجاز، والكمي حلقة تقدّم
+    // اليوم، والسلبي درع صمود. العلامة عرض لا فعل، فتبقى أزرار الصف كما هي.
+    const quantMark=(() => {
+      if (habit.hType!=='quant') return '';
+      const v=Habits.getCompletion(habit, DateUtils.todayStr());
+      const target=habit.target||1, value=typeof v==='number'?v:0;
+      const pct=Math.max(0, Math.min(1, value/target));
+      const c=2*Math.PI*15.5;
+      return `<span class="vi-today-check vi-today-mark" aria-hidden="true"><svg viewBox="0 0 36 36" class="vi-mark-ring"><circle cx="18" cy="18" r="15.5" class="vi-mark-track"/><circle cx="18" cy="18" r="15.5" class="vi-mark-fill" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-pct)).toFixed(1)}"/></svg></span>`;
+    })();
+    const windowMark=habit.hType==='window'?`<span class="vi-today-check vi-today-mark vi-mark-window" aria-hidden="true">${VI_ICONS.clock||VI_ICONS.check}</span>`:'';
+    const negativeMark=habit.hType==='negative'?`<span class="vi-today-check vi-today-mark vi-mark-negative" aria-hidden="true">${VI_ICONS.shield||VI_ICONS.check}</span>`:'';
     const check=habit.hType==='normal' && !Habits.isMulti(habit) && !habit.items.length && ['done','pending','mini','missed'].includes(todayState)
-      ? `<button type="button" class="vi-today-check" aria-label="${completedToday?'تراجع عن إكمال اليوم':'سجّل إكمال اليوم'}: ${escapeAttr(habit.name)}" aria-pressed="${completedToday}" data-action="toggle-day" data-date="${todayKey}" data-habit-id="${habit.id}">${VI_ICONS.check}</button>`:'';
+      ? `<button type="button" class="vi-today-check" aria-label="${completedToday?'تراجع عن إكمال اليوم':'سجّل إكمال اليوم'}: ${escapeAttr(habit.name)}" aria-pressed="${completedToday}" data-action="toggle-day" data-date="${todayKey}" data-habit-id="${habit.id}">${VI_ICONS.check}</button>`
+      : (quantMark || negativeMark || windowMark || '');
     let cardClass = 'habit-card';
     if (completedToday) cardClass += ' completed-today';
     if (habit.hType === 'quant') cardClass += ' is-quant';
     if (habit.hType === 'negative') cardClass += ' negative';
     if (Habits.isPaused(habit)) cardClass += ' is-paused';
     let tagsHtml = '';
+    if (habit.hType === 'window' && habit.windowFrom && habit.windowTo) tagsHtml += `<span class="habit-tag window"><bdi dir="ltr">${arDigits(habit.windowFrom)}–${arDigits(habit.windowTo)}</bdi></span>`;
     if (habit.hType === 'quant') tagsHtml += `<span class="habit-tag quant">${habit.timer ? 'مؤقت' : (habit.qMode === 'atMost' ? 'حد أقصى' : 'كمية')}</span>`;
     if (Habits.isMulti(habit)) tagsHtml += `<span class="habit-tag multi">${habit.perDay > 1 ? uiCount(habit.perDay,'time') : 'أكثر من مرة'}</span>`;
     if (habit.hType === 'negative') tagsHtml += `<span class="habit-tag neg">سلبية</span>`;
