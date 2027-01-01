@@ -138,8 +138,11 @@ async function run(engine,label){
     // unlogged days are counted here instead of being called unproven.
     assert.deepEqual(await counts(p),['3','0','2','1','11']);assert.match(await p.locator('[data-decision-coverage]').textContent(),/الجدول غير مثبت/);assert.match(await p.locator('[data-decision-coverage]').textContent(),/بلا سجل جدول/);
     await p.locator('#decisionHabit').selectOption('Legacy');
-    assert.deepEqual(await p.locator('.decision-detail li').allTextContents(),['ثاني Z1','أول Aلا تسجيل مؤكد']);
-    assert.match(await p.locator('[data-decision-unavailable]').textContent(),/4 من الأيام.*معروف: 3/);
+    // The item names are the user's text and keep their own characters; the count
+    // beside each name is the app's own figure, so it now carries Arabic-Indic
+    // digits like every other number the app generates.
+    assert.deepEqual(await p.locator('.decision-detail li').allTextContents(),['ثاني Z١','أول Aلا تسجيل مؤكد']);
+    assert.match(await p.locator('[data-decision-unavailable]').textContent(),/٤ من الأيام.*معروف: ٣/);
     assert.equal(await state(p,'Legacy',day(-1)),'complete');
     assert.equal(await state(p,'Legacy',day(-3)),'unknown');
     assert.equal(await state(p,'Legacy',day(-4)),'complete');
@@ -147,7 +150,7 @@ async function run(engine,label){
     assert.deepEqual(await p.evaluate(d=>HabitsApp.readStatsDecision().byHabit.get('Legacy').itemRecords.get(d).marks.length,day(-1)),0);
     await shot(p,'stats-390-item-detail',p.locator('.decision-detail-card'));
     await p.locator('section[aria-labelledby="itemInsightsTitle"] [data-item-history="Legacy"]').click();
-    assert.deepEqual(await p.locator('#itemSummary dd').allTextContents(),['1','لا تسجيل مؤكد']);
+    assert.deepEqual(await p.locator('#itemSummary dd').allTextContents(),['١','لا تسجيل مؤكد']);
     await p.locator('#itemHistoryClose').click();
     await p.evaluate(d=>{const {Habits,UI}=HabitsApp;Habits.toggleQuantComplete(Habits.getById('at-least'),d);UI.renderView();},day(-2));assert.equal(await state(p,'at-least',day(-2)),'complete');
     await p.evaluate(d=>{const {Habits,UI}=HabitsApp;Habits.toggleQuantComplete(Habits.getById('at-least'),d);UI.renderView();},day(-2));assert.equal(await state(p,'at-least',day(-2)),'partial');
@@ -178,9 +181,9 @@ async function run(engine,label){
     const pageClock='2026-12-25T23:00:00Z';
     const {p,ctx}=await setup([w,overnight,pause,r,changed,notBorn],life,x,pageClock);
     await nav(p);
-    assert.match(await p.locator('.decision-weekly').textContent(),/سجّلت 1 من هدف 3 أيام/);
+    assert.match(await p.locator('.decision-weekly').textContent(),/سجّلت ١ من هدف ٣ أيام/);
     assert.equal(await p.evaluate(()=>[...HabitsApp.readStatsDecision().byHabit.get('weekly').weeks.keys()].includes(HabitsApp.readStatsDecision().today)),false);
-    assert.match(await p.locator('.decision-weekly').textContent(),/الأسبوع مفتوح، لا يدخل في الحصيلة؛ الهدف 3 أيام.*أسبوع جزئي/);
+    assert.match(await p.locator('.decision-weekly').textContent(),/الأسبوع مفتوح، لا يدخل في الحصيلة؛ الهدف ٣ أيام.*أسبوع جزئي/);
     assert.match(await p.locator('[data-decision-coverage]').textContent(),/تغطية جزئية/);
     assert.equal(await state(p,'pause',day(-7)),undefined);assert.equal(await state(p,'pause',day(-5)),undefined);assert.equal(await state(p,'pause',day(-4)),undefined);assert.equal(await state(p,'pause',day(-2)),undefined);assert.equal(await state(p,'pause',day(-1)),undefined);
     assert.equal(await state(p,'recover',day(-5)),'complete');assert.equal(await state(p,'recover',day(-4)),'mini');
@@ -216,9 +219,9 @@ async function run(engine,label){
       checks:Object.fromEntries([-1,-2,-3,-4,-5].map((j,i)=>[day(j),i===2?['p','p','orphan']:['p']])),pauses:[[day(-3),day(-3)]],completions:{[day(-2)]:'skipped'}});
     const {p,ctx}=await setup([current],{checks:pin(current)}, {[pref+'flex']:{rows:{checks:{freezes:{[day(-5)]:{source:'manual',at:Date.parse(now)}}}}}});
     await nav(p);assert.deepEqual((await counts(p)).slice(0,4),['0','0','0','0']);
-    await p.locator('#decisionHabit').selectOption('checks');assert.deepEqual(await p.locator('.decision-detail li').allTextContents(),['Parité5','بند ثانلا تسجيل مؤكد']);
+    await p.locator('#decisionHabit').selectOption('checks');assert.deepEqual(await p.locator('.decision-detail li').allTextContents(),['Parité٥','بند ثانلا تسجيل مؤكد']);
     await p.locator('section[aria-labelledby="itemInsightsTitle"] [data-item-history="checks"]').click();
-    assert.deepEqual(await p.locator('#itemSummary dd').allTextContents(),['5','لا تسجيل مؤكد']);
+    assert.deepEqual(await p.locator('#itemSummary dd').allTextContents(),['٥','لا تسجيل مؤكد']);
     await ctx.close();emit('item marks match the item log on off-cadence, pause, qualified skip and frozen days');
    }
    {
@@ -238,8 +241,8 @@ async function run(engine,label){
     const {p,ctx}=await setup([old,unknown],life);await nav(p);
     assert.deepEqual((await counts(p)).slice(0,4),['2','0','1','1']);
     assert.equal(await state(p,'quant-history',day(-3)),'unknown');
-    await p.locator('#decisionHabit').selectOption('quant-history');assert.deepEqual(await p.locator('.decision-raw li bdi').allTextContents(),[ar(day(-3)),'4']);
-    await p.locator('#decisionHabit').selectOption('quant-legacy');assert.deepEqual(await p.locator('.decision-raw li bdi').allTextContents(),[ar(day(-6)),'3',ar(day(-2)),'0']);
+    await p.locator('#decisionHabit').selectOption('quant-history');assert.deepEqual(await p.locator('.decision-raw li bdi').allTextContents(),[ar(day(-3)),'٤']);
+    await p.locator('#decisionHabit').selectOption('quant-legacy');assert.deepEqual(await p.locator('.decision-raw li bdi').allTextContents(),[ar(day(-6)),'٣',ar(day(-2)),'٠']);
     await ctx.close();emit('historical modes and goals, ambiguous edit day and legacy reads show raw values; no retroactive target or status');
    }
    {
@@ -256,7 +259,7 @@ async function run(engine,label){
     await nav(p);assert.equal(await state(p,'stale-origin',day(-1)),'unknown');
     assert.deepEqual((await counts(p)).slice(0,4),['0','0','0','0']);
     await p.locator('#decisionHabit').selectOption('stale-origin');
-    assert.deepEqual(await p.locator('.decision-raw li bdi').allTextContents(),[ar(day(-1)),'2']);
+    assert.deepEqual(await p.locator('.decision-raw li bdi').allTextContents(),[ar(day(-1)),'٢']);
     await ctx.close();emit('live edit at 12:00 and replacement at 13:00 keep stale 08:00 recordAt; only raw 2 is shown');
    }
    {

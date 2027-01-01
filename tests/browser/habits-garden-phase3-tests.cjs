@@ -99,7 +99,7 @@ async function verify(engine,label){
  await p.locator('.nav-item[data-view="home"]').click();
  // This fixture deliberately rewrites raw storage outside the tab's app State.
  if(await p.locator('#gardenReload').isVisible()){await Promise.all([p.waitForEvent('load'),p.locator('#gardenReload').click()]);await boot(p);}
- await p.locator('.habit-card [data-action="open-detail"][data-habit-id="a"]').click();assert.match(await text(p.locator('#statStrength').locator('..')),/قوة العادة/);
+ await p.locator('.habit-card .habit-card-header[data-action="open-detail"][data-habit-id="a"]').click();assert.match(await text(p.locator('#statStrength').locator('..')),/قوة العادة/);
  await p.locator('#detailEdit').click();await p.locator('#habitNameInput').fill('قراءة جديدة Reading');await p.locator('#checklistOptions > summary').click();
  await p.locator('#checklistInput').fill([core.habits[0].items[1].name,core.habits[0].items[0].name,core.habits[0].items[2].name].join('\n'));await p.locator('#editorSave').click();await p.locator('#editorOverlay').waitFor({state:'hidden'});
  await p.waitForFunction(K=>JSON.parse(localStorage.getItem(K)).habits.find(h=>h.id==='a').items[0].id==='a2',K);await nav(p).click();assert.deepEqual(await bed(0).locator('.garden-tree-label').allTextContents(),[core.habits[0].items[1].name,core.habits[0].items[0].name,core.habits[0].items[2].name]);assert.deepEqual([await count(0,0),await count(0,1)],[1,2]);
@@ -140,7 +140,7 @@ async function verify(engine,label){
   habit('tab-quant','قياس قديم',{hType:'quant',unit:'أكواب',target:3,completions:{[U]:3}}),
  ]);
  ids=cross.habits.map(h=>h.id);await seed(cross);const b=await cx.newPage();b.setDefaultTimeout(8000);b.on('pageerror',e=>faults.push(e.message));await b.clock.setFixedTime(now);await b.goto(url);await boot(b);await b.waitForTimeout(350);
- const bEdit=async(id,text,field)=>{await b.locator(`.habit-card [data-action="open-detail"][data-habit-id="${id}"]`).click();await b.locator('#detailEdit').click();if(field==='checklistInput')await b.locator('#checklistOptions > summary').click();await b.locator('#'+field).fill(text);await b.locator('#editorSave').click();await b.locator('#editorOverlay').waitFor({state:'hidden'});await b.waitForFunction(({K,id})=>{const target=JSON.parse(localStorage.getItem(K)).habits.find(h=>h.id===id);return !!target&&JSON.stringify(target)===JSON.stringify(HabitsApp.Habits.getById(id));},{K,id});};
+ const bEdit=async(id,text,field)=>{await b.locator(`.habit-card .habit-card-header[data-action="open-detail"][data-habit-id="${id}"]`).click();await b.locator('#detailEdit').click();if(field==='checklistInput')await b.locator('#checklistOptions > summary').click();await b.locator('#'+field).fill(text);await b.locator('#editorSave').click();await b.locator('#editorOverlay').waitFor({state:'hidden'});await b.waitForFunction(({K,id})=>{const target=JSON.parse(localStorage.getItem(K)).habits.find(h=>h.id===id);return !!target&&JSON.stringify(target)===JSON.stringify(HabitsApp.Habits.getById(id));},{K,id});};
  const raw=()=>b.evaluate(k=>JSON.parse(localStorage.getItem(k)),K);
  const aRawIds=()=>p.evaluate(()=>HabitsApp.Habits.getById('tab-order').items.map(x=>x.id));
  const aViewIds=i=>bed(i).locator('[data-garden-tree]').evaluateAll(a=>a.map(x=>x.dataset.gardenItem));
