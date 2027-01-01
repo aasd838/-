@@ -1526,3 +1526,121 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .decision-time-top {margin:10px 0 0;font-size:.88rem;color:var(--text)}
 .decision-goal-line {margin:8px 0 0;font-size:.9rem;line-height:1.75;color:var(--text)}
 .decision-goal .text-input {max-width:120px;margin:4px 6px 0 0}
+
+/* ============================================================
+   هوية «ورق» — ورق مطبوع: خلفية كريمية، حبر أخضر غامق، لمسة طينية،
+   عناوين نسخية، فواصل شعرية بدل البطاقات. طبقة رموز فقط: لا تُغيّر
+   أي بنية أو منطق، وكل مكوّن يقرأ رموزه من هنا.
+   ============================================================ */
+:root {
+  --paper-bg: #F6F1E4;
+  --paper-bg-2: #FBF7EC;
+  --paper-ink: #1E3A2B;
+  --paper-ink-2: #4B5B51;
+  --paper-ink-3: #6B7A70;
+  --paper-clay: #B4553A;
+  --paper-clay-soft: #F3E3DC;
+  --paper-line: rgba(30, 58, 43, 0.16);
+  --paper-line-soft: rgba(30, 58, 43, 0.09);
+  --font-head: "Noto Naskh Arabic", "Geeza Pro", "Al Bayan", "Amiri", "Traditional Arabic", "IBM Plex Sans Arabic", serif;
+}
+html[data-theme="paper"], :root:not([data-theme="dark"]):not([data-theme="amoled"]) {
+  --bg: var(--paper-bg);
+  --bg-elevated: var(--paper-bg-2);
+  --card: transparent;
+  --card-2: rgba(30, 58, 43, 0.04);
+  --card-3: rgba(30, 58, 43, 0.08);
+  --text: var(--paper-ink);
+  --text-2: var(--paper-ink-2);
+  --text-3: var(--paper-ink-3);
+  --text-4: rgba(30, 58, 43, 0.28);
+  --hairline: var(--paper-line);
+  --hairline-strong: rgba(30, 58, 43, 0.28);
+  --accent: var(--paper-clay);
+  --accent-text: var(--paper-clay);
+  --blue: var(--paper-clay);
+  --header-blur: rgba(246, 241, 228, 0.92);
+  --shadow-card: none;
+  --radius-sm: 4px; --radius: 6px; --radius-lg: 8px; --radius-xl: 10px;
+}
+/* العناوين نسخية */
+h1, h2, h3, .modal-title, .decision-sub, .insight-card-title, .habit-name, .list-title, .editor-grip + .modal-title {
+  font-family: var(--font-head);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+/* الفواصل الشعرية بدل البطاقات: الحد الأدنى فقط، بلا ظل ولا حشو */
+.card, .insight-card, .decision-metric, .habit-card, .frozen-row, .vi-habit-card {
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--paper-line-soft);
+}
+.insight-card, .decision-metric { padding-inline: 0; }
+
+/* ---------- صف العادة المضغوط (٧٢ بكسل) ---------- */
+.habit-card, .vi-habit-card {
+  display: block;
+  padding: 6px 0 2px;
+  border-bottom: 1px solid var(--paper-line-soft);
+}
+.habit-card .vi-habit-heading { display: flex; align-items: center; gap: 10px; min-height: 60px; }
+.habit-card .habit-card-header { flex: 1 1 auto; display: flex; align-items: center; gap: 10px; min-height: 56px; }
+.habit-card .habit-icon-circle { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--paper-line); background: transparent; }
+.habit-card .habit-name { font-size: 16px; line-height: 1.5; }
+.habit-card .habit-meta { font-size: 11px; color: var(--paper-ink-3); gap: 6px; }
+.habit-card .streak-badge { background: transparent; color: var(--paper-ink); font-size: 12px; gap: 2px; }
+.habit-card .streak-badge svg { width: 12px; height: 12px; }
+/* نقاط الأيام السبعة داخل الصف */
+.habit-card .row-dots {
+  display: flex; gap: 4px; margin: 0; padding: 0; border: 0;
+  grid-template-columns: none;
+}
+.habit-card .row-dots .day-cell, .habit-card .row-dots > * {
+  width: 6px; height: 6px; min-width: 6px; border-radius: 50%;
+  border: 0; background: rgba(30, 58, 43, 0.18);
+}
+.habit-card .row-dots .day-cell.done, .habit-card .row-dots .is-done { background: var(--paper-ink); }
+.habit-card .row-dots .day-cell.missed, .habit-card .row-dots .is-missed { background: var(--paper-clay); }
+/* المزيد داخل الصف */
+.habit-card .row-more { border: 0; margin: 0 0 6px; }
+.habit-card .row-more > summary {
+  list-style: none; display: flex; justify-content: space-between; align-items: center;
+  font-size: 11px; color: var(--paper-ink-3); padding: 2px 0 4px; cursor: pointer;
+}
+.habit-card .row-more > summary::-webkit-details-marker { display: none; }
+.habit-card .row-more[open] > summary { color: var(--paper-ink); }
+.habit-card .row-more-body { padding-top: 6px; }
+
+/* ---------- نقاط الأيام السبعة: دوائر صغيرة بلا أرقام ---------- */
+.habit-card .row-dots { display: flex; flex-direction: row; align-items: center; gap: 4px; }
+.habit-card .row-dots .day-cell {
+  width: 6px; height: 6px; min-width: 6px; min-height: 6px; padding: 0; margin: 0;
+  border: 0; border-radius: 50%; background: rgba(30, 58, 43, 0.18);
+  display: block; overflow: hidden; text-indent: -999px;
+}
+.habit-card .row-dots .day-cell.completed,
+.habit-card .row-dots .day-cell.done { background: var(--paper-ink); }
+.habit-card .row-dots .day-cell.missed,
+.habit-card .row-dots .day-cell.incomplete { background: var(--paper-clay); }
+.habit-card .row-dots .day-cell.rest,
+.habit-card .row-dots .day-cell.before { background: transparent; border: 1px solid var(--paper-line); }
+/* الفلاتر: ثلاث حالات ظاهرة، والباقي يبقى في الشريط دون إزالة */
+.chip[data-filter="strong"], .chip[data-filter="weak"] { display: none; }
+/* الحلقة والنصوص في الرأس */
+.hero-progress, #progressRing { color: var(--paper-clay); }
+#progressText { font-size: 12px; color: var(--paper-ink); }
+
+/* ---------- الرئيسية: رأس «ورق» بلا بطاقة داكنة ---------- */
+.vi-hero, .vi-hero-card, #viHero { background: transparent; color: var(--paper-ink); box-shadow: none; border: 0; border-bottom: 1px solid var(--paper-line); border-radius: 0; }
+.vi-hero-copy span { font-size: 11px; color: var(--paper-ink-3); }
+.vi-hero-copy b, #statDone { font-family: var(--font-head); font-size: 34px; line-height: 1.1; font-weight: 700; color: var(--paper-ink); }
+.vi-hero-copy p, #statPending { font-size: 12px; color: var(--paper-ink-3); }
+.vi-hero .progress-ring-track, .vi-hero .progress-ring-fill { stroke: var(--paper-clay); }
+/* الصف: الأيقونة والاسم في سطر، النقاط بجانبهما، والمزيد سطر رقيق تحته */
+.habit-card { display: flex; flex-wrap: wrap; align-items: center; }
+.habit-card .vi-habit-heading { flex: 1 1 auto; min-width: 0; }
+.habit-card .row-dots { flex: 0 0 auto; margin-inline-start: 8px; }
+.habit-card .row-more { flex: 0 0 100%; }
+.habit-card .row-more > summary { padding: 0 0 2px; }

@@ -5,7 +5,7 @@
 const {chromium,firefox}=require('playwright');
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),assert=require('node:assert/strict');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..');
-const {build}=require('../_pins/runtime-1.0.35-stats-proven.json');
+const {build}=require('../_pins/runtime-1.0.36-paper.json');
 const coreKey='habitsProductionV2.v3';
 const contents={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
 const newer={schemaVersion:9,habits:[{id:'n1',name:'من إصدار أحدث',hType:'normal',createdAt:Date.now()-10*86400000,schedule:{type:'daily'},completions:{}}],unlockedAchievements:[],moods:{},reviews:{}};

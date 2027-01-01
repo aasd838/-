@@ -4731,13 +4731,13 @@ const UI = {
     this.el('greetingLabel').textContent = DateUtils.greeting();
     const stats = Habits.dailyStats();
     this.el('headerDate').textContent = DateUtils.formatArabic(new Date());
-    if (State.habits.length === 0) this.el('greetingTitle').textContent = 'أضف عادتك الأولى';
-    else if (stats.scheduled === 0) this.el('greetingTitle').textContent = 'يوم راحة، استمتع به';
-    else if (stats.done === stats.scheduled) this.el('greetingTitle').textContent = 'أحسنت! أكملت كل عاداتك';
-    else if (stats.percent >= 50) this.el('greetingTitle').textContent = 'تقدم رائع اليوم';
-    else this.el('greetingTitle').textContent = 'عاداتك بانتظارك';
-    this.el('statDone').textContent = stats.done ? viHabitCount(stats.done) : 'لا عادات مكتملة';
-    this.el('statPending').textContent = stats.pending ? `متبقّي: ${viHabitCount(stats.pending)}` : 'لا توجد عادات متبقية';
+    // «ورق»: عنوان ثابت للشاشة، والمحصّلة رقم واحد «س من ص» بدل نسبة صفر.
+    this.el('greetingTitle').textContent = State.habits.length === 0 ? 'أضف عادتك الأولى' : 'عاداتي';
+    const scheduledToday = Math.max(stats.scheduled, 0);
+    // «ورق»: «٣ من ٧» بأرقام عربية-هندية فقط، بلا كلمات عدد.
+    const num=n=>String(n).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+    this.el('statDone').textContent = scheduledToday ? `${num(stats.done)} من ${num(scheduledToday)}` : 'لا عادات مجدولة اليوم';
+    this.el('statPending').textContent = stats.pending ? `${num(stats.pending)} عادات متبقية` : 'لا عادات متبقية';
     if(State.currentView==='home') {
       const today=DateUtils.todayStr();let reserve=0, strength=0;
       for(const h of State.habits){

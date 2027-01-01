@@ -9,7 +9,7 @@
 const {chromium,firefox}=require('playwright');
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),assert=require('node:assert/strict');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..');
-const {build}=require('../_pins/runtime-1.0.35-stats-proven.json');
+const {build}=require('../_pins/runtime-1.0.36-paper.json');
 // The predecessor's own shell, read from the commit that published it.
 const oldShell=require('node:child_process').execSync('git show e2d64f6:index.html',{cwd:repo,encoding:'utf8'});
 const contents={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.webmanifest':'application/manifest+json'};
