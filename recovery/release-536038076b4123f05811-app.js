@@ -6205,7 +6205,7 @@ const UI = {
     const parts = [];
     if (scheduleText) parts.push(scheduleText);
     if (types[d.hType]) parts.push(types[d.hType]);
-    if (Number.isFinite(minutes) && minutes > 0) parts.push(`${uiCount(minutes, 'دقيقة')}`);
+    if (Number.isFinite(minutes) && minutes > 0) parts.push(`${d.minutes} دقيقة`);
     const rem = (Array.isArray(d.reminders) ? [...d.reminders].sort() : [])[0];
     if (rem) parts.push(rem);
     name.textContent = String(d.name || '').trim() || 'عادة جديدة';
