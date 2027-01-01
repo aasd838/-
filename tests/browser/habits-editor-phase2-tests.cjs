@@ -50,7 +50,7 @@ async function run(engine,label){
   const settle=()=>p.waitForTimeout(260);
   const editor=p.locator('#editorOverlay');
   const toggle=id=>p.locator('#'+id+' > summary').click();
-  const edit=async id=>{await card(id).locator('[data-action="open-detail"]').click();await p.locator('#detailEdit').click();await editor.waitFor();};
+  const edit=async id=>{await card(id).locator('.habit-card-header[data-action="open-detail"]').click();await p.locator('#detailEdit').click();await editor.waitFor();};
   const save=async()=>{await p.locator('#editorSave').click();await editor.waitFor({state:'hidden'});await settle();};
   const newType=async(type,name)=>{await p.locator('#fabBtn').click();await p.locator('#habitNameInput').fill(name);await p.locator(`#habitTypeSegmented [data-htype="${type}"]`).click();};
   const isTarget=async()=>editor.evaluate(root=>Array.from(root.querySelectorAll('button:not([disabled]),summary,input:not([disabled]),select,textarea')).filter(n=>{const closed=n.parentElement.closest('details:not([open])');return n.getClientRects().length&&(!closed||closed.querySelector(':scope > summary')===n)&&getComputedStyle(n).visibility==='visible';}).flatMap(n=>{const {width,height}=n.getBoundingClientRect();return width<43.99||height<43.99?[[n.id||n.className||n.textContent,width,height]]:[];}));

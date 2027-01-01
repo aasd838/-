@@ -120,7 +120,7 @@ async function run(engine,label){
    const ctx=await context(),a=await setup(ctx,noon,core([subject,replacement,blockedSubject]),{[S]:seeded});
    await a.locator('.vi-today-check[data-habit-id="visible-suggestion"]').click();await a.clock.runFor(400);
    const box=a.locator('#phase1Suggestion');await box.waitFor({state:'visible'});
-   await a.locator('.habit-card [data-action="open-detail"][data-habit-id="visible-suggestion"]').click();
+   await a.locator('.habit-card .habit-card-header[data-action="open-detail"][data-habit-id="visible-suggestion"]').click();
    await a.locator('#detailEdit').click();await a.clock.runFor(250);await a.locator('#habitNameInput').fill('اسم جديد بعد الحفظ');
    // Save an actual editor change and enter Garden before its 150 ms commit.
    await a.evaluate(()=>{document.getElementById('editorSave').click();document.querySelector('.nav-item[data-view="garden"]').click();});
