@@ -1913,3 +1913,13 @@ h1, h2, h3, .modal-title, .decision-sub, .insight-card-title, .habit-name, .list
 }
 .row-controls .chip.on, .row-controls .check-item.on { background: var(--paper-ink); border-color: var(--paper-ink); color: var(--paper-bg); }
 .row-controls .focus-quant-btn, .row-controls button { background: transparent; border: 1px solid var(--paper-line); color: var(--paper-ink); border-radius: 8px; }
+
+/* ---------- «ورق»: الزر العائم ومسارات الإنجازات في عمود واحد ---------- */
+.fab, .vi-fab-frame .fab { background: var(--paper-ink); color: var(--paper-bg); box-shadow: none; border: 0; }
+.fab svg, .fab .vi-icon { stroke: var(--paper-bg); color: var(--paper-bg); }
+.fab:active { background: #162c20; }
+.track-grid { grid-template-columns: 1fr; gap: 0; }
+.track-badge { padding: 14px 0; }
+.track-levels { display: flex; flex-wrap: wrap; gap: 6px; }
+.track-level { padding: 4px 10px; font-size: 12px; }
+.achievement-track > h2 { margin: 18px 0 4px; }

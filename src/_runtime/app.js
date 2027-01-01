@@ -4746,13 +4746,13 @@ const UI = {
         if(reserve===2 && strength===100)break;
       }
       this.el('viBestFreeze').textContent=progressOutOf(reserve, 2);
-      this.el('viMaxStrength').textContent=strength+'%';
+      this.el('viMaxStrength').textContent=num(strength)+'٪';
     }
-    this.el('statBestStreak').textContent = Habits.bestStreakAcross().best;
+    this.el('statBestStreak').textContent = num(Habits.bestStreakAcross().best);
     const circumference = 2 * Math.PI * 25;
     const offset = circumference - (stats.percent / 100) * circumference;
     this.el('progressRing').style.strokeDashoffset = offset;
-    this.el('progressText').textContent = stats.percent + '%';
+    this.el('progressText').textContent = num(stats.percent) + '٪';
   },
   renderFilters() {
     const today = new Date();
