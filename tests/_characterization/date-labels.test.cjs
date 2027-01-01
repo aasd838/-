@@ -27,7 +27,7 @@ test('keeps all twelve long and compact month labels in order',()=>{
   assert.deepEqual(Array.from(labels.MONTHS),['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']);
 });
 test('keeps local day/month wording, comma and spacing across leap day and year rollover',()=>{
-  for (const [date,want] of [[new Date(2024,1,29,23,59),'الخميس، 29 فبراير'],[new Date(2024,2,1,0,0),'الجمعة، 1 مارس'],[new Date(2025,11,31,23,59),'الأربعاء، 31 ديسمبر'],[new Date(2026,0,1,0,0),'الخميس، 1 يناير']]) {
+  for (const [date,want] of [[new Date(2024,1,29,23,59),'الخميس، ٢٩ فبراير'],[new Date(2024,2,1,0,0),'الجمعة، ١ مارس'],[new Date(2025,11,31,23,59),'الأربعاء، ٣١ ديسمبر'],[new Date(2026,0,1,0,0),'الخميس، ١ يناير']]) {
     assert.equal(labels.formatArabic(date),want);
   }
 });

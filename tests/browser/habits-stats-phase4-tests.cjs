@@ -349,6 +349,7 @@ function fullV6() {
       await boot(page, seed);
       await page.locator('.nav-item[data-view="insights"]').click();
       await page.locator('[data-decision-days="30"]').click();
+      await page.locator('[data-stats-more] > summary').click().catch(()=>{});
       await page.waitForTimeout(600);
       const text = (await page.locator('[data-fields]').innerText()).replace(/\s+/g, ' ');
       ok(`${engineName} K1 the domain block renders`, /توازن المجالات/.test(text) && /دراسة/.test(text), text.slice(0, 60));
@@ -399,6 +400,7 @@ function fullV6() {
       await page.waitForFunction(() => window.__booted === true);
       await page.locator('.nav-item[data-view="insights"]').click();
       await page.locator('[data-decision-days="30"]').click();
+      await page.locator('[data-stats-more] > summary').click().catch(()=>{});
       await page.waitForTimeout(500);
       const restoreButton = page.locator('[data-unarchive="a1"]');
       ok(`${engineName} X2 an archived habit can be restored from the UI after a reload`, await restoreButton.count() === 1, '');
@@ -561,6 +563,7 @@ function fullV6() {
       // C1: a read-only visit writes no habit data.
       const before = await dump(page);
       await page.locator('.nav-item[data-view="insights"]').click();
+      await page.locator('[data-stats-more] > summary').click().catch(()=>{});
       await page.locator('[data-decision-days="7"]').click();
       await page.waitForTimeout(500);
       const afterVisit = await dump(page);

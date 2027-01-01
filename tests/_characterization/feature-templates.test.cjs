@@ -45,12 +45,12 @@ test('Editor and Detail keep their own labelled modal markup and action hooks',(
 test('Home card fragment renders the same heading, reminder and day-grid hooks',()=>{
   const ctx={habit:{hType:'normal',id:'synthetic',name:'قراءة',color:'green'},index:0,cardClass:'habit-card',typeIcon:'[book]',strengthColor:'green',strength:50,
     firstReminder:'07:00',tagsHtml:'',streakClass:'active',streak:{current:1},check:'',miniAdvice:'',low:false,prominentMini:false,mini:'',quantHtml:'',daysHtml:'[days]',STABILIZE_OPT_IN:false,
-    safeColor:s=>s,escapeHtml:s=>s,Habits:{scheduleLabel:()=> 'يوميًا'},view:Object.fromEntries(['flexRiskHtml','multiRowHtml','checklistHtml','habitPlanActions','flexCard','connectedCounts'].map(k=>[k,()=> '']))};
+    safeColor:s=>s,escapeHtml:s=>s,arDigits:v=>String(v).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]),Habits:{scheduleLabel:()=> 'يوميًا'},view:Object.fromEntries(['flexRiskHtml','multiRowHtml','checklistHtml','habitPlanActions','flexCard','connectedCounts'].map(k=>[k,()=> '']))};
   const result=evalIn(`(function(){${card}}).call(view)`,ctx);
   assert.match(result,/data-vi-type="normal" data-habit-id="synthetic"/);
   assert.match(result,/data-action="open-detail"[^>]+aria-label="تفاصيل قراءة"/);
   assert.match(result,/<bdi class="vi-time">07:00<\/bdi>/);
-  assert.match(result,/<div class="day-grid">\[days\]<\/div>/);
+  assert.match(result,/<div class="[^"]*day-grid[^"]*">\[days\]<\/div>/);
 });
 
 test('Achievements fragments preserve legacy next-goal and retained-track states',()=>{

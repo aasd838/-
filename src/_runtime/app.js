@@ -167,7 +167,7 @@ const DateUtils = {
   isToday(date) { return this.isSameDay(date, new Date()); },
   todayStr() { return this.format(new Date()); },
   startOfDay(date) { return new Date(date.getFullYear(), date.getMonth(), date.getDate()); },
-  formatArabic(date) { return `${WEEKDAY_FULL[date.getDay()]}، ${arDigits(date.getDate())} ${MONTHS[date.getMonth()]}`; },
+  formatArabic(date) { return `${WEEKDAY_FULL[date.getDay()]}، ${String(date.getDate()).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d])} ${MONTHS[date.getMonth()]}`; },
   greeting() {
     const h = new Date().getHours();
     if (h < 5) return 'ليلة هادئة';
