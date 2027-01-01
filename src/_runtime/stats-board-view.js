@@ -114,16 +114,26 @@
       let done=0, scheduled=0;
       // «ورق»: خط اتجاه صغير لكل عادة كما في الصورة، بدل النقاط. القيمة لكل يوم:
       // منجز = أعلى، لم ينجز = أسفل، ويوم راحة يمدّ الخط على حاله.
-      const pts=days.map((d,i)=>{
-        let st='none';
-        try { st=Habits.dayState(h,d,true); } catch (e) { st='none'; }
-        if (st!=='none' && st!=='rest') { scheduled++; if (st==='done') done++; }
-        if (st==='rest') return null;
-        return st==='done'?1:0;
+      // A scheduled day is a point: done high, missed low. A day with nothing
+      // scheduled (rest, unrecorded) is not a miss, so the line breaks there
+      // instead of drawing a value the day never had.
+      const vals=days.map(d=>{
+        let st='missed', sched=false;
+        try { st=Habits.dayState(h,d,true); } catch (e) { st='missed'; }
+        try { sched=Habits.isScheduled(h, DateUtils.parse(d)); } catch (e) { sched=false; }
+        if (!sched || st==='rest' || st==='before' || st==='pending') return null;
+        scheduled++;
+        if (st==='done') { done++; return 1; }
+        return st==='mini'?0.5:0;
       });
-      let carry=0; const vals=pts.map(v=>{ if(v!==null) carry=v; return carry; });
       const W=76,H=18,pad=2,step=(W-2*pad)/6;
-      const line=vals.map((v,i)=>`${i?'L':'M'}${(pad+i*step).toFixed(1)} ${(H-pad-v*(H-2*pad)).toFixed(1)}`).join(' ');
+      const X=i=>+(pad+i*step).toFixed(1), Y=v=>+(H-pad-v*(H-2*pad)).toFixed(1);
+      const segs=[]; let cur=[];
+      vals.forEach((v,i)=>{ if(v===null){ if(cur.length) segs.push(cur); cur=[]; } else cur.push([i,v]); });
+      if(cur.length) segs.push(cur);
+      const line=segs.map(seg=>seg.length===1
+        ? `M${X(seg[0][0])-0.9} ${Y(seg[0][1])} a0.9 0.9 0 1 0 1.8 0 a0.9 0.9 0 1 0 -1.8 0`
+        : seg.map(([i,v],k)=>`${k?'L':'M'}${X(i)} ${Y(v)}`).join(' ')).join(' ');
       const spark=`<svg class="paper-spark${scheduled?'':' is-empty'}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" focusable="false"><path d="${line}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
       const pct=scheduled?Math.round(done*100/scheduled):null;
       return `<li class="paper-strength-row" data-strength-habit="${escapeAttr(h.id)}"><span class="paper-strength-name">${escapeHtml(h.name)}</span>${spark}<span class="paper-strength-val"><bdi>${pct===null?'—':this.ar(pct)+'%'}</bdi></span></li>`;
@@ -829,7 +839,8 @@
         if (day>today) {cells.push('<span class="decision-cell is-blank" aria-hidden="true"></span>');continue;}
         const st=h.states.get(day)||'preborn';
         const cls=st==='open'||st==='preborn'?'unknown':st;
-        const glyph=st==='complete'?'✓':st==='mini'||st==='partial'?'·':st==='fail'?'×':st==='rest'?'–':st==='open'?'؟':'';
+        // «ورق»: بلا علامات داخل المربّعات، كما في خريطة الأيام؛ الحالة في aria-label.
+        const glyph='';
         cells.push(`<span class="decision-cell decision-cell-${cls}" role="img" aria-label="${this.ar(day)}: ${labels[st]}"><i aria-hidden="true">${glyph}</i></span>`);
       }
       return `<div class="stat-habit-month"><span class="stat-habit-month-label">${this.monthLabel(m)}</span><div class="stat-habit-month-grid">${cells.join('')}</div></div>`;

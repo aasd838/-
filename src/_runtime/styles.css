@@ -2216,3 +2216,7 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .paper-spark { display: block; flex: 0 0 auto; color: var(--paper-clay); }
 .paper-strength-row .paper-spark path { stroke-width: 1.6; }
 .paper-spark.is-empty { color: rgba(30,42,34,.22); }
+/* «ورق» — تقويم العادة الصغير بلا علامات، وحالتا مصغّر/لم يكتمل بلونَين من نفس السلّم */
+.stat-habit-month-grid .decision-cell i { display: none; }
+.decision-cell-mini { background: #A9B89B; border: 1px solid #A9B89B; }
+.decision-cell-fail { background: #E3C8B9; border: 1px solid #D3AE9B; }
