@@ -1,4 +1,5 @@
 build,version,main_commit,successful_pages_run,pages_run_updated_utc,commit_subject,own_precache_count,own_paths_still_present,deployment_id,deployment_created_utc
+release-741f3072b0bc36024403,1.0.35,,,,Proven-day fix: the statistics screen keeps days before a schedule edit,18,18,,
 release-d02bd2629fece2dc3934,1.0.20,94cf3131ae49035084b7d7f7d3b4a4db58ff036a,https://github.com/aasd838/-/actions/runs/51454906627,2026-12-23T22:38:03Z,Restore device linking and reminder controls in Habits Pro 1.0.20,18,18,8805518201,2026-12-23T22:37:46Z
 release-d03acdc061eb004244f6,1.0.19,19859f78a600f4bc8cdd699d155468bda15aaf61,https://github.com/aasd838/-/actions/runs/51446133927,2026-12-23T21:50:03Z,Use ordinary habit checklists for saved item history,18,18,8804516749,2026-12-23T21:49:37Z
 release-d287d7acf35afdebf6cc,1.0.18,e14e155c4f27effe8a20af17872e22441407167e,https://github.com/aasd838/-/actions/runs/51440948928,2026-12-23T21:22:12Z,Show saved routine history and statistics by period,18,18,8803922291,2026-12-23T21:21:53Z

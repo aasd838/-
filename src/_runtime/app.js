@@ -7892,7 +7892,7 @@ const StatsEngine = {
     const best=Habits.bestStreakAcross();
     return {from:o.from,to:o.to,days:o.days,rows:o.rows.map(r=>({d:r.d,counts:{...r.counts},neutral:r.neutral,preborn:r.preborn||0})),
       counts:{...o.counts},adherence:{done:o.adherence.done,scheduled:o.adherence.scheduled,mini:o.adherence.mini,pct:o.adherence.pct,delta:o.adherence.delta,prev:o.adherence.prev?{done:o.adherence.prev.done,scheduled:o.adherence.prev.scheduled,mini:o.adherence.prev.mini,pct:o.adherence.prev.pct}:null},
-      coverage:{provenDays:o.days-o.unprovenDays,totalDays:o.days,proven:o.proven,assumed:o.assumed||0},habitCount:o.habitCount||0,
+      coverage:{provenDays:o.provenHabitDays,totalDays:o.habitDays,proven:o.proven,assumed:o.assumed||0,unanchored:o.unanchored||0,excludedDays:o.excludedHabitDays},habitCount:o.habitCount||0,
       avgDaily:o.dailyScore,scoredDays:o.scoredDays,perfectDays:o.perfect.count,perfectRun:o.perfect.bestRun,
       bestStreak:best.best,currentStreak:best.current,
       weekdays:o.weekdays,best:o.best,worst:o.worst,weeks:o.weeks,neutral:o.neutral,gap:o.gap,comeback:o.comeback,

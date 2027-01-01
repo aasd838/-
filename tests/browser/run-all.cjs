@@ -11,6 +11,7 @@ const suites = [
   'habits-exact-recovery-tests.cjs',
   'habits-stats-decision-tests.cjs',
   'habits-stats-phase1-tests.cjs',
+  'habits-stats-proven-tests.cjs',
   'habits-editor-phase2-tests.cjs',
   'habits-garden-phase3-tests.cjs',
   'habits-garden-exit-tests.cjs',

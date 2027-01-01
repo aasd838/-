@@ -1419,6 +1419,7 @@ button.rh-control, .rh-entry { font-weight: 700; cursor: pointer; }
 .decision-dist-complete {background:#24815e}
 .decision-dist-partial {background:#bcdef2}
 .decision-dist-none {background:repeating-linear-gradient(90deg,#e0e5ec 0 3px,#aab3c0 3px 4px)}
+.decision-dist-unknown {background:var(--card-2);border:1px dashed #56627480}
 .decision-dist-key {display:flex;flex-wrap:wrap;gap:10px;list-style:none;margin:6px 0 0;padding:0;font-size:.75rem;color:var(--text-2)}
 .decision-dist-key li {display:inline-flex;align-items:center;gap:4px}
 .decision-dist-key .decision-cell {width:12px;height:12px;aspect-ratio:auto}
