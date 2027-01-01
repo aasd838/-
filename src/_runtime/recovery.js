@@ -83,7 +83,7 @@ const Recovery = {
     box.setAttribute('role', 'region');
     box.setAttribute('aria-label', 'استرجاع البيانات');
     box.innerHTML = `<b>بياناتك من إصدار أحدث</b>
-      <p id="recoveryHeld">على هذا الجهاز ${now.habits} عادة و${now.days} يوم مسجّل من إصدار أحدث، ولم تُمسّ. هذا إصدار الاسترجاع ${version}.</p>
+      <p id="recoveryHeld">على هذا الجهاز ${now.habits} عادة و${now.days} يوم مسجّل من إصدار أحدث، ولم تُمسّ. هذا إصدار الاسترجاع <bdi data-latin-digits>${version}</bdi>.</p>
       <p>يمكنك تصدير بيانات الإصدار الأحدث كما هي للقراءة فقط، أو استعادة نسخة احتياطية أقدم من إصدار سابق. الاستعادة تحفظ نسخة كاملة من بيانات الإصدار الأحدث — العادات والسجلات الأربعة — على هذا الجهاز قبل أي كتابة.</p>
       <div class="chip-row">
         <button type="button" class="chip" id="recoveryExportNewer">تصدير بيانات الإصدار الأحدث</button>

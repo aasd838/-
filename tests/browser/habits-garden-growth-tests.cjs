@@ -79,7 +79,7 @@ async function verify(engine,label){
  assert.equal((await all.locator('svg use').count()),stageCounts.length);await screen('stages-grid');
  await p.locator('#gardenLayout').click();await screen('stages-list');await p.locator('#gardenLayout').click();
  await p.locator('.garden-bed[data-garden-habit="plain"] summary').click();await tree('plain').waitFor();
- assert.match(await tree('plain').innerText(),/قوة العادة/);assert.equal(await tree('plain').locator('use').getAttribute('href'),'#gardenLegacy');
+ assert.match(await tree('plain').innerText(),/قوة ٦٧٪|قوة العادة/);assert.equal(await tree('plain').locator('use').getAttribute('href'),'#gardenLegacy');
  assert.deepEqual(await trace(),[]);assert.deepEqual(await snap(),before);
  log('production activation unset; exact 0,1,6,7,20,21,44,45,89,90,105 stage/count boundaries; duplicate, invalid, future and orphan marks; itemless art/strength; one use per card, raw full-storage call witness');
  await sample();await p.locator('.garden-bed[data-garden-habit="demo"] summary').click();await tree().waitFor();

@@ -31,7 +31,7 @@ const older={format:'habits-pro-isolated-backup-1',core:{schemaVersion:7,habits:
     await p.waitForTimeout(2500);
     assert.equal(await p.locator('#recoveryPanel').count(),1,label+': panel on a newer profile');
     const held=(await p.locator('#recoveryHeld').innerText()).replace(/\s+/g,' ');
-    assert.match(held,/1\.0\.34/,label+': the panel states the build version');
+    assert.match(held,/1\.0\.36/,label+': the panel states the build version');
     assert.equal(await p.evaluate(()=>!!localStorage.getItem('habitsProductionV2.v3.newer')),true,label+': the newer payload is kept');
     const p2=await ctx.newPage();
     await p2.goto(base+'recovery/index.html');

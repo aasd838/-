@@ -367,6 +367,8 @@ function fullV6() {
       const beforeArchive = text;
       await page.evaluate(() => window.__habitsPhase4.archive('d3'));
       await page.waitForTimeout(500);
+      await page.locator('[data-stats-more] > summary').click().catch(()=>{});
+      await page.waitForTimeout(300);
       const afterArchive = (await page.locator('[data-fields]').innerText()).replace(/\s+/g, ' ');
       const state = await page.evaluate(() => window.__habitsPhase4.state());
       ok(`${engineName} X1 the archived habit leaves the active list`, !state.habits.includes('d3') && state.archive.includes('d3'), state.habits.join(','));
