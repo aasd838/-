@@ -6180,6 +6180,7 @@ const UI = {
     syncAria();
   },
   paintEditorSummaries() {
+    { const fd = this.el('frequencyDisclosure'); if (fd) fd.open = true; }
     const d=State.formDraft, valid=[...new Set(d.reminders.filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))];
     const windowed=d.hType==='window', times=windowed?(d.windowReminder && d.windowFrom?[d.windowFrom]:[]):valid;
     const dayList=d.weeklyDays;
@@ -6210,6 +6211,20 @@ const UI = {
     name.textContent = String(d.name || '').trim() || 'عادة جديدة';
     meta.textContent = parts.join(' · ');
     if (dot) dot.style.background = d.color || 'var(--paper-clay)';
+    const nextEl = this.el('editorNextDates');
+    if (nextEl) {
+      const probe = { hType: d.hType, createdAt: Date.parse((d.startDate || DateUtils.todayStr()) + 'T00:00:00'),
+        schedule: { type: d.scheduleType, days: [...(d.weeklyDays || [])], frequency: d.frequency, interval: d.intervalDays || 2, monthDays: [...(d.monthDays || [])], anchor: d.startDate || DateUtils.todayStr() } };
+      const out = []; const base = new Date();
+      for (let i = 0; i < 60 && out.length < 3; i++) {
+        const day = DateUtils.addDays(base, i);
+        let ok = false;
+        try { ok = Habits.isScheduled(probe, day); } catch (_) { ok = false; }
+        if (ok) out.push(DateUtils.formatArabic(day).replace(/،.*$/, ''));
+      }
+      nextEl.textContent = out.length ? `المواعيد الجاية: ${out.join('، ')}` : '';
+      nextEl.hidden = !out.length;
+    }
   },
   updateBridgePreview() {
     const h=Habits.getById(State.editingHabitId), m=QuantitySlice.marker(h);
