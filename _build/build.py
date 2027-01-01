@@ -16,6 +16,7 @@ ASSETS = (
     'sync-client.js', 'push.js', 'app.js', 'version.js', 'boot.js',
     'plex-arabic-400.woff2', 'plex-arabic-600.woff2',
     'plex-arabic-700.woff2', 'plex-OFL.txt',
+    'naskh-arabic-400.woff2', 'naskh-arabic-700.woff2', 'naskh-OFL.txt',
 )
 PINS = ROOT / 'tests' / '_pins' / 'runtime-1.0.36-paper.json'
 # Editable modules inlined into a served file at their marker line. The release
@@ -86,7 +87,7 @@ def assemble():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     args = parser.add_mutually_exclusive_group(required=True)
-    args.add_argument('--out', type=Path, help='new, separate directory for 20 active files and runtime.json')
+    args.add_argument('--out', type=Path, help='new, separate directory for 21 active files and runtime.json')
     args.add_argument('--check', action='store_true', help='verify active checkout bytes and pinned manifest')
     options = parser.parse_args()
     rendered, pins = assemble()

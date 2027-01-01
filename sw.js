@@ -1,7 +1,7 @@
 /* Compiled by build-local.cjs; cache and routes are scoped per local stage. */
 'use strict';
-const BUILD = "release-92c384111ded825d3f6c";
-const PRECACHE = ["phase1.js","styles.css","qr.js","icon.svg","icon-180.png","icon-192.png","icon-512.png","shell.html","manifest.webmanifest","sync-client.js","push.js","app.js","version.js","boot.js","plex-arabic-400.woff2","plex-arabic-600.woff2","plex-arabic-700.woff2","plex-OFL.txt"];
+const BUILD = "release-a72079528701592c9b97";
+const PRECACHE = ["phase1.js","styles.css","qr.js","icon.svg","icon-180.png","icon-192.png","icon-512.png","shell.html","manifest.webmanifest","sync-client.js","push.js","app.js","version.js","boot.js","plex-arabic-400.woff2","plex-arabic-600.woff2","plex-arabic-700.woff2","plex-OFL.txt","naskh-arabic-400.woff2","naskh-arabic-700.woff2","naskh-OFL.txt"];
 const root = new URL(self.registration.scope);
 const versioned = file => new URL(`${BUILD}-${file}`, root);
 const shell = versioned('shell.html');

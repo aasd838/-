@@ -104,7 +104,7 @@ const sw=read('sw.js').toString();
 const build=sw.match(/^const BUILD = "([^"]+)";/m)[1];
 const assets=JSON.parse(sw.match(/^const PRECACHE = (\[.*?\]);/m)[1]);
 const old=JSON.parse(sw.match(/^for \(const build of (\[.*?\])\)/m)[1]);
-assert.equal(build,current); assert.equal(assets.length,18); assert.equal(old.length,24);
+assert.equal(build,current); assert.equal(assets.length,21); assert.equal(old.length,24);
 assert.ok(old.includes('release-ca4bcf3c03250900e23b'),'the installed 1.0.30 build stays in the worker bridge');
 assert.deepEqual(old.slice(0,14),[recoveryPins.build,prevActivePins.build,prevPrevPins.build,stage2Pins.build,r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding,activeBaseline]);
 assert.equal(newPins.build,current);
@@ -119,11 +119,16 @@ assert.ok(read(`${current}-version.js`).toString().includes(`APP_VERSION = "${ne
 const manifest=JSON.parse(read(`${current}-manifest.webmanifest`).toString());
 assert.equal(manifest.x_habits_version,newPins.version,'manifest version field drifted from APP_VERSION');
 assert.ok(!read(`${current}-manifest.webmanifest`).toString().includes('@@HABITS_VERSION@@'),'manifest version token left unreplaced');
-const expectedRetained=[activeBaseline,previous].flatMap(b=>assets.map(f=>`${b}-${f}`));
+// The Naskh faces ship with this build only; earlier builds keep their exact
+// eighteen-asset footprint, so their retained and bridge URLs use that set.
+const historicalAssets=assets.filter(f=>!f.startsWith('naskh-'));
+const expectedRetained=[activeBaseline,previous].flatMap(b=>historicalAssets.map(f=>`${b}-${f}`));
 // The build this release replaces stays on disk so its worker can still finish
 // the requests it handed out before the update.
 const retainedBuilds=[activeBaseline,previous,replacedBuild,stage2Pins.build,prevPrevPins.build,prevActivePins.build,recoveryPins.build];
-const retainedAssets=retainedBuilds.flatMap(b=>assets.map(f=>`${b}-${f}`));
+// The Naskh faces ship with this build only; earlier builds keep their exact
+// eighteen-asset footprint, so their bridge and retained URLs use that set.
+const retainedAssets=retainedBuilds.flatMap(b=>historicalAssets.map(f=>`${b}-${f}`));
 assert.deepEqual([...refs].sort(),['.gitignore','README.md','index.html','sw.js',...expectedRetained].sort());
 const preRefs = tracked(preRetirement);
 const refSet=new Set(refs);
@@ -131,12 +136,12 @@ const previouslyPresent = new Set(preRefs);
 const retirements = preRefs.filter(f=>!refSet.has(f));
 assert.equal(retirements.length,404);
 for(const f of retirements) assert.ok(!present(f),`retired path unexpectedly restored: ${f}`);
-const publishedAssets=[r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding].flatMap(b=>assets.map(f=>`${b}-${f}`));
-const bridge = old.flatMap(b=>assets.map(f=>`${b}-${f}`));
+const publishedAssets=[r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding].flatMap(b=>historicalAssets.map(f=>`${b}-${f}`));
+const bridge = old.flatMap(b=>historicalAssets.map(f=>`${b}-${f}`));
 assert.equal(new Set(bridge).size,432);
 assert.equal(bridge.length,432);
 assert.ok(bridge.every(f=>(previouslyPresent.has(f) || publishedAssets.includes(f) || retainedAssets.includes(f))),'bridge references a path outside the exact pre-retirement release');
-assert.deepEqual(bridge.filter(f=>refSet.has(f) || publishedAssets.includes(f) || retainedAssets.includes(f)).sort(),[recoveryPins.build,prevActivePins.build,prevPrevPins.build,stage2Pins.build,r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding,activeBaseline,previous].flatMap(b=>assets.map(f=>`${b}-${f}`)).sort(),'retained bridge URL set drifted');
+assert.deepEqual(bridge.filter(f=>refSet.has(f) || publishedAssets.includes(f) || retainedAssets.includes(f)).sort(),[recoveryPins.build,prevActivePins.build,prevPrevPins.build,stage2Pins.build,r9Pins.build,r8Pins.build,r7Pins.build,r6Pins.build,aboutPins.build,r5Pins.build,gardenPins.build,editorPins.build,preceding,activeBaseline,previous].flatMap(b=>historicalAssets.map(f=>`${b}-${f}`)).sort(),'retained bridge URL set drifted');
 const retiredBridge=bridge.filter(f=>!refSet.has(f) && !publishedAssets.includes(f) && !retainedAssets.includes(f)).sort();
 const explicit=readFileSync(path.join(__dirname,'retired-fallback-urls.txt'),'utf8').trimEnd().split('\n');
 assert.equal(explicit.length,162);
