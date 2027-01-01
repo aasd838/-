@@ -23,6 +23,11 @@ const ok = (name, condition, note = '') => {
   else {failed++; console.log(`FAIL ${name} :: ${note}`);}
 };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Key order is an accident of serialization, not data: compare canonically.
+const canon = v => Array.isArray(v) ? v.map(canon)
+  : (v && typeof v === 'object') ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canon(v[k])]))
+  : v;
+const deepSame = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 
 function serve() {
   const site = server.createServer((req, res) => {
@@ -71,7 +76,7 @@ async function exportText(z) {
 
 // The migrated v7 payload: the pinned 1.0.30 file after the stage-4 migration,
 // which is what the phone holds after using 1.0.31. Journals carry v7 entries.
-function migratedV7() {
+function migratedV9() {
   const base = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
   const core = structuredClone(base.core);
   core.schemaVersion = 9;
@@ -90,7 +95,7 @@ async function run(browser, name) {
   const {site, port} = await serve();
   try {
     const z = await open(browser, port);
-    const v7 = migratedV7();
+    const v7 = migratedV9();
     const pinned = fs.readFileSync(FIXTURE, 'utf8');
     const recorded = fs.readFileSync(DIGEST, 'utf8').trim().split(/\s+/)[0];
     const digest = require('node:crypto').createHash('sha256').update(pinned).digest('hex');
@@ -109,8 +114,8 @@ async function run(browser, name) {
     ok(`${name} R1 no live byte changes while locked`, locked[CORE] === v7.core && Object.entries(JOURNALS).every(([k, key]) => locked[key] === v7.journals[k]), '');
     const held = JSON.parse(locked[NEWER] || 'null');
     ok(`${name} R1 the retained copy holds the core and all four journals, byte for byte`,
-      held && held.core.schemaVersion === 9 && same(held.core, JSON.parse(v7.core)) &&
-      Object.entries(JOURNALS).every(([k]) => same(held.journals[k], JSON.parse(v7.journals[k]))), Object.keys(held?.journals || {}).join(','));
+      held && held.core.schemaVersion === 9 && deepSame(held.core, JSON.parse(v7.core)) &&
+      Object.entries(JOURNALS).every(([k]) => deepSame(held.journals[k], JSON.parse(v7.journals[k]))), Object.keys(held?.journals || {}).join(','));
     const panel = z.locator('#recoveryPanel');
     ok(`${name} R2 the recovery panel explains the state`, await panel.count() === 1 && /إصدار أحدث/.test(await panel.innerText()), '');
     ok(`${name} R2 the panel names what is held`, /٥/.test(await z.locator('#recoveryHeld').innerText()), await z.locator('#recoveryHeld').innerText());
@@ -142,10 +147,30 @@ async function run(browser, name) {
     ok(`${name} R6 the panel is gone once the app is usable`, await z.locator('#recoveryPanel').count() === 0, '');
     const kept = JSON.parse(after[NEWER] || 'null');
     ok(`${name} R6 the whole newer payload survives the restore`,
-      kept && same(kept.core, JSON.parse(v7.core)) && Object.entries(JOURNALS).every(([k]) => same(kept.journals[k], JSON.parse(v7.journals[k]))), '');
+      kept && deepSame(kept.core, JSON.parse(v7.core)) && Object.entries(JOURNALS).every(([k]) => deepSame(kept.journals[k], JSON.parse(v7.journals[k]))), '');
     const restored = JSON.parse(await exportText(z));
     const want = JSON.parse(pinned);
-    ok(`${name} R7 every figure is back: the restored habits and journals match the pinned file`, same(restored.core.habits.map(h=>h.id).sort(), want.core.habits.map(h=>h.id).sort()) && same(restored.core.habits.map(h=>h.completions), want.core.habits.map(h=>h.completions)) && restored.core.schemaVersion === 8, `schema ${restored.core.schemaVersion} vs pinned ${want.core.schemaVersion}`);
+    const expectedCore = (() => {
+      const c = JSON.parse(JSON.stringify(want.core));
+      c.schemaVersion = 8;
+      if (!('dayNotes' in c)) c.dayNotes = {};
+      if (!('archive' in c)) c.archive = [];
+      if (!('domains' in c)) c.domains = [];
+      if (!('deleted' in c)) c.deleted = [];
+      if (!('goal' in c)) c.goal = null;
+      c.habits = c.habits.map(h => {
+        const o = {...h};
+        if (!('domain' in o)) o.domain = 'personal';
+        if (!('minutes' in o)) o.minutes = null;
+        if (!('skipReasons' in o)) o.skipReasons = {};
+        o.schedule = {...(o.schedule || {})};
+        if (!('type' in o.schedule)) o.schedule.type = 'daily';
+        return o;
+      });
+      return c;
+    })();
+    ok(`${name} R7 every figure is back: the whole core matches the pinned file plus only the migration additions`, deepSame(restored.core, expectedCore), JSON.stringify(Object.keys(expectedCore).filter(k => !deepSame(expectedCore[k], restored.core[k]))));
+    ok(`${name} R7 the migration changed only the schema version and the additions it documents`, restored.core.schemaVersion === 8 && want.core.schemaVersion === 6 && Object.keys(restored.core).sort().join(',') === ['archive','dayNotes','deleted','domains','goal','habits','moods','reviews','schemaVersion','settings','unlockedAchievements'].sort().join(','), `pinned schema ${want.core.schemaVersion}, restored ${restored.core.schemaVersion}`);
     const lost = Object.keys(want.journals).filter(k => k !== 'achievements' && !same(want.journals[k], restored.journals[k]));
     ok(`${name} R7 the pinned backup's journals are restored exactly`, lost.length === 0, lost.join(','));
 

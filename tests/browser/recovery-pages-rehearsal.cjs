@@ -23,7 +23,7 @@ const ok = (name, condition, note = '') => {
   else {failed++; console.log(`FAIL ${name} :: ${note}`);}
 };
 
-function migratedV7() {
+function migratedV9() {
   const habits = [{id: 'h1', name: 'قراءة', hType: 'normal', createdAt: 1798000000000, items: [{id: 'i1', name: 'صفحة'}], checks: {'2026-12-20': ['i1']}, completions: {'2026-12-20': 'completed', '2026-12-21': 'completed'}, schedule: {type: 'daily'}, domain: 'study', minutes: 20}];
   return JSON.stringify({schemaVersion: 9, habits, unlockedAchievements: [], moods: {}, reviews: {}, dayNotes: {'2026-12-20': 'ملاحظة'}, archive: [], domains: [], deleted: []});
 }
@@ -72,7 +72,7 @@ async function run(browser, name) {
     // First load installs the worker; the seeded profile is written before the
     // reload that the app boots on.
     await p.waitForFunction(() => navigator.serviceWorker.controller !== null, {timeout: 20000}).catch(() => null);
-    await p.evaluate(seed => localStorage.setItem('habitsProductionV2.v3', seed), migratedV7());
+    await p.evaluate(seed => localStorage.setItem('habitsProductionV2.v3', seed), migratedV9());
     await p.reload();
     await p.waitForFunction(() => window.__booted === true, {timeout: 25000});
     await p.waitForTimeout(1200);
