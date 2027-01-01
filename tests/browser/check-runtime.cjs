@@ -119,14 +119,14 @@ assert.ok(read(`${current}-version.js`).toString().includes(`APP_VERSION = "${ne
 const manifest=JSON.parse(read(`${current}-manifest.webmanifest`).toString());
 assert.equal(manifest.x_habits_version,newPins.version,'manifest version field drifted from APP_VERSION');
 assert.ok(!read(`${current}-manifest.webmanifest`).toString().includes('@@HABITS_VERSION@@'),'manifest version token left unreplaced');
-// The Naskh faces ship with this build only; earlier builds keep their exact
+// The Amiri faces ship with this build only; earlier builds keep their exact
 // eighteen-asset footprint, so their retained and bridge URLs use that set.
-const historicalAssets=assets.filter(f=>!f.startsWith('naskh-'));
+const historicalAssets=assets.filter(f=>!/^(naskh|amiri)-/.test(f));
 const expectedRetained=[activeBaseline,previous].flatMap(b=>historicalAssets.map(f=>`${b}-${f}`));
 // The build this release replaces stays on disk so its worker can still finish
 // the requests it handed out before the update.
 const retainedBuilds=[activeBaseline,previous,replacedBuild,stage2Pins.build,prevPrevPins.build,prevActivePins.build,recoveryPins.build];
-// The Naskh faces ship with this build only; earlier builds keep their exact
+// The Amiri faces ship with this build only; earlier builds keep their exact
 // eighteen-asset footprint, so their bridge and retained URLs use that set.
 const retainedAssets=retainedBuilds.flatMap(b=>historicalAssets.map(f=>`${b}-${f}`));
 assert.deepEqual([...refs].sort(),['.gitignore','README.md','index.html','sw.js',...expectedRetained].sort());

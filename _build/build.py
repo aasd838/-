@@ -16,7 +16,7 @@ ASSETS = (
     'sync-client.js', 'push.js', 'app.js', 'version.js', 'boot.js',
     'plex-arabic-400.woff2', 'plex-arabic-600.woff2',
     'plex-arabic-700.woff2', 'plex-OFL.txt',
-    'naskh-arabic-400.woff2', 'naskh-arabic-700.woff2', 'naskh-OFL.txt',
+    'amiri-arabic-400.woff2', 'amiri-arabic-700.woff2', 'amiri-OFL.txt',
 )
 PINS = ROOT / 'tests' / '_pins' / 'runtime-1.0.36-paper.json'
 # Editable modules inlined into a served file at their marker line. The release

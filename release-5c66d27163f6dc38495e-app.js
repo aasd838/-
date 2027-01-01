@@ -4887,7 +4887,7 @@ const UI = {
     const stats = Habits.dailyStats();
     const todayLabel = DateUtils.formatArabic(new Date());
     this.el('headerDate').textContent = todayLabel;
-    document.querySelectorAll('.greeting-title').forEach(el => el.setAttribute('data-keep-type',''));
+    document.querySelectorAll('.greeting-title').forEach(el => { el.setAttribute('data-keep-type',''); el.style.setProperty('font-size','32px','important'); });
     const heroLabel = document.querySelector('.vi-hero-copy > span');
     if (heroLabel) heroLabel.textContent = `أُنجز اليوم · ${todayLabel}`;
     // «ورق»: عنوان ثابت للشاشة، والمحصّلة رقم واحد «س من ص» بدل نسبة صفر.
