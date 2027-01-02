@@ -2357,11 +2357,13 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .hs-best { font-size: 12.5px; color: var(--vi-muted); }
 .hs-best b { color: var(--vi-ink); }
 .hs-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 4px; }
-.hs-day { display: grid; gap: 4px; justify-items: center; }
-.hs-day-bar { display: block; width: 100%; height: 34px; border-radius: 9px; background: var(--vi-surf); border: 1px solid var(--vi-line); }
-.hs-day.hs-mid .hs-day-bar { background: color-mix(in srgb, var(--vi-primary) 45%, var(--vi-sheet)); }
+.hs-strip { align-items: end; height: 64px; }
+.hs-day { display: grid; grid-template-rows: 1fr auto; gap: 4px; justify-items: center; height: 100%; }
+.hs-day-col { display: flex; align-items: end; width: 100%; height: 100%; }
+.hs-day-bar { display: block; width: 100%; height: calc(var(--hs, 8) * 1%); min-height: 6px; border-radius: 7px 7px 3px 3px; background: var(--vi-surf); border: 1px solid var(--vi-line); }
+.hs-day.hs-mid .hs-day-bar { background: color-mix(in srgb, var(--vi-primary) 55%, var(--vi-sheet)); border-color: var(--vi-primary); }
 .hs-day.hs-full .hs-day-bar { background: var(--vi-primary); }
-.hs-day.hs-low .hs-day-bar { background: color-mix(in srgb, var(--vi-primary) 20%, var(--vi-sheet)); }
+.hs-day.hs-low .hs-day-bar { background: color-mix(in srgb, var(--vi-primary) 25%, var(--vi-sheet)); border-color: var(--vi-line); }
 .hs-day.today .hs-day-bar { outline: 2px solid var(--vi-primary); outline-offset: 1px; }
 .hs-day-label { font-size: 11px; color: var(--vi-muted); }
 .hs-day.today .hs-day-label { color: var(--vi-ink); font-weight: 700; }
@@ -2369,3 +2371,8 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .review-step-slot { margin-top: 8px; }
 .review-step-slot[hidden] { display: none; }
 .review-step-trigger { margin-top: 6px; }
+
+/* الأسابيع اللي فاتت */
+.review-past { display: flex; align-items: baseline; gap: 10px; padding: 11px 13px; border: 1px solid var(--vi-line); border-radius: 13px; background: var(--vi-sheet); margin-bottom: 8px; font-size: 12.5px; }
+.review-past b { flex: 0 0 auto; color: var(--vi-ink); font-weight: 700; }
+.review-past div { color: var(--vi-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

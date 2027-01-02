@@ -4965,9 +4965,11 @@ const UI = {
     const compare = w.trend === null ? '' : `<div class="hs-compare"><bdi>${lastPct}</bdi> <span class="hs-arrow" aria-hidden="true">←</span> <bdi class="hs-now">${pct}</bdi><span class="hs-trend${w.trend > 0 ? ' up' : w.trend < 0 ? ' down' : ''}">${trend}</span></div>`;
     const best = w.peakDay ? `<div class="hs-best">أحسن يوم: <b>${w.peakDay.label}</b></div>` : '';
     const strip = w.days.map(d => {
-      const lvl = d.future || d.value === null ? 'none' : d.value >= 80 ? 'full' : d.value >= 40 ? 'mid' : d.value > 0 ? 'low' : 'zero';
+      const neutral = d.future || d.value === null;
+      const lvl = neutral ? 'none' : d.value >= 80 ? 'full' : d.value >= 40 ? 'mid' : d.value > 0 ? 'low' : 'zero';
+      const height = neutral ? 8 : Math.max(10, Math.round(d.value));
       const title = d.future ? `${d.label}: لسه` : d.scheduled ? `${d.label}: ${d.done} من ${d.scheduled}` : `${d.label}: ما في جدول`;
-      return `<div class="hs-day hs-${lvl}${d.isToday ? ' today' : ''}" title="${title}"><span class="hs-day-bar"></span><span class="hs-day-label">${d.label}</span></div>`;
+      return `<div class="hs-day hs-${lvl}${d.isToday ? ' today' : ''}" title="${title}"><span class="hs-day-col"><span class="hs-day-bar" style="--hs:${height}"></span></span><span class="hs-day-label">${d.label}</span></div>`;
     }).join('');
     return `<section class="hasila-card" id="hasilaCard" aria-label="حصيلة الأسبوع">
       <div class="hs-range">أسبوع السبت <bdi>${ar(w.from)}</bdi> – الجمعة <bdi>${ar(w.through)}</bdi></div>
@@ -4983,7 +4985,7 @@ const UI = {
     if (!open && !r && !past.length) return `<p class="insight-note">تفتح كل جمعة: ثلاثة أسئلة قصيرة تحوّل أرقام الأسبوع إلى قرار.</p>`;
     const qs = [['a', 'ما العادة الأسهل عليك هذا الأسبوع؟'], ['b', 'ما الذي عطّلك؟'], ['c', 'ما الذي تغيّره الأسبوع القادم؟']];
     const form = (open || r) ? qs.map(([k, q]) => `<label class="review-q">${q}<textarea class="review-input" data-rk="${k}" data-review-key="${key}" rows="2" maxlength="600">${escapeHtml((r && r[k]) || '')}</textarea></label>`).join('') : '<div class="insight-note">المراجعة تفتح الجمعة.</div>';
-    const hist = past.map(k => { const x = State.reviews[k]; return `<div class="review-past"><b>${DateUtils.formatArabic(DateUtils.parse(k))}</b><div>${escapeHtml([x.a, x.b, x.c].filter(Boolean).join(' • '))}</div></div>`; }).join('');
+    const hist = past.map(k => { const x = State.reviews[k]; const day = String(DateUtils.formatArabic(DateUtils.parse(k))).replace(/^[^،]*،\s*/, ''); return `<div class="review-past"><b>${day}</b><div>${escapeHtml([x.a, x.b, x.c].filter(Boolean).join(' • '))}</div></div>`; }).join('');
     const stepTrigger = (CONNECT_OPT_IN && (open || r) && State.habits.length)
       ? `<div class="connected-panel review-step-trigger">${this.connectedButton('open-review-actions','غيّر خطوة للأسبوع القادم')}</div>`
       : '';
