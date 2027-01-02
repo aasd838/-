@@ -271,6 +271,17 @@ const DAY_NOTE_MAX = 200;
 const ARCHIVE_CAP = 200;
 // One numeral system on screen: every count the user reads is Arabic-Indic.
 const arDigits = v => String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+
+// «المزاج»: وجه مرسوم لكل مستوى (١–٥)، خط واحد بألوان «ورق».
+// نفس الدالة تُستخدم في الرئيسية وشاشة المزاج وكتلة الأنماط في الإحصائيات.
+const moodFaceSvg = level => {
+  const l = Math.min(5, Math.max(1, Number(level) || 3));
+  const eyes = l === 5
+    ? '<path d="M15.5 21 q4.5 -4.5 9 0"/><path d="M23.5 21 q4.5 -4.5 9 0"/>'
+    : '<circle cx="18" cy="20.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="30" cy="20.5" r="1.7" fill="currentColor" stroke="none"/>';
+  const mouth = {1:'M14.5 34.5 q9.5 -9 19 0',2:'M16 32.5 q8 -5 16 0',3:'M16.5 31.5 h15',4:'M16 29 q8 6 16 0',5:'M14 28 q10 10 20 0'}[l];
+  return `<svg class="mood-face" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="18"/>${eyes}<path d="${mouth}"/></svg>`;
+};
 // A screen built from many small renderers is swept once after it is drawn, so
 // a count that a template forgets to convert cannot stay Latin. Elements that
 // must keep Latin digits (the build number) opt out with data-latin-digits.
@@ -5053,8 +5064,8 @@ const UI = {
   },
   renderView(reconcile = State.currentView !== 'insights') {
     const view = State.currentView;
-    if (view!=='home' && this._weeklyReviewOpener) {
-      this._weeklyReviewOpener=null;this._response=null;this._p4Preview=null;
+    if (view!=='home' && (this._weeklyReviewOpener || this._response?.kind==='mood')) {
+      this._weeklyReviewOpener=null;this._response=null;this._p4Preview=null;this._moodDay=null;this._moodDraft=0;this._moodSaved='';
       this.el('responseOverlay').classList.remove('active');
     }
     if (view !== 'insights') StatsPanel.close();
@@ -5097,7 +5108,7 @@ const UI = {
     const box = this.el('moodCard'); if (!box) return;
     if (State.habits.length === 0) { box.innerHTML = ''; return; }
     const cur = State.moods[DateUtils.todayStr()] || 0;
-    box.innerHTML = `<div class="mood-card"><div class="mood-title">كيف مزاجك اليوم؟</div><div class="mood-row" role="radiogroup" aria-label="مزاج اليوم">${this.MOODS.map((e, i) => `<button type="button" class="mood-btn${cur === i + 1 ? ' on' : ''}" data-mood="${i + 1}" role="radio" aria-checked="${cur === i + 1}" aria-label="${this.MOOD_LABELS[i]}">${e}</button>`).join('')}</div></div>`;
+    box.innerHTML = `<div class="mood-card"><div class="mood-head"><div class="mood-title">كيف مزاجك اليوم؟</div><button type="button" class="mood-open" data-open-mood aria-haspopup="dialog" aria-controls="responseOverlay">المزاج ›</button></div><div class="mood-row" role="radiogroup" aria-label="مزاج اليوم">${[1,2,3,4,5].map(l => `<button type="button" class="mood-btn${cur === l ? ' on' : ''}" data-mood="${l}" role="radio" aria-checked="${cur === l}" aria-label="${this.MOOD_LABELS[l-1]}">${this.moodFaceSvg(l)}<span class="mood-btn-label">${this.MOOD_LABELS[l-1]}</span></button>`).join('')}</div></div>`;
   },
   // Stage 4: one short note per day in the general data, next to the mood.
   // It is not per habit and it is never read as a completion.
@@ -5121,10 +5132,169 @@ const UI = {
     Storage.save(); this.renderMood();
     if (TRACKS_OPT_IN) TrustedBadges.check();
   },
+  // «المزاج»: وجوه مرسومة بدل الإيموجي — وجه واحد لكل مستوى، خط واحد بألوان «ورق»
+  moodFaceSvg(level) { return moodFaceSvg(level); },
+  // آخر ٧ أيام: النهاردة و٦ أيام ورا — نفس نافذة التسجيل المسموحة
+  moodWeek() {
+    const out = [], now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const date = DateUtils.addDays(now, -i), key = DateUtils.format(date);
+      out.push({ key, label: WEEKDAY_LABELS[date.getDay()], mood: State.moods[key] || 0, today: i === 0 });
+    }
+    return out;
+  },
+  // «اللي بيوقفك»: أسباب التخطي المسجّلة آخر ٧ أيام، من نفس قائمة SKIP_LABELS
+  moodReasons() {
+    const now = new Date(), today = DateUtils.format(now), from = DateUtils.format(DateUtils.addDays(now, -6));
+    const counts = new Map();
+    State.habits.forEach(h => {
+      for (const [d, r] of Object.entries(h.skipReasons || {})) {
+        if (d >= from && d <= today && Object.hasOwn(SKIP_LABELS, r)) counts.set(r, (counts.get(r) || 0) + 1);
+      }
+    });
+    return [...counts.entries()].map(([id, n]) => ({ id, label: SKIP_LABELS[id], n })).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label, 'ar'));
+  },
+  // مدى «مزاجك وإنجازك»: من أول يوم مزاج مسجّل لحد النهاردة، بحد أقصى سنة.
+  // مدى الإحصائيات الافتراضي ٧ أيام، وبوابتها ١٤ يوم مسجّل، فما بتتحقق أبداً داخل ٧ أيام.
+  moodPatternModel() {
+    const today = DateUtils.format(new Date());
+    const keys = Object.keys(State.moods).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today).sort();
+    const first = keys.length ? keys[0] : today;
+    // أيام مغلقة فقط، مثل الإحصائيات: مدى ينتهي عند النهاردة (غير شامل)، فمزاج النهاردة
+    // ما يدخل المقارنة ولا البوابة قبل ما يقفل اليوم
+    const span = Math.min(366, Math.max(1, Math.round((DateUtils.parse(today) - DateUtils.parse(first)) / 86400000) + 1));
+    const s = StatsPanel.snapshot();
+    // end = النهاردة (غير شامل)، مثل StatsPanel.range تماماً: آخر يوم في المدى هو أمس
+    return StatsDecision.build({ now: Date.now(), today, days: span, end: today, year: span > 90, subjects: s.subjects, flex: s.flex || {}, connected: s.connected || {}, rescue: s.rescue || {} });
+  },
+  moodPatternBlock() {
+    try { return this.moodPatternHtml(StatsPatterns.mood(this.moodPatternModel(), State.moods)); }
+    catch (_) { return '<div class="mood-note">ما قدرنا نحسب الأنماط في هذه اللحظة.</div>'; }
+  },
+  // نفس صياغة الإحصائيات: يوم واحد / يومان / ٣ أيام / ١٤ يومًا
+  moodDayCount(n) { return n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? `${arDigits(n)} أيام` : `${arDigits(n)} يومًا`; },
+  // كتلة «مزاجك وإنجازك» بنفس أرقام StatsPatterns.mood ونفس نصوصها وبوابتها
+  moodPatternHtml(m) {
+    if (!m || !m.enough) {
+      const short = m ? `أيام المزاج المسجّلة ${this.moodDayCount(m.days)} فقط، وتحتاج ${this.moodDayCount(m.need)}.` : 'ما في أرقام مزاج بعد.';
+      return `<div class="mood-pattern-short" data-mood-insufficient>${short}</div><div class="mood-note">وصفي لا سببي: يصف ما تزامن مع المزاج، ولا يقول إن المزاج سببه.</div>`;
+    }
+    const row = (label, lvl, b) => {
+      if (!b.days) return `<div class="mood-row-stat is-empty" data-mood-group="${lvl}" data-mood-empty="true"><span class="mood-row-name"><span class="mood-row-face">${this.moodFaceSvg(lvl)}</span>${label}</span><span class="mood-row-pct">—</span><span class="mood-row-bar" aria-hidden="true"><span style="--w:0%"></span></span><span class="mood-row-days">لا أيام مسجّلة بهذا المزاج</span></div>`;
+      const pct = b.pct;
+      const small = pct === null ? 'لا أيام مجدولة' : `الالتزام <bdi>${arDigits(pct)}٪</bdi> · ${arDigits(b.done)} من ${arDigits(b.scheduled)}`;
+      return `<div class="mood-row-stat" data-mood-group="${lvl}"><span class="mood-row-name"><span class="mood-row-face">${this.moodFaceSvg(lvl)}</span>${label}</span><span class="mood-row-pct">${pct === null ? '—' : `<bdi>${arDigits(pct)}٪</bdi>`}</span><span class="mood-row-bar" aria-hidden="true"><span style="--w:${pct || 0}%"></span></span><span class="mood-row-days"><bdi>${this.moodDayCount(b.days)}</bdi> · ${small}</span></div>`;
+    };
+    return `<div class="mood-pattern-rows">
+      ${row('أيام جيدة (٤–٥)', 5, m.buckets.good)}
+      ${row('أيام عادية (٣)', 3, m.buckets.normal)}
+      ${row('أيام صعبة (١–٢)', 1, m.buckets.hard)}
+    </div><div class="mood-note">وصفي لا سببي: يصف ما تزامن مع المزاج، ولا يقول إن المزاج سببه.</div>`;
+  },
+  openMood(opener) {
+    if (State.currentView !== 'home') return;
+    this._moodOpener = opener || null;
+    this._response = { kind: 'mood' };
+    this._moodDay = DateUtils.todayStr();
+    this._moodDraft = State.moods[this._moodDay] || 0;
+    this._moodSaved = '';
+    this._moodPatternHtml = this.moodPatternBlock();
+    this.el('responseTitle').textContent = 'المزاج';
+    this.el('responseBody').innerHTML = this.moodScreenHtml();
+    this.el('responseOverlay').classList.add('active');
+    this.el('responseClose').focus();
+  },
+  moodScreenHtml() {
+    const today = DateUtils.todayStr();
+    const day = this._moodDay || today;
+    const draft = Number(this._moodDraft) || 0;
+    const ar = d => String(DateUtils.formatArabic(d)).replace(/^[^،]*،\s*/, '');
+    const dayDate = DateUtils.parse(day);
+    const dayTitle = day === today ? `النهاردة — ${WEEKDAY_FULL[dayDate.getDay()]} <bdi>${ar(dayDate)}</bdi>` : `${WEEKDAY_FULL[dayDate.getDay()]} <bdi>${ar(dayDate)}</bdi>`;
+    const faces = [1,2,3,4,5].map(l => `<button type="button" class="mood-face-btn${draft === l ? ' on' : ''}" data-mood-pick="${l}" role="radio" aria-checked="${draft === l}" aria-label="${this.MOOD_LABELS[l-1]}">${this.moodFaceSvg(l)}<span class="mood-face-label">${this.MOOD_LABELS[l-1]}</span></button>`).join('');
+    const week = this.moodWeek();
+    const recorded = week.filter(d => d.mood).length;
+    const strip = week.map(d => `<button type="button" class="mood-day${d.key === day ? ' sel' : ''}${d.today ? ' today' : ''}${d.mood ? ' has' : ''}" data-mood-day="${d.key}" aria-pressed="${d.key === day}" aria-label="${d.label} ${d.mood ? this.MOOD_LABELS[d.mood - 1] : 'بلا مزاج مسجّل'}"><span class="mood-day-face">${d.mood ? this.moodFaceSvg(d.mood) : '<span class="mood-day-empty">—</span>'}</span><span class="mood-day-label">${d.label}</span></button>`).join('');
+    // «مزاجك وإنجازك»: نفس كتلة الأنماط في الإحصائيات حرفياً — StatsPatterns.mood ونفس بوابة الأيام
+    const moodPattern = this._moodPatternHtml || (this._moodPatternHtml = this.moodPatternBlock());
+    const reasons = this.moodReasons();
+    const max = reasons.length ? reasons[0].n : 0;
+    const reasonRows = reasons.map(r => `<div class="mood-row-stat" data-mood-reason="${escapeAttr(r.id)}"><span class="mood-row-name">${escapeHtml(r.label)}</span><span class="mood-row-pct">${r.n === 2 ? 'مرتين' : `<bdi>${arDigits(r.n)}</bdi> ${r.n === 1 ? 'مرة' : 'مرات'}`}</span><span class="mood-row-bar" aria-hidden="true"><span style="--w:${Math.round(100 * r.n / max)}%"></span></span></div>`).join('');
+    const status = this._moodSaved ? `<div class="mood-status" id="moodStatus" role="status">${escapeHtml(this._moodSaved)}</div>` : '';
+    return `<div class="mood-screen">
+      <section class="mood-card-paper" aria-label="مزاج اليوم">
+        <div class="mood-card-title">كيف مزاجك اليوم؟</div>
+        <div class="mood-day-title">${dayTitle}</div>
+        <div class="mood-face-row" role="radiogroup" aria-label="اختر مزاج اليوم">${faces}</div>
+        <div class="mood-note">تختار واحد بس، والضغط تاني بيشيله. الأسماء تحت الوشوش عشان ما تحتاجش تخمّن.</div>
+        <button type="button" class="mood-save" id="moodSave"${(draft || State.moods[day]) ? '' : ' disabled'}>حفظ مزاج النهاردة</button>
+        ${status}
+      </section>
+      <section class="mood-card-paper" aria-label="أسبوعك">
+        <div class="mood-card-title">أسبوعك</div>
+        <div class="mood-week">${strip}</div>
+        <div class="mood-note"><bdi>${arDigits(recorded)}</bdi> من <bdi>٧</bdi> أيام مسجّلة. أي يوم فاضي بتقدر تلمسه وتسجله — النهاردة و٦ أيام ورا بس.</div>
+      </section>
+      <section class="mood-card-paper" aria-label="مزاجك وإنجازك">
+        <div class="mood-card-title">مزاجك وإنجازك</div>
+        ${moodPattern}
+      </section>
+      <section class="mood-card-paper" aria-label="اللي بيوقفك">
+        <div class="mood-card-title">اللي بيوقفك</div>
+        ${reasons.length ? reasonRows : '<div class="mood-note">ما في أسباب تخطي مسجّلة آخر ٧ أيام.</div>'}
+        <div class="mood-note">أسباب التخطي المسجّلة آخر ٧ أيام، من نفس الأسباب اللي بتختارها لما تفوّت عادة.</div>
+      </section>
+    </div>`;
+  },
+  repaintMood() {
+    if (this._response?.kind !== 'mood') return;
+    const body = this.el('responseBody'); if (!body) return;
+    body.innerHTML = this.moodScreenHtml();
+  },
+  pickMood(level) {
+    if (this._response?.kind !== 'mood' || ![1,2,3,4,5].includes(level)) return;
+    this._moodDraft = this._moodDraft === level ? 0 : level;
+    this._moodSaved = '';
+    this.repaintMood();
+    this.el('responseBody').querySelector(`[data-mood-pick="${level}"]`)?.focus();
+  },
+  pickMoodDay(key) {
+    if (this._response?.kind !== 'mood') return;
+    if (!this.moodWeek().some(d => d.key === key)) return;
+    this._moodDay = key; this._moodDraft = State.moods[key] || 0; this._moodSaved = '';
+    this.repaintMood();
+    this.el('responseBody').querySelector(`[data-mood-day="${key}"]`)?.focus();
+  },
+  saveMoodDay() {
+    if (this._response?.kind !== 'mood') return;
+    const day = this._moodDay || DateUtils.todayStr();
+    if (!this.moodWeek().some(d => d.key === day)) { this.repaintMood(); return; }
+    const v = Number(this._moodDraft) || 0;
+    if (!v && !State.moods[day]) { this.repaintMood(); return; }
+    if (v) State.moods[day] = v; else delete State.moods[day];
+    Storage.save();
+    this.renderMood();
+    if (TRACKS_OPT_IN) TrustedBadges.check();
+    this._moodPatternHtml = this.moodPatternBlock();
+    const isToday = day === DateUtils.todayStr(), date = DateUtils.parse(day);
+    const ar = String(DateUtils.formatArabic(date)).replace(/^[^،]*،\s*/, '');
+    const name = isToday ? 'النهاردة' : `${WEEKDAY_FULL[date.getDay()]} ${ar}`;
+    this._moodSaved = v ? `حُفظ مزاج ${name}.` : `انشال مزاج ${name}.`;
+    this.repaintMood();
+    this.el('responseBody').querySelector('#moodSave')?.focus();
+  },
+  moodKeys(event) {
+    if (this._response?.kind !== 'mood' || !this.el('responseOverlay').classList.contains('active')) return;
+    if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); this.closeResponse(); return; }
+    if (event.key !== 'Tab') return;
+    const focusable = [...this.el('responseOverlay').querySelectorAll('button:not(:disabled),textarea:not(:disabled),select:not(:disabled),input:not(:disabled)')].filter(el => el.getClientRects().length);
+    const first = focusable[0], last = focusable.at(-1), active = document.activeElement;
+    if (event.shiftKey && active === first || !event.shiftKey && active === last) { event.preventDefault(); (event.shiftKey ? last : first)?.focus(); }
+  },
   moodCardHtml() {
     if (STABILIZE_OPT_IN) {
       const g=Analytics.moodTally(),n=g.reduce((n,r)=>n+r.n,0),labels=['مزاج صعب','عادي','مزاج جيد'];
-      const rows=n>=14?g.map((r,i)=>r.n>=3?`<div data-p6-mood-tally><b>${labels[i]}</b>: <bdi>${r.done} / ${r.total}</bdi> إكمالات في <bdi>${r.n}</bdi> أيام.</div>`:'').join(''):'';
+      const rows=n>=14?g.map((r,i)=>r.n>=3?`<div data-p6-mood-tally><span class="mood-tally-face">${this.moodFaceSvg([1,3,5][i])}</span><b>${labels[i]}</b>: <bdi>${r.done} / ${r.total}</bdi> إكمالات في <bdi>${r.n}</bdi> أيام.</div>`:'').join(''):'';
       return `<div class="insight-card" data-p6-mood-card><div class="insight-card-title">المزاج والإنجاز</div>${rows || '<p>لا نتيجة: نحتاج 14 يوماً مسجّلاً و3 أيام لكل مجموعة معروضة.</p>'}<p>هذه مقارنة وصفية في الأيام المسجّلة، ولا تثبت سبباً.</p></div>`;
     }
     const s = Analytics.moodStats();
@@ -8974,13 +9144,13 @@ const StatsPanel = {
     // Every bucket is named, including one with no recorded days: a missing row
     // reads as if the bucket did not exist, and a percentage there would be a
     // number with no days behind it.
-    const row=(label,b)=>b.days===0
-      ? `<li data-mood-empty="true"><span>${label}</span><small>لا أيام مسجّلة بهذا المزاج</small></li>`
-      : `<li><span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}٪</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`;
+    const row=(label,lvl,b)=>b.days===0
+      ? `<li data-mood-empty="true"><span><span class="mood-tally-face">${moodFaceSvg(lvl)}</span>${label}</span><small>لا أيام مسجّلة بهذا المزاج</small></li>`
+      : `<li><span><span class="mood-tally-face">${moodFaceSvg(lvl)}</span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}٪</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`;
     return this.patternBlock('mood','المزاج والإنجاز',`<ul class="pattern-list">
-      ${row('أيام صعبة (١–٢)',m.buckets.hard)}
-      ${row('أيام عادية (٣)',m.buckets.normal)}
-      ${row('أيام جيدة (٤–٥)',m.buckets.good)}
+      ${row('أيام صعبة (١–٢)',1,m.buckets.hard)}
+      ${row('أيام عادية (٣)',3,m.buckets.normal)}
+      ${row('أيام جيدة (٤–٥)',5,m.buckets.good)}
     </ul><p class="insight-note">وصفي لا سببي: يصف ما تزامن مع المزاج، ولا يقول إن المزاج سببه.</p>`);
   },
   patternPairs(p) {
@@ -10087,6 +10257,7 @@ const Events = {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) ItemHistory.refresh(); });
     this.on('click', '#fabBtn, [data-ui-quick-add]', e => UI.openEditor(null, e.target.closest('button')));
     document.addEventListener('keydown', e => UI.weeklyReviewKeys(e), true);
+    document.addEventListener('keydown', e => UI.moodKeys(e), true);
     document.addEventListener('keydown', e => UI.linkedSessionKeys(e), true);
     document.addEventListener('keydown', e => UI.packsKeys(e), true);
     document.addEventListener('keydown', e => UI.settingsKeys(e), true);
@@ -10383,6 +10554,10 @@ const Events = {
     this.on('click', '#detailIcs', () => { const h = Habits.getById(State.detailHabitId); if (h && Ics.download(h)) UI.toast('حمّلنا ملف التقويم. افتحه لتضيف التذكير للتقويم', 'success'); });
     this.on('click', '#installRow', () => Install.prompt());
     this.on('click', '[data-mood]', function () { UI.setMood(Number(this.dataset.mood)); });
+    this.on('click', '[data-open-mood]', function () { UI.openMood(this); });
+    this.on('click', '[data-mood-pick]', function () { UI.pickMood(Number(this.dataset.moodPick)); });
+    this.on('click', '[data-mood-day]', function () { UI.pickMoodDay(this.dataset.moodDay); });
+    this.on('click', '#moodSave', function () { UI.saveMoodDay(); });
     this.on('click', '#openWeeklyReview', function () { UI.openWeeklyReview(this); });
     this.on('input', '#responseBody .review-input', function () { UI.saveReview(this); });
     this.on('click', '#detailPause', () => { if (State.detailHabitId) UI.togglePause(State.detailHabitId); });

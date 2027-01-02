@@ -890,13 +890,13 @@
     // Every bucket is named, including one with no recorded days: a missing row
     // reads as if the bucket did not exist, and a percentage there would be a
     // number with no days behind it.
-    const row=(label,b)=>b.days===0
-      ? `<li data-mood-empty="true"><span>${label}</span><small>لا أيام مسجّلة بهذا المزاج</small></li>`
-      : `<li><span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}٪</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`;
+    const row=(label,lvl,b)=>b.days===0
+      ? `<li data-mood-empty="true"><span><span class="mood-tally-face">${moodFaceSvg(lvl)}</span>${label}</span><small>لا أيام مسجّلة بهذا المزاج</small></li>`
+      : `<li><span><span class="mood-tally-face">${moodFaceSvg(lvl)}</span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}٪</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`;
     return this.patternBlock('mood','المزاج والإنجاز',`<ul class="pattern-list">
-      ${row('أيام صعبة (١–٢)',m.buckets.hard)}
-      ${row('أيام عادية (٣)',m.buckets.normal)}
-      ${row('أيام جيدة (٤–٥)',m.buckets.good)}
+      ${row('أيام صعبة (١–٢)',1,m.buckets.hard)}
+      ${row('أيام عادية (٣)',3,m.buckets.normal)}
+      ${row('أيام جيدة (٤–٥)',5,m.buckets.good)}
     </ul><p class="insight-note">وصفي لا سببي: يصف ما تزامن مع المزاج، ولا يقول إن المزاج سببه.</p>`);
   },
   patternPairs(p) {
