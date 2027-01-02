@@ -1,5 +1,7 @@
 // Rehearse exact 1.0.24 -> exact-serving 1.0.22 -> exact 1.0.23 on a private HTTP server.
 const {chromium,firefox} = require('playwright');
+const openFor=async(p,sel)=>{await p.evaluate(s=>{const el=document.querySelector(s);if(!el)return;const pg=el.closest('.settings-page');if(pg){if(pg.hidden&&window.HabitsApp.UI.openSettingsPage)window.HabitsApp.UI.openSettingsPage(pg.dataset.settingsPage,false);return;}const d=el.closest('details');if(d&&!d.open)d.open=true;},sel);};
+const closeSettingsSheet=async p=>{for(let i=0;i<3;i++){if(!await p.locator('#settingsOverlay.active').count())break;await p.keyboard.press('Escape');await p.waitForTimeout(120);}await p.locator('#settingsOverlay').waitFor({state:'hidden'});};
 const assert=require('node:assert/strict'), fs=require('node:fs'), cp=require('node:child_process'), http=require('node:http'), path=require('node:path');
 const repo=process.env.HABITS_REPO||process.cwd();
 const {build:active,version:activeVersion}=require('../_pins/runtime-1.0.36-paper.json'), {build:prior}=require('./runtime-1.0.22.json');
@@ -33,10 +35,10 @@ async function run(engine,name){
   const boot=async(target,version)=>{await p.waitForFunction(x=>window.__booted&&window.APP_BUILD===x,target);await ctrl(target);assert.equal(await p.evaluate(()=>APP_VERSION),version);};
   const canonical=['06:30','12:45','21:00'], unsorted=['21:00','06:30','12:45'];
   const state=()=>p.evaluate(()=>HabitsApp.ReleaseData.snapshot());
-  const haptic=()=>p.locator('#hapticToggle').evaluate(n=>n.classList.contains('on'));
+  const haptic=async()=>{await openFor(p,'#hapticToggle');return p.locator('#hapticToggle').evaluate(n=>n.classList.contains('on'));};
   const prefsOnDisk=()=>p.evaluate(prefs=>JSON.parse(localStorage.getItem(prefs)),prefs);
   const choiceOnDisk=()=>p.evaluate(choice=>localStorage.getItem(choice),choice);
-  const confirmHaptic=async value=>{await p.locator('#settingsBtn').click();assert.equal(await haptic(),value);await p.keyboard.press('Escape');await p.locator('#settingsOverlay').waitFor({state:'hidden'});};
+  const confirmHaptic=async value=>{await p.locator('#settingsBtn').click();assert.equal(await haptic(),value);await closeSettingsSheet(p);};
   const garden=()=>p.locator('.nav-item[data-view="garden"]').click();
   const switchTo=async oldBuild=>{rollback=oldBuild;const target=oldBuild?prior:active;await p.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});await ctrl(target);await p.reload();await boot(target,oldBuild?'1.0.22':activeVersion);};
 
@@ -62,7 +64,7 @@ async function run(engine,name){
    assert.equal(JSON.parse(after[sync]).key,key);
    if(strict){const habit=JSON.parse(after[local]).habits.find(x=>x.id===preserved.id);
      for(const field of Object.keys(preserved))assert.deepEqual(habit[field],field==='reminders'?canonical:preserved[field],field);}
-   await p.locator('#settingsBtn').click();assert.equal(await haptic(),savedHaptic);await p.keyboard.press('Escape');await p.locator('#settingsOverlay').waitFor({state:'hidden'});
+   await p.locator('#settingsBtn').click();assert.equal(await haptic(),savedHaptic);await closeSettingsSheet(p);
   };
   await p.goto(url+'fixture.html');await p.evaluate(({local,sync,fixture,key})=>{localStorage.setItem(local,JSON.stringify(fixture));localStorage.setItem(sync,JSON.stringify({key}));},{local,sync,fixture,key});
   await p.goto(url);await boot(active,activeVersion);
@@ -72,15 +74,15 @@ async function run(engine,name){
   }
   await p.locator('#editorSave').click();await p.waitForFunction(({local,id})=>JSON.parse(localStorage.getItem(local)).habits.find(h=>h.id===id).reminders.length===3,{local,id:preserved.id});
   assert.deepEqual(await raw(),canonical);const baseline=await kept();
-  await garden();await p.locator('#settingsBtn').click();assert.equal(await haptic(),true);await p.locator('#hapticToggle').click();assert.equal(await haptic(),false);
-  await p.keyboard.press('Escape');await p.locator('#settingsOverlay').waitFor({state:'hidden'});
+  await garden();await p.locator('#settingsBtn').click();assert.equal(await haptic(),true);await (await openFor(p,'#hapticToggle'),p.locator('#hapticToggle')).click();assert.equal(await haptic(),false);
+  await closeSettingsSheet(p);
   const savedPreference=await choiceOnDisk();assert.equal(JSON.parse(savedPreference).value,false);
   assert.equal(await p.evaluate(local=>JSON.parse(localStorage.getItem(local)).settings.haptic,local),true);
   const snapshot=await state();assert.equal(snapshot.core.settings.haptic,false);
   await switchTo(true);await lockedView(true);assert.equal(await choiceOnDisk(),savedPreference);
   // Real unrelated old-client preference edit; the genuine old save path is retained between versions.
   const coreBeforeTheme=await coreRows();
-  await p.locator('#settingsBtn').click();await p.locator('.theme-option[data-theme="light"]').click();await p.keyboard.press('Escape');
+  await p.locator('#settingsBtn').click();await p.locator('.theme-option[data-theme="light"]').click();await closeSettingsSheet(p);
   await p.evaluate(()=>HabitsApp.Storage.saveNow());
   assert.equal((await prefsOnDisk()).theme,'light');
   assert.deepEqual(await coreRows(),coreBeforeTheme);

@@ -4,6 +4,7 @@
 // preview, restore, figures back, the whole newer payload kept, put-back
 // reachable, removal explicit, and nothing restored silently.
 const {chromium, firefox} = require('playwright');
+const openFor=async(p,sel)=>{await p.evaluate(s=>{const el=document.querySelector(s);if(!el)return;const pg=el.closest('.settings-page');if(pg){if(pg.hidden&&window.HabitsApp.UI.openSettingsPage)window.HabitsApp.UI.openSettingsPage(pg.dataset.settingsPage,false);return;}const d=el.closest('details');if(d&&!d.open)d.open=true;},sel);};
 const server = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -67,7 +68,7 @@ async function exportText(z) {
   await z.locator('#settingsBtn').click();
   await z.waitForTimeout(150);
   await z.evaluate(() => {const d = document.getElementById('settingsBackup'); if (d) d.open = true;});
-  const [dl] = await Promise.all([z.waitForEvent('download', {timeout: 15000}), z.locator('#exportRow').click()]);
+  const [dl] = await Promise.all([z.waitForEvent('download', {timeout: 15000}), (await openFor(z,'#exportRow'),z.locator('#exportRow')).click()]);
   const text = fs.readFileSync(await dl.path(), 'utf8');
   await z.locator('#settingsClose').click();
   await z.waitForTimeout(900);

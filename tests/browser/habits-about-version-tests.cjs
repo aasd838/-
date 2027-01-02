@@ -7,6 +7,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const {chromium, firefox} = require('playwright');
+const openFor=async(p,sel)=>{await p.evaluate(s=>{const el=document.querySelector(s);if(!el)return;const pg=el.closest('.settings-page');if(pg){if(pg.hidden&&window.HabitsApp.UI.openSettingsPage)window.HabitsApp.UI.openSettingsPage(pg.dataset.settingsPage,false);return;}const d=el.closest('details');if(d&&!d.open)d.open=true;},sel);};
 const before = require('./runtime-1.0.24.json');
 const after = require('../_pins/runtime-1.0.36-paper.json');
 const repo = process.env.HABITS_REPO || path.resolve(__dirname, '../..');
@@ -68,9 +69,7 @@ async function browserTest(name, engine) {
   const about = async (p, pins, text, screenshot) => {
     await p.waitForFunction(build=>window.__booted && window.APP_BUILD===build,pins.build);
     await p.locator('#settingsBtn').click();
-    const advanced = p.locator('#settingsAdvanced');
-    if (!await advanced.evaluate(n=>n.open)) await advanced.locator('summary').click();
-    const label = p.locator('#aboutBuild');
+    const label = (await openFor(p,'#aboutBuild'),p.locator('#aboutBuild'));
     await label.waitFor({state:'visible'});
     await label.scrollIntoViewIfNeeded();
     assert.ok((await label.textContent()).startsWith(text),`About shows the build version: ${await label.textContent()}`);
@@ -127,7 +126,7 @@ async function browserTest(name, engine) {
     await update(p);
     await active(p,after.build);
     assert.equal(await p.evaluate(()=>window.__aboutSameDocument),marker);
-    assert.equal(await p.locator('#aboutBuild').textContent(),'1.0.20','old open document must not silently relabel itself');
+    assert.equal(await (await openFor(p,'#aboutBuild'),p.locator('#aboutBuild')).textContent(),'1.0.20','old open document must not silently relabel itself');
     phase='offline';
     assert.equal(await fetchDigest(p,`${before.build}-version.js`),before.sha256[`${before.build}-version.js`]);
     await context.close(); context=null;

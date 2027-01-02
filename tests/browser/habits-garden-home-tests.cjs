@@ -1,5 +1,6 @@
 'use strict';
 const {chromium,firefox}=require('playwright');
+const openFor=async(p,sel)=>{await p.evaluate(s=>{const el=document.querySelector(s);if(!el)return;const pg=el.closest('.settings-page');if(pg){if(pg.hidden&&window.HabitsApp.UI.openSettingsPage)window.HabitsApp.UI.openSettingsPage(pg.dataset.settingsPage,false);return;}const d=el.closest('details');if(d&&!d.open)d.open=true;},sel);};
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..');
 const {build}=require(path.join(repo,'tests/_pins/runtime-1.0.36-paper.json'));
@@ -190,8 +191,8 @@ async function run(engine,label){
    await riskB.locator('#settingsBtn').click();
    const durable=await exact(riskA),readIds=()=>riskA.evaluate(()=>({ordinary:[...HabitsApp.Notifications._timers],risk:[...HabitsApp.Notifications._riskTimers]}));
    const armed=await readIds();assert.equal(armed.risk.length,initial?7:0);
-   assert.equal(await riskB.locator('#riskToggle').evaluate(n=>n.classList.contains('on')),initial);
-   await riskB.locator('#riskToggle').click();
+   assert.equal(await (await openFor(riskB,'#riskToggle'),riskB.locator('#riskToggle')).evaluate(n=>n.classList.contains('on')),initial);
+   await (await openFor(riskB,'#riskToggle'),riskB.locator('#riskToggle')).click();
    const changed=await riskB.evaluate(k=>localStorage.getItem(k),riskField);
    assert.equal(JSON.parse(changed).value,!initial);
    await riskA.waitForFunction(raw=>window.riskEvent?.raw===raw&&window.riskEvent.trusted,changed,{polling:20});
@@ -203,7 +204,7 @@ async function run(engine,label){
    if(mode==='armed callback with missed event')assert.deepEqual((await readIds()).risk,armed.risk);
    if(mode==='storage enable') {
     assert.equal((await readIds()).risk.length,7);
-    await riskB.locator('#hapticToggle').click();
+    await (await openFor(riskB,'#hapticToggle'),riskB.locator('#hapticToggle')).click();
     assert.equal(await riskA.evaluate(k=>JSON.parse(localStorage.getItem(k)).value,hapticField),false);
    }
    if(mode==='focus enable with missed event'){

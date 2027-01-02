@@ -1,4 +1,5 @@
 const {chromium}=require('playwright');const server=require('node:http');const fs=require('node:fs');const cp=require('node:child_process');const path=require('node:path');
+const openFor=async(p,sel)=>{await p.evaluate(s=>{const el=document.querySelector(s);if(!el)return;const pg=el.closest('.settings-page');if(pg){if(pg.hidden&&window.HabitsApp.UI.openSettingsPage)window.HabitsApp.UI.openSettingsPage(pg.dataset.settingsPage,false);return;}const d=el.closest('details');if(d&&!d.open)d.open=true;},sel);};
 const repo='/workspace/habits4';const base='e14e155c4f27effe8a20af17872e22441407167e';const r2='release-d287d7acf35afdebf6cc';
 const oldPaths=cp.execFileSync('git',['-C',repo,'ls-tree','-r','--name-only',base],{encoding:'utf8'}).trim().split('\n');
 const old=Object.fromEntries(['index.html','sw.js',...oldPaths.filter(f=>f.startsWith(`${r2}-`))].map(f=>[f,cp.execFileSync('git',['-C',repo,'show',`${base}:${f}`])]));
@@ -12,7 +13,7 @@ await z.locator('#settingsBtn').click();await z.waitForTimeout(300);
 const has=await z.evaluate(()=>({importFile:!!document.getElementById('importFile'),backup:!!document.getElementById('settingsBackup'),d:document.getElementById('settingsBackup')?.open}));
 console.log('settings',JSON.stringify(has));
 await z.evaluate(()=>{const d=document.getElementById('settingsBackup');if(d)d.open=true;});
-await z.locator('#importFile').setInputFiles(path.join(repo,'tests','fixtures','backup-1.0.30-synthetic.json'));
+await (await openFor(z,'#importFile'),z.locator('#importFile')).setInputFiles(path.join(repo,'tests','fixtures','backup-1.0.30-synthetic.json'));
 await z.waitForTimeout(2500);
 console.log('after',await z.evaluate(()=>({preview:!!document.querySelector('#p6DataPreview'),open:document.querySelector('#p6DataPreview')?.open,apply:!!document.getElementById('p6Apply'),toast:[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' | ')})));
 await b.close();site.close();})();

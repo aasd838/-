@@ -1,5 +1,7 @@
 'use strict';
 const {chromium,firefox}=require('playwright');
+const openFor=async(p,sel)=>{await p.evaluate(s=>{const el=document.querySelector(s);if(!el)return;const pg=el.closest('.settings-page');if(pg){if(pg.hidden&&window.HabitsApp.UI.openSettingsPage)window.HabitsApp.UI.openSettingsPage(pg.dataset.settingsPage,false);return;}const d=el.closest('details');if(d&&!d.open)d.open=true;},sel);};
+const closeSettingsSheet=async p=>{for(let i=0;i<3;i++){if(!await p.locator('#settingsOverlay.active').count())break;await p.keyboard.press('Escape');await p.waitForTimeout(120);}await p.locator('#settingsOverlay').waitFor({state:'hidden'});};
 const assert=require('node:assert/strict'), fs=require('node:fs'), http=require('node:http'), path=require('node:path');
 const {createHash,randomUUID}=require('node:crypto');
 const {execFileSync,spawn}=require('node:child_process');
@@ -344,7 +346,7 @@ async function run(engine,label){
   assert.deepEqual(closeTrace.ops,[]);assert.equal(closeTrace.raw,prefChange);assert.equal(await exact(b),prefChange);
   console.log(`${label} PASS untouched stale Garden with prefs-only divergence blocks Home, records ZERO storage writes on ${headless?'simulated hide/return':'trusted native hide/return'} and actual close, and preserves exact core/four journals/all preference sources; operations ${JSON.stringify(closeTrace.ops)}`);
   a=await make();await a.goto(url);await boot(a);
-  await a.locator('#settingsBtn').click();assert.equal(await a.locator('#hapticToggle').evaluate(n=>n.classList.contains('on')),!initialPrefs.haptic);await a.keyboard.press('Escape');
+  await a.locator('#settingsBtn').click();assert.equal(await (await openFor(a,'#hapticToggle'),a.locator('#hapticToggle')).evaluate(n=>n.classList.contains('on')),!initialPrefs.haptic);await closeSettingsSheet(a);
 
   // B's actual Settings path runs while A's real editor save is queued in Garden.
   await b.reload();await boot(b);await view(b);await a.bringToFront();
@@ -396,7 +398,7 @@ async function run(engine,label){
   assert.deepEqual((await a.evaluate(()=>traceGarden.ops)),[['setItem',key]]);
   await a.reload();await boot(a);
   assert.equal(await a.evaluate(()=>HabitsApp.State.habits[0].name),'تعديل محلي بقي مع التفضيلات الجديدة');
-  await a.locator('#settingsBtn').click();assert.equal(await a.locator('#soundToggle').evaluate(n=>n.classList.contains('on')),sound);await a.keyboard.press('Escape');
+  await a.locator('#settingsBtn').click();assert.equal(await (await openFor(a,'#soundToggle'),a.locator('#soundToggle')).evaluate(n=>n.classList.contains('on')),sound);await closeSettingsSheet(a);
   assert.deepEqual(await exact(b),nowExact);
   console.log(`${label} PASS queued actual rename in A survives B's actual preference-only edit, ${headless?'simulated hide':'trusted native hide'} and actual reload; pending trace shows exactly one core write with the renamed habit and live preference copy and no journal changes`);
 
