@@ -55,13 +55,17 @@
     </div>
     <details id="frequencyDisclosure" class="modal-advanced editor-primary-row">
       <summary><span>التكرار</span><span id="editorFrequencySummary" class="editor-row-value"></span></summary>
-    <div class="modal-section ui-frequency-section">
-      <div class="segmented" id="scheduleSegmented" tabindex="-1" role="group" aria-label="طريقة التكرار">
+    <div class="modal-section editor-style-row">
+      <button type="button" class="editor-style-toggle" id="styleToggle" aria-expanded="false" aria-controls="stylePicker">تغيير نمط التكرار</button>
+      <span id="editorFrequencyDetail" class="editor-row-value"></span>
+      <div class="segmented" id="stylePicker" hidden tabindex="-1" role="group" aria-label="طريقة التكرار">
+        <div id="scheduleSegmented" style="display:contents">
         <button type="button" class="segmented-btn active" data-type="daily">يومية</button>
         <button type="button" class="segmented-btn" data-type="weekly">أيام محددة</button>
         <button type="button" class="segmented-btn" data-type="frequency">مرات بالأسبوع</button>
         <button type="button" class="segmented-btn" data-type="interval">كل عدة أيام</button>
         <button type="button" class="segmented-btn" data-type="monthdays">أيام الشهر</button>
+        </div>
       </div>
     </div>
     <div class="modal-section" id="intervalOptions" style="display:none">

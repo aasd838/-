@@ -5192,7 +5192,8 @@ const UI = {
     const prominentMini=habit.hType==='normal' && Boolean(mini);
     const miniAdvice=CONNECT_OPT_IN && mini && Connect.lowMood() && !this.flexRisk(habit) && !Habits.isDoneOn(habit,DateUtils.todayStr()) ? '<p class="connected-advice">مزاجك منخفض اليوم. جرّب نسخة الدقيقتين إذا كانت تناسبك.</p>' : '';
     const completedToday = Habits.isCompletedToday(habit);
-    const firstReminder = Habits.orderedSavedReminders(habit)[0];
+    const savedReminder = Habits.orderedSavedReminders(habit)[0];
+    const firstReminder = savedReminder ? (arabicTimeLabel(savedReminder) || savedReminder) : '';
     const typeIcon=VI_ICONS[({normal:'book',quant:'drop',negative:'wave',window:'clock'})[habit.hType]] || VI_ICONS.leaf;
     const todayKey=DateUtils.todayStr();
     const todayState=Habits.dayState(habit,todayKey);
@@ -6189,7 +6190,9 @@ const UI = {
     const schedule={daily:'كل يوم',weekly:dayList.length===7?'كل يوم':dayList.length?`${dayList.length} أيام في الأسبوع`:'لم تُحدّد الأيام',
       frequency:`${uiCount(d.frequency,'time')} أسبوعياً`,interval:`كل ${uiCount(d.intervalDays,'day',true)}`,
       monthdays:d.monthDays.length?`${d.monthDays.length} من أيام الشهر`:'لم تُحدّد الأيام'};
-    this.el('editorFrequencySummary').textContent=schedule[d.scheduleType] || '';
+    const styleName={daily:'يومية',weekly:'أيام محددة',frequency:'مرات بالأسبوع',interval:'كل عدة أيام',monthdays:'أيام الشهر'};
+    this.el('editorFrequencySummary').textContent=styleName[d.scheduleType] || '';
+    { const det=this.el('editorFrequencyDetail'); if(det) det.textContent=schedule[d.scheduleType] || ''; }
     const items=String(d.itemsText || '').split('\n').filter(v=>v.trim()).length;
     this.el('editorItemsSummary').textContent=items?`${arabicDigits(items)} بنود`:'لا بنود';
     const afterHabit=d.after?Habits.getById(d.after):null;
@@ -9984,7 +9987,12 @@ const Events = {
     this.on('click', '#colorGrid .color-swatch', (e) => { State.formDraft.color = e.target.dataset.color; UI.renderEditor(); });
     this.on('input', '#energyInput,#triggerInput,#alternativeInput,#taperInput,#rampInput,#windowFrom,#windowTo,#checklistInput,#windowReminder', () => UI.collectEditorFields());
     this.on('click', '#habitTypeSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.hType = e.target.dataset.htype; UI.renderEditor(); });
-    this.on('click', '#scheduleSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.scheduleType = e.target.dataset.type; UI.renderEditor(); });
+    this.on('click', '#styleToggle', () => {
+      const picker=UI.el('stylePicker'), btn=UI.el('styleToggle'); if(!picker||!btn) return;
+      const open=picker.hidden; picker.hidden=!open; btn.setAttribute('aria-expanded', String(open));
+      if (open) { const active=picker.querySelector('.segmented-btn.active'); if(active) active.focus({preventScroll:true}); }
+    });
+    this.on('click', '#scheduleSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.scheduleType = e.target.dataset.type; const picker=UI.el('stylePicker'); if(picker){picker.hidden=true; const t=UI.el('styleToggle'); if(t) t.setAttribute('aria-expanded','false');} UI.renderEditor(); });
     this.on('click', '#weekdayGrid .weekday-btn', (e) => {
       const btn = e.target.closest('.weekday-btn'); if (!btn) return;
       const day = parseInt(btn.dataset.day, 10); if (!Number.isInteger(day)) return;

@@ -49,7 +49,7 @@ test('Home card fragment renders the same heading, reminder and day-grid hooks',
   const result=evalIn(`(function(){${card}}).call(view)`,ctx);
   assert.match(result,/data-vi-type="normal" data-habit-id="synthetic"/);
   assert.match(result,/data-action="open-detail"[^>]+aria-label="تفاصيل قراءة"/);
-  assert.match(result,/<bdi class="vi-time">07:00<\/bdi>/);
+  assert.match(result,/<bdi class="vi-time">٧:٠٠ ص<\/bdi>/);
   // The day grid also carries the row's open-detail hooks, so the class list is
   // followed by attributes before the content. Assert the class and the days
   // content separately rather than pinning the attribute order.

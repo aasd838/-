@@ -145,7 +145,7 @@ async function run(engine,label){
       await p.locator('#detailEdit').click();
       await p.waitForTimeout(800);
       await p.evaluate(()=>{const d=document.getElementById('frequencyDisclosure');if(d)d.open=true;});
-      await p.locator('#scheduleSegmented .segmented-btn[data-type="weekly"]').click();
+      await p.locator('#styleToggle').click();await p.locator('#scheduleSegmented .segmented-btn[data-type="weekly"]').click();
       await p.waitForTimeout(250);
       await p.locator('#weekdayGrid .weekday-btn[data-day="1"]').click();
       await p.locator('#weekdayGrid .weekday-btn[data-day="4"]').click();

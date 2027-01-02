@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-4dd8d54ab92ee4b74b73">
+<html lang="ar" dir="rtl" data-release-build="release-ce3095056bd4822b2c67">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء عادات ثابتة">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-4dd8d54ab92ee4b74b73-manifest.webmanifest">
-<link rel="icon" href="release-4dd8d54ab92ee4b74b73-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-4dd8d54ab92ee4b74b73-icon-180.png">
-<link rel="stylesheet" href="release-4dd8d54ab92ee4b74b73-styles.css">
+<link rel="manifest" href="release-ce3095056bd4822b2c67-manifest.webmanifest">
+<link rel="icon" href="release-ce3095056bd4822b2c67-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-ce3095056bd4822b2c67-icon-180.png">
+<link rel="stylesheet" href="release-ce3095056bd4822b2c67-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -183,13 +183,17 @@
     </div>
     <details id="frequencyDisclosure" class="modal-advanced editor-primary-row">
       <summary><span>التكرار</span><span id="editorFrequencySummary" class="editor-row-value"></span></summary>
-    <div class="modal-section ui-frequency-section">
-      <div class="segmented" id="scheduleSegmented" tabindex="-1" role="group" aria-label="طريقة التكرار">
+    <div class="modal-section editor-style-row">
+      <button type="button" class="editor-style-toggle" id="styleToggle" aria-expanded="false" aria-controls="stylePicker">تغيير نمط التكرار</button>
+      <span id="editorFrequencyDetail" class="editor-row-value"></span>
+      <div class="segmented" id="stylePicker" hidden tabindex="-1" role="group" aria-label="طريقة التكرار">
+        <div id="scheduleSegmented" style="display:contents">
         <button type="button" class="segmented-btn active" data-type="daily">يومية</button>
         <button type="button" class="segmented-btn" data-type="weekly">أيام محددة</button>
         <button type="button" class="segmented-btn" data-type="frequency">مرات بالأسبوع</button>
         <button type="button" class="segmented-btn" data-type="interval">كل عدة أيام</button>
         <button type="button" class="segmented-btn" data-type="monthdays">أيام الشهر</button>
+        </div>
       </div>
     </div>
     <div class="modal-section" id="intervalOptions" style="display:none">
@@ -688,12 +692,12 @@
     </section>
   </div>
 </dialog>
-<script src="release-4dd8d54ab92ee4b74b73-phase1.js"></script>
-<script src="release-4dd8d54ab92ee4b74b73-sync-client.js"></script>
-<script src="release-4dd8d54ab92ee4b74b73-app.js"></script>
-<script src="release-4dd8d54ab92ee4b74b73-qr.js"></script>
-<script src="release-4dd8d54ab92ee4b74b73-version.js"></script>
-<script src="release-4dd8d54ab92ee4b74b73-push.js"></script>
-<script src="release-4dd8d54ab92ee4b74b73-boot.js"></script>
+<script src="release-ce3095056bd4822b2c67-phase1.js"></script>
+<script src="release-ce3095056bd4822b2c67-sync-client.js"></script>
+<script src="release-ce3095056bd4822b2c67-app.js"></script>
+<script src="release-ce3095056bd4822b2c67-qr.js"></script>
+<script src="release-ce3095056bd4822b2c67-version.js"></script>
+<script src="release-ce3095056bd4822b2c67-push.js"></script>
+<script src="release-ce3095056bd4822b2c67-boot.js"></script>
 </body>
 </html>
