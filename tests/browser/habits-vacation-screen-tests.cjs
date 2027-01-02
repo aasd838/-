@@ -131,6 +131,35 @@ async function run(engine,label){
   ok('L1 the total follows the ended date',endedCard.total===1&&endedCard.day===1,JSON.stringify(endedCard));
   ok('L2 the End action is gone and the card says it finished',endedCard.endBtn===0&&endedCard.extBtn===0&&endedCard.note.length>0,JSON.stringify(endedCard));
 
+  // M. إلغاء فترة قادمة: الصف يحتفظ بالمدى المخطط ويقول «ملغاة»
+  const cancelled=await p.evaluate(()=>{
+    const today=window.HabitsApp.DateUtils.todayStr();
+    const shift=(d,n)=>window.HabitsApp.Flex.shift(d,n);
+    const id='pc1';
+    const f=JSON.parse(localStorage.getItem('habitsProductionV2.flex'));
+    f.periods.push({id,kind:'vacation',start:shift(today,2),effective:shift(today,2),end:shift(today,4),scope:'all',habits:[]});
+    localStorage.setItem('habitsProductionV2.flex',JSON.stringify(f));
+    window.HabitsApp.UI.render();window.HabitsApp.UI.paintFlexVacation();
+    const btn=document.querySelector('[data-period-row="pc1"] [data-flex="end-vacation"]');
+    const hadCancel=!!btn;
+    if(btn) btn.click();
+    return {hadCancel,start:shift(today,2),end:shift(today,4),today};
+  });
+  await p.waitForTimeout(400);
+  const cancelledRow=await p.evaluate(()=>{
+    const row=document.querySelector('[data-period-row="pc1"]');
+    return {text:row?row.textContent.replace(/\s+/g,' ').trim():null,
+      dates:row?row.querySelector('.flex-period-dates').textContent.replace(/\s+/g,' ').trim():null,
+      state:row?row.querySelector('.flex-period-state').textContent.trim():null,
+      feedback:(document.querySelector('#flexVacationFeedback')||{}).textContent.trim(),
+      stored:JSON.parse(localStorage.getItem('habitsProductionV2.flex')).periods.find(x=>x.id==='pc1')};
+  });
+  ok('M1 a future period offers «إلغاء»',cancelled.hadCancel===true,JSON.stringify(cancelled));
+  const wantDates=`${ar(Number(day(2).slice(-2)))} – ${ar(Number(day(4).slice(-2)))} يناير · الكل`;
+  ok('M2 the cancelled row keeps the planned range, not the cancellation date',cancelledRow.dates===wantDates,`${cancelledRow.dates} vs ${wantDates}`);
+  ok('M3 the row reads «ملغاة» and the notice says the period was cancelled',cancelledRow.state==='ملغاة'&&cancelledRow.feedback==='أُلغيت الفترة.',JSON.stringify({state:cancelledRow.state,feedback:cancelledRow.feedback}));
+  ok('M4 the stored period keeps its planned end and records the cancellation',cancelledRow.stored.end===cancelled.end&&cancelledRow.stored.ended===cancelled.today,JSON.stringify(cancelledRow.stored));
+
   // I. الإعدادات: المفتاح انتقل إليها ويحفظ القيمة
   const morning=await p.evaluate(()=>{
     HabitsApp.UI.openSettings();HabitsApp.UI.openSettingsPage('reminders',false);

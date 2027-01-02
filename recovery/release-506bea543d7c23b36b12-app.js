@@ -6072,12 +6072,14 @@ const UI = {
     const active = this.flexIsActive(p, today);
     const cancelled = !!p.ended && p.ended < p.effective;
     const state = cancelled ? 'ملغاة' : active ? 'شغالة' : (p.start > today ? 'قادمة' : 'خلصت');
-    const end = p.ended || p.end;
+    // الملغاة تحتفظ بمداها المخطط؛ الإنهاء المبكر وحده هو ما يعرض تاريخ التوقف
+    const shownStart = cancelled ? p.start : p.effective;
+    const end = cancelled ? p.end : (p.ended || p.end);
     const n = (p.habits || []).length;
     const scope = p.scope === 'all' ? 'الكل' : `${arDigits(n)} ${n === 1 ? 'عادة' : n === 2 ? 'عادتان' : 'عادات'}`;
     return `<div class="flex-period-row" data-period-row="${escapeAttr(p.id)}" data-state="${state}">
       <span class="flex-kind-badge ${p.kind === 'sick' ? 'sick' : 'vacation'}">${p.kind === 'sick' ? 'مرض' : 'إجازة'}</span>
-      <span class="flex-period-dates"><bdi>${arDigits(DateUtils.parse(p.effective).getDate())}</bdi> – <bdi>${this.flexShortDay(end)}</bdi> · ${scope}</span>
+      <span class="flex-period-dates"><bdi>${arDigits(DateUtils.parse(shownStart).getDate())}</bdi> – <bdi>${this.flexShortDay(end)}</bdi> · ${scope}</span>
       <span class="flex-period-state">${state}</span>
       ${active && !p.ended ? `<button type="button" class="flex-link" data-flex="edit-vacation" data-period="${escapeAttr(p.id)}">تعديل</button>`
         : (!p.ended && p.start > today ? `<button type="button" class="flex-link" data-flex="end-vacation" data-period="${escapeAttr(p.id)}">إلغاء</button>` : '')}
@@ -6130,7 +6132,12 @@ const UI = {
         if (!Flex.recover(h,d,input?.valueAsNumber)) {this.toast('لم يُسجّل. تأكد من الكمية ومن أن مراجعة أمس لا تزال مفتوحة.','info');return;}
         this.render();this.paintFlexMorning();this.el('responseClose').focus();return;
       }
-      case 'end-vacation': if (Flex.endVacation(btn.dataset.period)) {Notifications.scheduleAll();this.render();this.paintFlexVacation();this.flexSetFeedback('خلصت من بكرة.');} return;
+      case 'end-vacation': {
+        const before=Flex.vacationPeriods().find(x=>x.id===btn.dataset.period);
+        const future=!!before && !before.ended && before.start>DateUtils.todayStr();
+        if (Flex.endVacation(btn.dataset.period)) {Notifications.scheduleAll();this.render();this.paintFlexVacation();this.flexSetFeedback(future?'أُلغيت الفترة.':'خلصت من بكرة.');}
+        return;
+      }
       case 'extend-vacation': if (Flex.extendVacation(btn.dataset.period)) {Notifications.scheduleAll();this.render();this.paintFlexVacation();this.flexSetFeedback('اتمدّدت يوم.');} else this.flexSetFeedback(`ما اتمدّدتش: الحد ${arDigits(14)} يوم، أو الفترة خلصت.`); return;
       case 'edit-vacation': {
         const p=Flex.vacationPeriods().find(x=>x.id===btn.dataset.period); if(!p) return;
