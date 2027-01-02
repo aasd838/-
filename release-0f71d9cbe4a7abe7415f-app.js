@@ -31,6 +31,8 @@ const COLORS = [
 const WEEKDAY_LABELS = ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'];
 // ترتيب العرض: الأسبوع عندك يبدأ السبت (القيم هي getDay: الأحد 0 إلى السبت 6)
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
+const arabicDigits = v => String(v).replace(/[0-9]/g, x => '٠١٢٣٤٥٦٧٨٩'[x]);
+const arabicTimeLabel = t => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(t || ''); if (!m) return ''; const h = Number(m[1]); return `${arabicDigits((h % 12) || 12)}:${arabicDigits(m[2])} ${h < 12 ? 'ص' : 'م'}`; };
 // UI-only count forms. Read-only display, not used by scheduling or analytics.
 const UI_COUNTS = {
   day:['يوم','يومان','يومين','أيام','يوماً'], week:['أسبوع','أسبوعان','أسبوعين','أسابيع','أسبوعاً'], habit:['عادة','عادتان','عادتين','عادات','عادةً'],
@@ -54,7 +56,9 @@ function trackGoalUnit(total, unit) {
   return trackGoalUnits[unit]?.[tail >= 3 && tail <= 10 ? 1 : tail >= 11 ? 2 : 0] || unit;
 }
 const VI_ICONS={'leaf': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c-9 0-15 5-15 11 0 3 2 5 5 5 6 0 11-6 10-16ZM4 21l11-11"/></svg>', 'shield': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-5-3-8-6-8-12V5l8-3 8 3v5c0 6-3 9-8 12Z"/><path d="M12 7v9m-4-7 8 5m0-5-8 5"/></svg>', 'strength': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 15 6-5 4 3 8-8m-5 0h5v5M3 20h18"/></svg>', 'book': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1m0-14c3-2 6-2 9-1v14c-3-1-6-1-9 1Zm0 0v14"/></svg>', 'drop': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z"/><path d="M9 16a3 3 0 0 0 3 3"/></svg>', 'wave': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13c3 0 3-4 6-4s3 4 6 4 3-4 6-4h2M2 18c3 0 3-4 6-4s3 4 6 4 3-4 6-4h2"/></svg>', 'clock': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>', 'steps': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h5v-5h5v-5h5V5h2M4 15h1m4-5h1m4-5h1"/></svg>', 'check': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>', 'medal': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="m7 10-3-6h5l3 5m5 1 3-6h-5l-3 5m-2 6 1 1 3-3"/></svg>', 'diamond': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8l4 5-8 10-8-10Zm-4 5h16m-11 0 3 10 3-10m-7-5 1 5m7-5-1 5"/></svg>', 'flame': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg>'};
-const viHabitCount=n=>[null,null,null,'ثلاث عادات','أربع عادات','خمس عادات','ست عادات','سبع عادات','ثماني عادات','تسع عادات','عشر عادات'][n] || uiCount(n,'habit');
+
+const HABIT_TYPE_ICON={normal:'book',quant:'drop',negative:'wave',window:'clock'};
+const habitTypeIcon=habit=>VI_ICONS[HABIT_TYPE_ICON[habit&&habit.hType]]||VI_ICONS.leaf;const viHabitCount=n=>[null,null,null,'ثلاث عادات','أربع عادات','خمس عادات','ست عادات','سبع عادات','ثماني عادات','تسع عادات','عشر عادات'][n] || uiCount(n,'habit');
 const WEEKDAY_FULL = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const MONTHS_SHORT = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
@@ -63,6 +67,7 @@ const State = {
   habits: [],
   editingHabitId: null,
   detailHabitId: null,
+  detailDay: null,
   pendingDayAction: null,
   activeFilter: 'all',
   sortMode: 'streak',
@@ -190,7 +195,7 @@ const DateUtils = {
   isToday(date) { return this.isSameDay(date, new Date()); },
   todayStr() { return this.format(new Date()); },
   startOfDay(date) { return new Date(date.getFullYear(), date.getMonth(), date.getDate()); },
-  formatArabic(date) { return `${WEEKDAY_FULL[date.getDay()]}، ${date.getDate()} ${MONTHS[date.getMonth()]}`; },
+  formatArabic(date) { return `${WEEKDAY_FULL[date.getDay()]}، ${String(date.getDate()).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d])} ${MONTHS[date.getMonth()]}`; },
   greeting() {
     const h = new Date().getHours();
     if (h < 5) return 'ليلة هادئة';
@@ -266,6 +271,91 @@ const DAY_NOTE_MAX = 200;
 const ARCHIVE_CAP = 200;
 // One numeral system on screen: every count the user reads is Arabic-Indic.
 const arDigits = v => String(v).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+
+// «المزاج»: وجه مرسوم لكل مستوى (١–٥)، خط واحد بألوان «ورق».
+// نفس الدالة تُستخدم في الرئيسية وشاشة المزاج وكتلة الأنماط في الإحصائيات.
+const moodFaceSvg = level => {
+  const l = Math.min(5, Math.max(1, Number(level) || 3));
+  const eyes = l === 5
+    ? '<path d="M15.5 21 q4.5 -4.5 9 0"/><path d="M23.5 21 q4.5 -4.5 9 0"/>'
+    : '<circle cx="18" cy="20.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="30" cy="20.5" r="1.7" fill="currentColor" stroke="none"/>';
+  const mouth = {1:'M14.5 34.5 q9.5 -9 19 0',2:'M16 32.5 q8 -5 16 0',3:'M16.5 31.5 h15',4:'M16 29 q8 6 16 0',5:'M14 28 q10 10 20 0'}[l];
+  return `<svg class="mood-face" viewBox="0 0 48 48" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="18"/>${eyes}<path d="${mouth}"/></svg>`;
+};
+// A screen built from many small renderers is swept once after it is drawn, so
+// a count that a template forgets to convert cannot stay Latin. Elements that
+// must keep Latin digits (the build number) opt out with data-latin-digits.
+// The paper scale is five steps. Anything a renderer sets between them is
+// snapped to the nearest step, so one screen cannot drift into a dozen sizes.
+const TYPE_STEPS = [11, 13, 16, 22, 44];
+// One sweep over the screen, in two phases: read every computed size first, then
+// write the ones that need snapping. Interleaving the two forced a style
+// recalculation per element and made this the most expensive step of a render.
+const snapType = root => {
+  const host = root || document.body; if (!host || !host.querySelectorAll) return;
+  const els = host.querySelectorAll('body *');
+  const hasKeep = !!host.querySelector('[data-keep-type]');
+  const pending = [];
+  for (const el of els) {
+    const tag = el.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'svg' || tag === 'SVG' || tag === 'PATH') continue;
+    // Already snapped by an earlier sweep: the inline size is !important, so its
+    // computed size cannot have changed since. Re-reading it is pure cost.
+    if (el.style.fontSize) continue;
+    let hasText = false;
+    for (let n = el.firstChild; n; n = n.nextSibling) { if (n.nodeType === 3 && n.textContent.trim()) { hasText = true; break; } }
+    if (!hasText) continue;
+    const size = parseFloat(getComputedStyle(el).fontSize);
+    if (!size) continue;
+    let best = TYPE_STEPS[0];
+    for (const step of TYPE_STEPS) if (Math.abs(step - size) < Math.abs(best - size)) best = step;
+    if (Math.abs(best - size) > 0.01) pending.push([el, best]);
+  }
+  for (const [el, best] of pending) {
+    if (hasKeep && el.closest('[data-keep-type]')) continue;
+    el.style.setProperty('font-size', best + 'px', 'important');
+  }
+};
+// What the user typed is shown exactly as typed: the numeral rule belongs to the
+// values the app computes, never to a habit name, an item, a journal entry or a
+// day note. Those are recognised two ways - by the container they sit in, and by
+// being exactly one of the user's own strings - so a name like «Z1» keeps its
+// Latin digit on every screen while the figures around it still localise.
+const USER_TEXT_SELECTOR = '[data-user-text],.journal-entry,.day-note,.habit-name,.detail-hero-name,.stat-habit-name,.paper-strength-name,.frozen-row-name,.focus-name';
+const userStrings = () => {
+  const set = new Set();
+  const add = v => { const t = String(v ?? '').trim(); if (t && /[0-9%]/.test(t)) set.add(t); };
+  const habits = (typeof State !== 'undefined' && State.habits) || [];
+  for (const h of habits) {
+    add(h.name); add(h.trigger); add(h.alternative); add(h.identity); add(h.stack);
+    if (h.journals) for (const k in h.journals) add(h.journals[k]);
+    if (Array.isArray(h.items)) for (const it of h.items) add(it && it.name);
+  }
+  const notes = (typeof State !== 'undefined' && State.dayNotes) || {};
+  for (const k in notes) add(notes[k]);
+  return set;
+};
+const localizeDigits = (root, preset) => {
+  const host = root || document.body; if (!host || !host.ownerDocument) return;
+  // One query for "does this screen hold any user text at all" is far cheaper
+  // than an ancestor walk on every text node.
+  const hasUserNodes = !!host.querySelector(USER_TEXT_SELECTOR);
+  const mine = hasUserNodes ? (preset || userStrings()) : null;
+  const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, { acceptNode(n) {
+    if (!/[0-9%]/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
+    const holder = n.parentElement;
+    if (hasUserNodes && holder && holder.closest && holder.closest(USER_TEXT_SELECTOR)) return NodeFilter.FILTER_REJECT;
+    if (mine && mine.size && mine.has(n.nodeValue.trim())) return NodeFilter.FILTER_REJECT;
+    for (let p = holder; p && p !== host.parentElement; p = p.parentElement) {
+      const tag = p.tagName;
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA') return NodeFilter.FILTER_REJECT;
+      if (p.hasAttribute('data-latin-digits')) return NodeFilter.FILTER_REJECT;
+    }
+    return NodeFilter.FILTER_ACCEPT;
+  } });
+  const nodes = []; while (walk.nextNode()) nodes.push(walk.currentNode);
+  nodes.forEach(n => { n.nodeValue = arDigits(n.nodeValue).replace(/%/g, '٪'); });
+};
 const gate1Fields = {normal:['multi','perDay','itemsText'], quant:['target','unit','qMode','timer','ramp'], negative:['trigger','alternative','taper'], window:['windowFrom','windowTo','windowReminder']};
 const QuantitySlice = {
   enabled() { return (BRIDGE_OPT_IN || GATE1_OPT_IN || ACTIVATION_LINK_OPT_IN) && window.APP_BUILD === 'phase1-isolated'; },
@@ -830,9 +920,14 @@ const Connect = {
       const prev=Habits.reminderTimes(h);before=prev.join('، ');value=String(value || '');
       if (h.hType==='window' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) || value===prev[0] || prev.slice(1).includes(value)) return null;
       next=[value,...prev.slice(1)].sort();
-    } else {before='حسب الجدول العادي';value='راحة لمدة 7 أيام';}
+    } else {
+      const weeks=Number(value);
+      if (!Number.isInteger(weeks) || weeks<1 || weeks>8) return null;
+      before='حسب الجدول العادي';value=weeks;
+      var label=`راحة لمدة ${weeks===1?'أسبوع':weeks===2?'أسبوعين':`${weeks} أسابيع`}`;
+    }
     const start=type==='goal'||type==='week'?tomorrow:today;
-    return {type,habit:h.id,before,value,start,...(next?{next}:{}),...(type==='week'?{end:Flex.shift(start,6)}:{})};
+    return {type,habit:h.id,before,value,start,...(next?{next}:{}),...(type==='week'?{end:Flex.shift(start,value*7-1),weeks:value,label}:{})};
   },
   commit(p,now=new Date()) {
     if (!p || !UI.reviewKey().open) return false;
@@ -1378,7 +1473,9 @@ const Storage = {
     reader.readAsText(file);
   },
   // يقبل ملفاً أو عدة ملفات (Habits.csv مع Checkmarks.csv يعطيان النوع والتكرار والأرقام والتاريخ)
-  importLoopDB(files, cb) {
+  // يحلّل ملفات Loop ويحسب النتيجة بدون أي كتابة: يستخدمه «الميزان» قبل الحفظ
+  parseLoopDB(files, cb) {
+    this._loopDupDays = 0;
     files = Array.from(files);
     const read = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res({ name: f.name, text: String(r.result) }); r.onerror = rej; r.readAsText(f); });
     Promise.all(files.map(read)).then(list => {
@@ -1396,27 +1493,36 @@ const Storage = {
         // لا نضيف عادة اسمها موجود عندك (أو مكرر داخل الملف)
         // Loop files can carry a numeric reading too: the same check runs here so
         // an invalid amount never reaches storage through this path either.
-        const loopDropped = this.dropBadReadings(mapped);
+        const loopDropped = ReleaseData.dropBadReadings(mapped);
         const seen = new Set(State.habits.map(h => this._nameKey(h.name)));
         const fresh = mapped.filter(m => { const k = this._nameKey(m.name); if (seen.has(k)) return false; seen.add(k); return true; });
         const skipped = mapped.length - fresh.length;
         if (!fresh.length) { cb(false, 0, 'dup'); return; }
-        if (STABILIZE_OPT_IN) {
-          // Use the same complete backup and transaction as local JSON restore.
-          // Validation and duplicate handling above do not touch the restore point.
-          try {
-            const before=ReleaseData.snapshot(), next=structuredClone(before);
-            next.core.habits=this.dedupeIds(next.core.habits.concat(fresh.map(m => this.normalizeHabit(m))));
-            ReleaseData.apply(before,next);
-          } catch (_) { cb(false,0,'loop-backup'); return; }
-        } else {
-          try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch (e) {}
-          State.habits = this.dedupeIds(State.habits.concat(fresh.map(m => Storage.normalizeHabit(m))));
-          Storage.saveNow();
-        }
-        cb(true, fresh.length, skipped, loopDropped ? `dropped:${loopDropped}` : undefined);
+        cb(true, fresh.length, skipped, loopDropped || 0, fresh, list.map(f => f.name), this._loopDupDays || 0);
+        return;
       } catch (err) { cb(false, 0, 'bad'); }
     }).catch(() => cb(false, 0));
+  },
+  // الكتابة بعد موافقة «الميزان»: نفس النسخة الكاملة والمعاملة المستخدمة في استرجاع JSON
+  importLoopFresh(fresh, cb) {
+    try {
+      if (STABILIZE_OPT_IN) {
+        const before=ReleaseData.snapshot(), next=structuredClone(before);
+        next.core.habits=this.dedupeIds(next.core.habits.concat(fresh.map(m => this.normalizeHabit(m))));
+        ReleaseData.apply(before,next);
+      } else {
+        try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch (e) {}
+        State.habits = this.dedupeIds(State.habits.concat(fresh.map(m => Storage.normalizeHabit(m))));
+        Storage.saveNow();
+      }
+      cb(true, fresh.length);
+    } catch (_) { cb(false, 0, 'loop-backup'); }
+  },
+  importLoopDB(files, cb) {
+    this.parseLoopDB(files, (ok, count, skipped, dropped, fresh) => {
+      if (!ok) { cb(ok, count, skipped); return; }
+      this.importLoopFresh(fresh, (done, n, err) => cb(done, n, err || (skipped || undefined)));
+    });
   },
   _nameKey(name) { return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); },
   // شكل تصدير التطبيق: كائن فيه habits[] كل عادة لها schedule وcompletions، مع exportedAt أو version
@@ -1518,7 +1624,7 @@ const Storage = {
     for (let li = 1; li < lines.length; li++) {
       const r = this._splitCsv(lines[li]); const d = (r[0] || '').trim(); if (!dateRe.test(d)) continue;
       const p = d.split('-'); const key = p[0] + '-' + p[1].padStart(2, '0') + '-' + p[2].padStart(2, '0');
-      cols.forEach(c => { const v = this._loopCell(r[c.i], !!(meta[c.name] && meta[c.name].numeric)); if (v !== null) byName[c.name][key] = v; });
+      cols.forEach(c => { const v = this._loopCell(r[c.i], !!(meta[c.name] && meta[c.name].numeric)); if (v !== null) { if (Object.prototype.hasOwnProperty.call(byName[c.name], key)) this._loopDupDays = (this._loopDupDays || 0) + 1; byName[c.name][key] = v; } });
     }
     return byName;
   },
@@ -1544,6 +1650,7 @@ const Storage = {
         if (!dateRe.test(d)) return;
         const name = (cols[1] || '').trim(); if (!name) return;
         byName[name] = byName[name] || {};
+        if (Object.prototype.hasOwnProperty.call(byName[name], pad(d))) this._loopDupDays = (this._loopDupDays || 0) + 1;
         byName[name][pad(d)] = 'completed';
       });
     }
@@ -3237,6 +3344,8 @@ const TrustedBadges = {
 
 // Phase 6 native data operations are reachable only on the private loopback preview.
 // The relay test uses a synthetic profile pair; this module never loads production Sync.
+const mzNum = v => { const s = String(v ?? '').replace(/[\u0660-\u0669]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))); const n = Number(s); return Number.isFinite(n) ? n : null; };
+const mzDelta = (a, b) => { const x = mzNum(a), y = mzNum(b); if (x === null || y === null || x === y) return ''; const d = y - x; return `<span class="mz-delta${d > 0 ? ' up' : ' down'}">${d > 0 ? '+' : '−'}${arabicDigits(Math.abs(d))}</span>`; };
 const ReleaseData = {
   format:'habits-pro-isolated-backup-1',
   backup:`${DATA_PREFIX}.restoreBackup`, txn:`${DATA_PREFIX}.restorePending`, common:`${DATA_PREFIX}.syncCommon`,
@@ -3474,7 +3583,7 @@ const ReleaseData = {
        const key=prod.keyFrom(input.value);if(!key)throw Error('key');
        if(offered&&prod.value().key&&prod.value().key!==key)throw Error('account');
        prod.setKey(key);
-       if(offered){document.getElementById('releaseIncomingHome')?.remove();UI.openSettings();document.getElementById('settingsBackup').open=true;}
+       if(offered){document.getElementById('releaseIncomingHome')?.remove();UI.openSettings();UI.openSettingsPage('data', false);}
        pane.close();UI.toast('مفتاح المزامنة محفوظ على الجهاز. عاين بيانات السحابة قبل الدمج أو الاستعادة.','success');
       }catch(e){feedback.textContent=prod.message(e.message);}
      });
@@ -3531,6 +3640,51 @@ const ReleaseData = {
     }catch(e){if(e.message==='garden-data'){Garden.reportDataBlock();return;}this.message(e.message==='empty-cloud'?'لا توجد نسخة محفوظة لهذا المفتاح.':window.HabitsReleaseSync.message(e.message));}});
   },
   message(t) {UI.toast(t,'error');},
+  // «الميزان» لمسار Loop: نفس الجدول والزرين، والأرقام محسوبة قبل أي كتابة
+  previewLoop(fresh, skipped, dropped, sourceLabel, mergedDays) {
+    if (!this.dialog) return;
+    const before = this.snapshot();
+    const next = structuredClone(before);
+    next.core.habits = Storage.dedupeIds(next.core.habits.concat(fresh.map(m => Storage.normalizeHabit(m))));
+    const cur = RELEASE_STAGE ? this.stageCounts(before) : this.summary(before);
+    const aft = RELEASE_STAGE ? this.stageCounts(next) : this.summary(next);
+    const rows = [
+      ['عادات', cur.habits, aft.habits],
+      ['تواريخ تسجيل', cur.days, aft.days],
+      ['عادات موجودة مسبقاً بتتخطى', '—', String(skipped || 0)],
+      ['أيام مكررة بتتدمج', '—', String(mergedDays || 0)],
+      ['صفوف ما اتعرفش', '—', String(dropped || 0)]
+    ];
+    this.staged = {mode:'loop', before, candidate:next, conflicts:[], fresh, skipped, dropped, loop:true, localOpener:document.getElementById('importLoopRow')};
+    const table = rows.map(([label, a, b]) => `<tr><th scope="row">${label}</th><td class="mz-now"><bdi>${a}</bdi></td><td class="mz-after"><bdi>${b}</bdi>${mzDelta(a, b)}</td></tr>`).join('');
+    this.dialog.innerHTML = `<h2 id="p6DataTitle">معاينة الاستيراد</h2>`
+      + `<div class="mz-source-card"><span class="mz-source-ico" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><span class="mz-source-copy"><b><bdi dir="ltr" data-user-text>${escapeHtml(sourceLabel || 'Loop')}</bdi></b><span>الاستيراد من Loop بيضيف بس، ما بيحذف شي. بنحفظ نسخة كاملة من بياناتك الحالية قبل الإضافة.</span></span></div>`
+      + `<table class="mizan-table"><thead><tr><th scope="col">الفئة</th><th scope="col">الآن</th><th scope="col">بعد</th></tr></thead><tbody>${table}</tbody></table>`
+      + `<div class="chip-row"><button type="button" class="chip" id="p6Cancel">إلغاء، ما تغيّر شي</button><button type="button" class="chip plan-chip" id="p6Apply">حفظ بعد المعاينة</button></div>`
+      + `<p id="p6DataResult" role="status"></p>`;
+    this.dialog.querySelector('#p6Cancel').addEventListener('click', () => this.dialog.close());
+    this.dialog.querySelector('#p6Apply').addEventListener('click', () => void this.commitLoop());
+    if (!this.dialog.open) this.dialog.showModal();
+  },
+  async commitLoop() {
+    const stage = this.staged;
+    if (!stage?.loop) return;
+    const btn = this.dialog.querySelector('#p6Apply');
+    if (btn) { btn.disabled = true; btn.textContent = 'بنحفظ…'; }
+    Storage.importLoopFresh(stage.fresh, (ok, count, err) => {
+      if (ok) {
+        this.staged = null;
+        this.dialog.close();
+        Notifications.scheduleAll();
+        UI.toast(`تم استيراد ${uiCount(count, 'habit', true)} ✓` + (stage.skipped ? ` (تجاوزنا ${stage.skipped} من العادات الموجودة بالأسماء نفسها)` : ''), 'success');
+        UI.render(); UI.closeSettings();
+      } else {
+        if (btn) { btn.disabled = false; btn.textContent = 'حفظ بعد المعاينة'; }
+        const out = this.dialog.querySelector('#p6DataResult');
+        if (out) out.textContent = 'تعذّر حفظ نسخة التراجع الكاملة. ما اتغيّر شي.';
+      }
+    });
+  },
   stage(mode,incoming,peer) {
     Garden.assertData();
     const before=this.snapshot();
@@ -3574,7 +3728,12 @@ const ReleaseData = {
     const changed=before.core.habits.filter(h=>!candidate.core.habits.some(n=>n.id===h.id)).map(h=>h.name);
     const modified=candidate.core.habits.filter(h=>before.core.habits.some(old=>old.id===h.id && !this.same(old,h))).map(h=>h.name);
     const title=mode==='sync'?'معاينة دمج الحساب':mode==='cloud-read'?'معاينة استعادة السحابة على الجهاز فقط':mode==='rollback'?'معاينة التراجع':(mode==='migration'||mode==='device-migration')?'معاينة ترحيل نسخة أقدم':'معاينة الاستعادة';
-    this.dialog.innerHTML=`<h2 id="p6DataTitle"${localOpener?' tabindex="-1" autofocus':''}>${title}</h2><p>${mode==='sync'?(peer?.mode==='legacy'?'الحفظ بعد التأكيد يفعّل المزامنة الجديدة لهذا المفتاح. لن تتمكن الإصدارات القديمة من الكتابة بالمفتاح نفسه بعد ذلك. سنحتفظ بالبيانات القديمة.':'سنضم الأحداث المختلفة. التعارض يوقف الحفظ ولا تستبدل أي نسخة بصمت.'):(mode==='cloud-read'?'تتم الاستعادة على هذا الجهاز فقط. لن تتغيّر النسخة السحابية، وسنحفظ نسخة من بيانات الجهاز الحالية قبل الاستبدال.':'عند الحفظ سنحتفظ بنسخة كاملة من بياناتك الحالية قبل الاستبدال.')}</p><dl>${Object.keys(labels).map(k=>`<div${RELEASE_STAGE?` data-stage-count="${k}"`:''}><dt>${labels[k]}</dt><dd><bdi>${cur[k]} → ${next[k]}</bdi></dd></div>`).join('')}</dl>${changed.length?`<p>ستخرج من العرض الحالي وتبقى في النسخة الاحتياطية: ${changed.map(escapeHtml).join('، ')}</p>`:''}${modified.length?`<p>عادات لها تغييرات: ${modified.map(escapeHtml).join('، ')}</p>`:''}${(mode==='migration'||mode==='device-migration')?'<p>الملف القديم لا يتضمن السجلات الأربعة. ستبقى النسخ المحلية كما هي.</p>':''}${this.staged.badMinutes?`<p class="insight-note" id="p6BadMinutes">${this.staged.badMinutes===1?'عادة واحدة':'<bdi>'+this.staged.badMinutes+'</bdi> عادات'} فيها مدة مقدرة غير صالحة (يجب أن تكون من ١ إلى ٦٠٠ دقيقة). ستُمسح المدة فقط، وتبقى بقية بيانات العادة، والاستعادة تكمل.</p>`:''}${(this.staged.returned||[]).length?`<p role="alert" id="p6Returned" data-returned="${this.staged.returned.length}">تنبيه: ${this.staged.returned.length===1?'عادة واحدة حُذفت نهائياً بعد هذه النسخة ستعود':'عادات حُذفت نهائياً بعد هذه النسخة ستعود'} إذا تابعت. النسخة التي تستعيدها هي المصدر، والاستعادة قرارك.</p>`:''}${conflicts.length?`<p role="alert" id="p6Conflicts">الدمج موقوف: ${conflicts.length} تعارض. لم تتغيّر أي نسخة.</p><ul>${conflicts.slice(0,8).map(k=>`<li>${escapeHtml(k)}</li>`).join('')}</ul>`:''}<div class="chip-row"><button type="button" class="chip" id="p6Cancel"${localOpener?'':' autofocus'}>إلغاء</button>${conflicts.length?'':'<button type="button" class="chip plan-chip" id="p6Apply">حفظ بعد المعاينة</button>'}</div><p id="p6DataResult" role="status"></p>`;
+    const sourceName = mode==='rollback'?'النسخة الاحتياطية المحلية':(mode==='cloud-read'||mode==='sync')?'السحابة':(mode==='device-migration'||mode==='migration')?'ملف نسخة أقدم':(this.pendingSource||'ملف JSON');
+    const modeText = mode==='sync'?(peer?.mode==='legacy'?'الحفظ بعد التأكيد يفعّل المزامنة الجديدة لهذا المفتاح. لن تتمكن الإصدارات القديمة من الكتابة بالمفتاح نفسه بعد ذلك. سنحتفظ بالبيانات القديمة.':'سنضم الأحداث المختلفة. التعارض يوقف الحفظ ولا تستبدل أي نسخة بصمت.'):(mode==='cloud-read'?'تتم الاستعادة على هذا الجهاز فقط. لن تتغيّر النسخة السحابية، وسنحفظ نسخة من بيانات الجهاز الحالية قبل الاستبدال.':'عند الحفظ سنحتفظ بنسخة كاملة من بياناتك الحالية قبل الاستبدال.');
+    this.pendingSource=null;
+    const sourceIsFile = /\.(json|csv)$/i.test(sourceName) || /[A-Za-z]/.test(sourceName);
+    const sourceHtml = sourceIsFile ? `<bdi dir="ltr" data-user-text>${escapeHtml(sourceName)}</bdi>` : escapeHtml(sourceName);
+    this.dialog.innerHTML=`<h2 id="p6DataTitle"${localOpener?' tabindex="-1" autofocus':''}>${title}</h2><div class="mz-source-card"><span class="mz-source-ico" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><span class="mz-source-copy"><b>${sourceHtml}</b><span>${modeText}</span></span></div><table class="mizan-table"><thead><tr><th scope="col">الفئة</th><th scope="col">الآن</th><th scope="col">بعد</th></tr></thead><tbody>${Object.keys(labels).map(k=>`<tr${RELEASE_STAGE?` data-stage-count="${k}"`:''}><th scope="row">${labels[k]}</th><td class="mz-now"><bdi>${cur[k]}</bdi></td><td class="mz-after"><bdi>${next[k]}</bdi>${mzDelta(cur[k],next[k])}</td></tr>`).join('')}</tbody></table>${changed.length?`<p>ستخرج من العرض الحالي وتبقى في النسخة الاحتياطية: ${changed.map(escapeHtml).join('، ')}</p>`:''}${modified.length?`<p>عادات لها تغييرات: ${modified.map(escapeHtml).join('، ')}</p>`:''}${(mode==='migration'||mode==='device-migration')?'<p>الملف القديم لا يتضمن السجلات الأربعة. ستبقى النسخ المحلية كما هي.</p>':''}${this.staged.badMinutes?`<p class="insight-note" id="p6BadMinutes">${this.staged.badMinutes===1?'عادة واحدة':'<bdi>'+this.staged.badMinutes+'</bdi> عادات'} فيها مدة مقدرة غير صالحة (يجب أن تكون من ١ إلى ٦٠٠ دقيقة). ستُمسح المدة فقط، وتبقى بقية بيانات العادة، والاستعادة تكمل.</p>`:''}${(this.staged.returned||[]).length?`<p role="alert" id="p6Returned" data-returned="${this.staged.returned.length}">تنبيه: ${this.staged.returned.length===1?'عادة واحدة حُذفت نهائياً بعد هذه النسخة ستعود':'عادات حُذفت نهائياً بعد هذه النسخة ستعود'} إذا تابعت. النسخة التي تستعيدها هي المصدر، والاستعادة قرارك.</p>`:''}${conflicts.length?`<p role="alert" id="p6Conflicts">الدمج موقوف: ${conflicts.length} تعارض. لم تتغيّر أي نسخة.</p><ul>${conflicts.slice(0,8).map(k=>`<li>${escapeHtml(k)}</li>`).join('')}</ul>`:''}<div class="chip-row"><button type="button" class="chip" id="p6Cancel"${localOpener?'':' autofocus'}>إلغاء، ما تغيّر شي</button>${conflicts.length?'':'<button type="button" class="chip plan-chip" id="p6Apply">حفظ بعد المعاينة</button>'}</div><p id="p6DataResult" role="status"></p>`;
     this.dialog.querySelector('#p6Cancel').addEventListener('click',()=>this.dialog.close());
     this.dialog.querySelector('#p6Apply')?.addEventListener('click',()=>void this.commitStaged());
     if (this.staged?.dropped) this.noteDropped(this.staged.dropped);
@@ -3606,6 +3765,7 @@ const ReleaseData = {
     try {
       if (file.size>this.max) throw Error('size');
       const raw=JSON.parse(await file.text()), validated=this.validate(raw);
+      this.pendingSource=file.name||null;
       this.stage(raw.format===this.format?'import':'migration',validated);
     }
     catch (_) {
@@ -3751,8 +3911,8 @@ const Analytics = {
     const avg = (arr) => arr.length ? Math.round(arr.reduce((s, x) => s + x, 0) / arr.length * 100) : null;
     return { total: Object.keys(State.moods).length, good: { n: groups.good.length, pct: avg(groups.good) }, mid: { n: groups.mid.length, pct: avg(groups.mid) }, low: { n: groups.low.length, pct: avg(groups.low) } };
   },
-  weeklyInsights() {
-    const today = new Date();
+  weeklyInsights(reference) {
+    const today = reference instanceof Date && !isNaN(reference) ? reference : new Date();
     const days = [];
     const weekStart = Habits._weekStart(today);
     const todayIndex = (today.getDay() + 1) % 7;
@@ -4312,7 +4472,7 @@ const Garden = {
   label(n,one,two,many) {return n===1?one:n===2?two:`${n} ${many}`;},
   itemCount(n) {return this.label(n,'بند واحد','بندان',n<=10?'بنود':'بندًا');},
   dayCount(n) {return n===0 ? this.unavailable : this.label(n,'يوم واحد مسجّل','يومان مسجّلان',n<=10?'أيام مسجّلة':'يومًا مسجّلًا');},
-  meta(b) {return b.checklist?(b.items.length?this.itemCount(b.items.length):'بنود غير متاحة'):'شجرة العادة';},
+  meta(b) {return b.checklist?(b.items.length?this.itemCount(b.items.length):'بنود غير متاحة'):'';},
   bed(b) {
     const open=this.openBeds.has(b.id);
     return `<details class="garden-bed" data-garden-habit="${escapeAttr(b.id)}"${open?' open':''}><summary data-garden-bed data-garden-habit="${escapeAttr(b.id)}"><span class="garden-bed-icon" aria-hidden="true">⌄</span><span class="garden-bed-name">حوض <bdi>${escapeHtml(b.name)}</bdi></span><span class="garden-meta">${this.meta(b)}${b.checklist?` <span>${GardenArt.species[b.species]}</span>`:''}${b.neutral?` <span class="garden-neutral">${b.neutral}</span>`:''}</span></summary><div class="garden-bed-body">${open?this.trees(b):''}</div></details>`;
@@ -4321,7 +4481,7 @@ const Garden = {
     return `<div class="garden-grid">${b.checklist ? b.items.map(item=>this.tree(b,item)).join('') : this.tree(b,null)}</div>${b.ambiguous?'<p class="garden-coverage">بعض البنود ما عندها معرّف محفوظ واضح.</p>':''}${b.unavailable.size?'<p class="garden-coverage">في أيام أو تأشيرات قديمة ما قدرنا ننسبها لبند.</p>':''}`;
   },
   strength(b) {
-    try {return `قوة العادة: ${Habits.calculateStrength(b.habit)}%`;}
+    try {return `قوة ${arDigits(Habits.calculateStrength(b.habit))}٪`;}
     catch (_) {return 'قوة العادة غير متاحة.';}
   },
   tree(b,item) {
@@ -4822,6 +4982,8 @@ const UI = {
     this.stackWatch();
     Achievements.check(false);
     if (STABILIZE_OPT_IN) StablePolicies.armWindowClock();
+    localizeDigits(document.body);
+    snapType(document.body);
   },
   // عند إنجاز عادة مرساة اليوم: ذكّر بالتابعة المنتظرة (يُقارن بلقطة سابقة، فلا يتكرر)
   _doneSnap: null,
@@ -4848,14 +5010,18 @@ const UI = {
   renderHeader() {
     this.el('greetingLabel').textContent = DateUtils.greeting();
     const stats = Habits.dailyStats();
-    this.el('headerDate').textContent = DateUtils.formatArabic(new Date());
-    if (State.habits.length === 0) this.el('greetingTitle').textContent = 'أضف عادتك الأولى';
-    else if (stats.scheduled === 0) this.el('greetingTitle').textContent = 'يوم راحة، استمتع به';
-    else if (stats.done === stats.scheduled) this.el('greetingTitle').textContent = 'أحسنت! أكملت كل عاداتك';
-    else if (stats.percent >= 50) this.el('greetingTitle').textContent = 'تقدم رائع اليوم';
-    else this.el('greetingTitle').textContent = 'عاداتك بانتظارك';
-    this.el('statDone').textContent = stats.done ? viHabitCount(stats.done) : 'لا عادات مكتملة';
-    this.el('statPending').textContent = stats.pending ? `متبقّي: ${viHabitCount(stats.pending)}` : 'لا توجد عادات متبقية';
+    const todayLabel = DateUtils.formatArabic(new Date());
+    this.el('headerDate').textContent = todayLabel;
+    document.querySelectorAll('.greeting-title').forEach(el => { el.setAttribute('data-keep-type',''); el.style.setProperty('font-size','32px','important'); });
+    const heroLabel = document.querySelector('.vi-hero-copy > span');
+    if (heroLabel) heroLabel.textContent = `أُنجز اليوم · ${todayLabel}`;
+    // «ورق»: عنوان ثابت للشاشة، والمحصّلة رقم واحد «س من ص» بدل نسبة صفر.
+    this.el('greetingTitle').textContent = State.habits.length === 0 ? 'أضف عادتك الأولى' : 'عاداتي';
+    const scheduledToday = Math.max(stats.scheduled, 0);
+    // «ورق»: «٣ من ٧» بأرقام عربية-هندية فقط، بلا كلمات عدد.
+    const num=n=>String(n).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
+    this.el('statDone').textContent = scheduledToday ? `${num(stats.done)} من ${num(scheduledToday)}` : 'لا عادات مجدولة اليوم';
+    this.el('statPending').textContent = stats.pending ? `${num(stats.pending)} عادات متبقية` : 'لا عادات متبقية';
     if(State.currentView==='home') {
       const today=DateUtils.todayStr();let reserve=0, strength=0;
       for(const h of State.habits){
@@ -4864,13 +5030,13 @@ const UI = {
         if(reserve===2 && strength===100)break;
       }
       this.el('viBestFreeze').textContent=progressOutOf(reserve, 2);
-      this.el('viMaxStrength').textContent=strength+'%';
+      this.el('viMaxStrength').textContent=num(strength)+'٪';
     }
-    this.el('statBestStreak').textContent = Habits.bestStreakAcross().best;
+    this.el('statBestStreak').textContent = num(Habits.bestStreakAcross().best);
     const circumference = 2 * Math.PI * 25;
     const offset = circumference - (stats.percent / 100) * circumference;
     this.el('progressRing').style.strokeDashoffset = offset;
-    this.el('progressText').textContent = stats.percent + '%';
+    this.el('progressText').textContent = num(stats.percent) + '٪';
   },
   renderFilters() {
     const today = new Date();
@@ -4898,8 +5064,8 @@ const UI = {
   },
   renderView(reconcile = State.currentView !== 'insights') {
     const view = State.currentView;
-    if (view!=='home' && this._weeklyReviewOpener) {
-      this._weeklyReviewOpener=null;this._response=null;this._p4Preview=null;
+    if (view!=='home' && (this._weeklyReviewOpener || ['mood','notes'].includes(this._response?.kind))) {
+      this._weeklyReviewOpener=null;this._response=null;this._p4Preview=null;this._moodDay=null;this._moodDraft=0;this._moodSaved='';this._noteEdit='';this._noteQuery='';
       this.el('responseOverlay').classList.remove('active');
     }
     if (view !== 'insights') StatsPanel.close();
@@ -4907,6 +5073,8 @@ const UI = {
     document.body.dataset.uiView=view;
     const section=this.el('uiSectionHeading');
     if(section) section.textContent=({focus:'التركيز',insights:'إحصائيات',garden:'الحديقة',achievements:'الإنجازات'})[view] || '';
+    // «ورق»: عنوان الإحصائيات بحجم عنوان الرئيسية (٣٢px) فوق السطر الرفيع
+    if(section && view==='insights'){ section.setAttribute('data-keep-type',''); section.style.setProperty('font-size','32px','important'); }
     const filters = this.el('filters');
     const fab = this.el('fabBtn');
     const homeView = this.el('homeView');
@@ -4940,23 +5108,139 @@ const UI = {
     const box = this.el('moodCard'); if (!box) return;
     if (State.habits.length === 0) { box.innerHTML = ''; return; }
     const cur = State.moods[DateUtils.todayStr()] || 0;
-    box.innerHTML = `<div class="mood-card"><div class="mood-title">كيف مزاجك اليوم؟</div><div class="mood-row" role="radiogroup" aria-label="مزاج اليوم">${this.MOODS.map((e, i) => `<button type="button" class="mood-btn${cur === i + 1 ? ' on' : ''}" data-mood="${i + 1}" role="radio" aria-checked="${cur === i + 1}" aria-label="${this.MOOD_LABELS[i]}">${e}</button>`).join('')}</div></div>`;
+    box.innerHTML = `<div class="mood-card"><div class="mood-head"><div class="mood-title">كيف مزاجك اليوم؟</div><button type="button" class="mood-open" data-open-mood aria-haspopup="dialog" aria-controls="responseOverlay">المزاج ›</button></div><div class="mood-row" role="radiogroup" aria-label="مزاج اليوم">${[1,2,3,4,5].map(l => `<button type="button" class="mood-btn${cur === l ? ' on' : ''}" data-mood="${l}" role="radio" aria-checked="${cur === l}" aria-label="${this.MOOD_LABELS[l-1]}">${this.moodFaceSvg(l)}<span class="mood-btn-label">${this.MOOD_LABELS[l-1]}</span></button>`).join('')}</div></div>`;
   },
   // Stage 4: one short note per day in the general data, next to the mood.
   // It is not per habit and it is never read as a completion.
+  // «ملاحظة اليوم» — هامش على الرئيسية يتفتح لمحرّر، حفظ تلقائي، وأرشيف «كل ملاحظاتك»
+  noteDay(offset = 0) { return DateUtils.format(DateUtils.addDays(new Date(), -offset)); },
+  // نافذة الإنشاء: النهاردة و٧ أيام ورا، شاملة. القراءة والتعديل بلا حد.
+  noteCanCreate(day) { const today = this.noteDay(0), oldest = this.noteDay(7); return day <= today && day >= oldest; },
+  noteCount() { const m = State.dayNotes || {}; return Object.keys(m).filter(d => String(m[d] || '').trim()).length; },
+  noteCountHtml(n) {
+    if (n === 0) return 'مفيش ملاحظات';
+    if (n === 1) return 'ملاحظة واحدة';
+    if (n === 2) return 'ملاحظتان';
+    return `<bdi>${arDigits(n)}</bdi> ${n <= 10 ? 'ملاحظات' : 'ملاحظة'}`;
+  },
+  noteDateLabel(day) { const d = DateUtils.parse(day); return `${arDigits(d.getDate())} ${MONTHS[d.getMonth()]}`; },
+  noteContext(day) {
+    const parts = [];
+    const mood = State.moods[day] || 0;
+    if (mood) parts.push(`مزاج ${this.MOOD_LABELS[mood - 1]}`);
+    const date = DateUtils.parse(day);
+    let sched = 0, done = 0;
+    State.habits.forEach(h => { if (Habits.countsOn(h, date)) { sched++; if (Habits.isDoneOn(h, day)) done++; } });
+    if (sched) parts.push(`${arDigits(done)} من ${arDigits(sched)} عادات`);
+    return parts.join(' · ');
+  },
   renderDayNote() {
     const box = this.el('dayNoteCard'); if (!box) return;
     if (State.habits.length === 0) { box.innerHTML = ''; return; }
-    const t = DateUtils.todayStr(), v = State.dayNotes[t] || '';
-    box.innerHTML = `<div class="day-note-card"><label class="day-note-title" for="dayNoteInput">ملاحظة اليوم — اختياري</label><textarea class="day-note-input" id="dayNoteInput" maxlength="${DAY_NOTE_MAX}" rows="2" placeholder="حدث مهم اليوم، أو ما أثّر على يومك">${escapeHtml(v)}</textarea><span class="day-note-count" id="dayNoteCount">${arDigits(v.length)} / ${arDigits(DAY_NOTE_MAX)}</span></div>`;
+    const t = this.noteDay(0), v = State.dayNotes[t] || '';
+    const open = this._noteExpanded || !!v;
+    const count = this.noteCount();
+    const yest = this.noteDay(1), yestHas = !!String(State.dayNotes[yest] || '').trim();
+    box.innerHTML = `<div class="note-card">
+      <label class="note-label" for="dayNoteInput">ملاحظة اليوم — اختياري</label>
+      <textarea class="note-input${open ? '' : ' is-collapsed'}" id="dayNoteInput" maxlength="${DAY_NOTE_MAX}" rows="${open ? 3 : 1}" placeholder="اكتب ملاحظة اليوم…">${escapeHtml(v)}</textarea>
+      <div class="note-meta"><span class="note-status" id="dayNoteStatus" role="status">${this._noteSaved ? 'اتحفظت' : 'بتتحفظ لوحدها'}</span><span class="note-count" id="dayNoteCount"><bdi>${arDigits(v.length)}</bdi> من <bdi>${arDigits(DAY_NOTE_MAX)}</bdi></span></div>
+      <div class="note-links"><button type="button" class="note-archive" data-open-notes aria-haspopup="dialog" aria-controls="responseOverlay">كل ملاحظاتك</button><span class="note-archive-count" id="noteArchiveCount">${this.noteCountHtml(count)}</span></div>
+      <div class="note-foot">بتتحفظ لوحدها. تحت المزاج على طول، فوق العادات. الكتابة للنهاردة ولحد ٧ أيام ورا.</div>
+    </div>
+    ${yestHas ? '' : `<div class="note-card note-yesterday-card">
+      <div class="note-label" id="noteYesterdayTitle">أمس</div>
+      <button type="button" class="note-yesterday" data-note-yesterday aria-labelledby="noteYesterdayTitle">+ ما كتبتش ملاحظة أمس — تكتبها؟</button>
+      <div class="note-foot">أيام الأسبوع كلها بتتفتح، لحد ٧ أيام ورا.</div>
+    </div>`}`;
   },
-  setDayNote(text) {
-    const t = DateUtils.todayStr();
+  setDayNote(text, day) {
+    const t = day || this.noteDay(0);
+    const existing = String(State.dayNotes[t] || '').trim();
+    if (!existing && !this.noteCanCreate(t)) { this.toast('الكتابة متاحة للنهاردة و٧ أيام ورا بس.', 'error'); return false; }
     const v = String(text || '').trim().slice(0, DAY_NOTE_MAX);
     if (v) State.dayNotes[t] = v; else delete State.dayNotes[t];
-    const count = this.el('dayNoteCount');
-    if (count) count.textContent = `${arDigits(v.length)} / ${arDigits(DAY_NOTE_MAX)}`;
     Storage.save();
+    this._noteSaved = true;
+    const count = this.el('dayNoteCount');
+    if (count && t === this.noteDay(0)) count.innerHTML = `<bdi>${arDigits(v.length)}</bdi> من <bdi>${arDigits(DAY_NOTE_MAX)}</bdi>`;
+    const status = this.el('dayNoteStatus');
+    if (status) status.textContent = 'اتحفظت';
+    const archiveCount = this.el('noteArchiveCount');
+    if (archiveCount) archiveCount.innerHTML = this.noteCountHtml(this.noteCount());
+    if (this._response && this._response.kind === 'notes') this.repaintNotes();
+    return true;
+  },
+  openNotes(opener) {
+    if (State.currentView !== 'home') return;
+    this._notesOpener = opener || null;
+    this._response = { kind: 'notes' };
+    this._noteQuery = ''; this._noteEdit = '';
+    this.el('responseTitle').textContent = 'الملاحظات';
+    this.el('responseBody').innerHTML = this.notesHtml();
+    this.el('responseOverlay').classList.add('active');
+    this.el('responseClose').focus();
+  },
+  notesHtml() {
+    const store = State.dayNotes || {};
+    const all = Object.keys(store).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && String(store[d] || '').trim()).sort().reverse();
+    const q = String(this._noteQuery || '').trim();
+    const editDay = this._noteEdit && /^\d{4}-\d{2}-\d{2}$/.test(this._noteEdit) ? this._noteEdit : '';
+    const base = all.slice();
+    if (editDay && !base.includes(editDay)) base.unshift(editDay);
+    const rows = q ? base.filter(d => d === editDay || String(store[d] || '').includes(q) || this.noteDateLabel(d).includes(q)) : base;
+    const today = this.noteDay(0);
+    const missing = [];
+    for (let i = 1; i <= 7; i++) { const d = this.noteDay(i); if (!String(store[d] || '').trim()) missing.push(d); }
+    const item = d => {
+      const text = String(store[d] || '');
+      const editing = this._noteEdit === d;
+      const ctx = this.noteContext(d);
+      const date = DateUtils.parse(d);
+      return `<div class="note-item${editing ? ' editing' : ''}" data-note-day="${d}">
+        <div class="note-item-head"><span class="note-item-date"><bdi>${this.noteDateLabel(d)}</bdi> <small>${WEEKDAY_FULL[date.getDay()]}</small></span>${d === today ? '<span class="note-item-today">النهاردة</span>' : ''}</div>
+        ${editing
+          ? `<textarea class="note-input" id="noteEditInput" maxlength="${DAY_NOTE_MAX}" rows="3">${escapeHtml(text)}</textarea>
+             <div class="note-meta"><span class="note-count" id="noteEditCount"><bdi>${arDigits(text.length)}</bdi> من <bdi>${arDigits(DAY_NOTE_MAX)}</bdi></span><button type="button" class="note-done" data-note-save="${d}">تم</button></div>`
+          : `<button type="button" class="note-item-text" data-note-edit="${d}">${escapeHtml(text)}</button>`}
+        ${ctx ? `<div class="note-item-context">${ctx}</div>` : ''}
+      </div>`;
+    };
+    const empty = q ? `<div class="note-empty">ما في ملاحظة فيها «${escapeHtml(q)}».</div>` : '<div class="note-empty">لسه ما في ملاحظات محفوظة.</div>';
+    const missingRow = missing.length ? `<div class="note-missing"><div class="note-missing-title">أيام من آخر أسبوع بلا ملاحظة</div><div class="note-missing-days">${missing.map(d => { const dt = DateUtils.parse(d); return `<button type="button" class="note-missing-day" data-note-start="${d}"><bdi>${this.noteDateLabel(d)}</bdi> ${WEEKDAY_LABELS[dt.getDay()]}</button>`; }).join('')}</div><div class="note-foot">الكتابة متاحة للنهاردة و٧ أيام ورا. أي ملاحظة محفوظة تتقرأ وتتعدّل في أي وقت.</div></div>` : '';
+    return `<div class="notes-sheet">
+      <button type="button" class="notes-cta" data-note-today>اكتب ملاحظة النهاردة</button>
+      <div class="notes-search"><input id="noteSearch" class="note-search-input" type="search" inputmode="search" placeholder="دوّر في ملاحظاتك…" value="${escapeAttr(q)}" aria-label="ابحث في الملاحظات"></div>
+      ${missingRow}
+      <div class="notes-list">${rows.length ? rows.map(item).join('') : empty}</div>
+    </div>`;
+  },
+  repaintNotes() {
+    if (!this._response || this._response.kind !== 'notes') return;
+    const body = this.el('responseBody'); if (body) body.innerHTML = this.notesHtml();
+  },
+  noteEditStart(day) {
+    if (!this._response || this._response.kind !== 'notes') return;
+    const existing = String(State.dayNotes[day] || '').trim();
+    if (!existing && !this.noteCanCreate(day)) { this.toast('الكتابة متاحة للنهاردة و٧ أيام ورا بس.', 'error'); return; }
+    this._noteEdit = day; this.repaintNotes();
+    const input = this.el('noteEditInput'); if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+  },
+  noteEditSave(day) {
+    const input = this.el('noteEditInput'); if (!input) return;
+    if (this.setDayNote(input.value, day)) { this._noteEdit = ''; this.repaintNotes(); }
+  },
+  notesKeys(event) {
+    if (!this._response || this._response.kind !== 'notes' || !this.el('responseOverlay').classList.contains('active')) return;
+    if (event.key === 'Escape') {
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (this._noteEdit) { this._noteEdit = ''; this.repaintNotes(); return; }
+      this.closeResponse(); return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = [...this.el('responseOverlay').querySelectorAll('button:not(:disabled),textarea:not(:disabled),input:not(:disabled)')].filter(el => el.getClientRects().length);
+    const first = focusable[0], last = focusable[focusable.length - 1], active = document.activeElement;
+    if ((event.shiftKey && active === first) || (!event.shiftKey && active === last)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
   },
   setMood(v) {
     const t = DateUtils.todayStr();
@@ -4964,10 +5248,169 @@ const UI = {
     Storage.save(); this.renderMood();
     if (TRACKS_OPT_IN) TrustedBadges.check();
   },
+  // «المزاج»: وجوه مرسومة بدل الإيموجي — وجه واحد لكل مستوى، خط واحد بألوان «ورق»
+  moodFaceSvg(level) { return moodFaceSvg(level); },
+  // آخر ٧ أيام: النهاردة و٦ أيام ورا — نفس نافذة التسجيل المسموحة
+  moodWeek() {
+    const out = [], now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const date = DateUtils.addDays(now, -i), key = DateUtils.format(date);
+      out.push({ key, label: WEEKDAY_LABELS[date.getDay()], mood: State.moods[key] || 0, today: i === 0 });
+    }
+    return out;
+  },
+  // «اللي بيوقفك»: أسباب التخطي المسجّلة آخر ٧ أيام، من نفس قائمة SKIP_LABELS
+  moodReasons() {
+    const now = new Date(), today = DateUtils.format(now), from = DateUtils.format(DateUtils.addDays(now, -6));
+    const counts = new Map();
+    State.habits.forEach(h => {
+      for (const [d, r] of Object.entries(h.skipReasons || {})) {
+        if (d >= from && d <= today && Object.hasOwn(SKIP_LABELS, r)) counts.set(r, (counts.get(r) || 0) + 1);
+      }
+    });
+    return [...counts.entries()].map(([id, n]) => ({ id, label: SKIP_LABELS[id], n })).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label, 'ar'));
+  },
+  // مدى «مزاجك وإنجازك»: من أول يوم مزاج مسجّل لحد النهاردة، بحد أقصى سنة.
+  // مدى الإحصائيات الافتراضي ٧ أيام، وبوابتها ١٤ يوم مسجّل، فما بتتحقق أبداً داخل ٧ أيام.
+  moodPatternModel() {
+    const today = DateUtils.format(new Date());
+    const keys = Object.keys(State.moods).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today).sort();
+    const first = keys.length ? keys[0] : today;
+    // أيام مغلقة فقط، مثل الإحصائيات: مدى ينتهي عند النهاردة (غير شامل)، فمزاج النهاردة
+    // ما يدخل المقارنة ولا البوابة قبل ما يقفل اليوم
+    const span = Math.min(366, Math.max(1, Math.round((DateUtils.parse(today) - DateUtils.parse(first)) / 86400000) + 1));
+    const s = StatsPanel.snapshot();
+    // end = النهاردة (غير شامل)، مثل StatsPanel.range تماماً: آخر يوم في المدى هو أمس
+    return StatsDecision.build({ now: Date.now(), today, days: span, end: today, year: span > 90, subjects: s.subjects, flex: s.flex || {}, connected: s.connected || {}, rescue: s.rescue || {} });
+  },
+  moodPatternBlock() {
+    try { return this.moodPatternHtml(StatsPatterns.mood(this.moodPatternModel(), State.moods)); }
+    catch (_) { return '<div class="mood-note">ما قدرنا نحسب الأنماط في هذه اللحظة.</div>'; }
+  },
+  // نفس صياغة الإحصائيات: يوم واحد / يومان / ٣ أيام / ١٤ يومًا
+  moodDayCount(n) { return n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? `${arDigits(n)} أيام` : `${arDigits(n)} يومًا`; },
+  // كتلة «مزاجك وإنجازك» بنفس أرقام StatsPatterns.mood ونفس نصوصها وبوابتها
+  moodPatternHtml(m) {
+    if (!m || !m.enough) {
+      const short = m ? `أيام المزاج المسجّلة ${this.moodDayCount(m.days)} فقط، وتحتاج ${this.moodDayCount(m.need)}.` : 'ما في أرقام مزاج بعد.';
+      return `<div class="mood-pattern-short" data-mood-insufficient>${short}</div><div class="mood-note">وصفي لا سببي: يصف ما تزامن مع المزاج، ولا يقول إن المزاج سببه.</div>`;
+    }
+    const row = (label, lvl, b) => {
+      if (!b.days) return `<div class="mood-row-stat is-empty" data-mood-group="${lvl}" data-mood-empty="true"><span class="mood-row-name"><span class="mood-row-face">${this.moodFaceSvg(lvl)}</span>${label}</span><span class="mood-row-pct">—</span><span class="mood-row-bar" aria-hidden="true"><span style="--w:0%"></span></span><span class="mood-row-days">لا أيام مسجّلة بهذا المزاج</span></div>`;
+      const pct = b.pct;
+      const small = pct === null ? 'لا أيام مجدولة' : `الالتزام <bdi>${arDigits(pct)}٪</bdi> · ${arDigits(b.done)} من ${arDigits(b.scheduled)}`;
+      return `<div class="mood-row-stat" data-mood-group="${lvl}"><span class="mood-row-name"><span class="mood-row-face">${this.moodFaceSvg(lvl)}</span>${label}</span><span class="mood-row-pct">${pct === null ? '—' : `<bdi>${arDigits(pct)}٪</bdi>`}</span><span class="mood-row-bar" aria-hidden="true"><span style="--w:${pct || 0}%"></span></span><span class="mood-row-days"><bdi>${this.moodDayCount(b.days)}</bdi> · ${small}</span></div>`;
+    };
+    return `<div class="mood-pattern-rows">
+      ${row('أيام جيدة (٤–٥)', 5, m.buckets.good)}
+      ${row('أيام عادية (٣)', 3, m.buckets.normal)}
+      ${row('أيام صعبة (١–٢)', 1, m.buckets.hard)}
+    </div><div class="mood-note">وصفي لا سببي: يصف ما تزامن مع المزاج، ولا يقول إن المزاج سببه.</div>`;
+  },
+  openMood(opener) {
+    if (State.currentView !== 'home') return;
+    this._moodOpener = opener || null;
+    this._response = { kind: 'mood' };
+    this._moodDay = DateUtils.todayStr();
+    this._moodDraft = State.moods[this._moodDay] || 0;
+    this._moodSaved = '';
+    this._moodPatternHtml = this.moodPatternBlock();
+    this.el('responseTitle').textContent = 'المزاج';
+    this.el('responseBody').innerHTML = this.moodScreenHtml();
+    this.el('responseOverlay').classList.add('active');
+    this.el('responseClose').focus();
+  },
+  moodScreenHtml() {
+    const today = DateUtils.todayStr();
+    const day = this._moodDay || today;
+    const draft = Number(this._moodDraft) || 0;
+    const ar = d => String(DateUtils.formatArabic(d)).replace(/^[^،]*،\s*/, '');
+    const dayDate = DateUtils.parse(day);
+    const dayTitle = day === today ? `النهاردة — ${WEEKDAY_FULL[dayDate.getDay()]} <bdi>${ar(dayDate)}</bdi>` : `${WEEKDAY_FULL[dayDate.getDay()]} <bdi>${ar(dayDate)}</bdi>`;
+    const faces = [1,2,3,4,5].map(l => `<button type="button" class="mood-face-btn${draft === l ? ' on' : ''}" data-mood-pick="${l}" role="radio" aria-checked="${draft === l}" aria-label="${this.MOOD_LABELS[l-1]}">${this.moodFaceSvg(l)}<span class="mood-face-label">${this.MOOD_LABELS[l-1]}</span></button>`).join('');
+    const week = this.moodWeek();
+    const recorded = week.filter(d => d.mood).length;
+    const strip = week.map(d => `<button type="button" class="mood-day${d.key === day ? ' sel' : ''}${d.today ? ' today' : ''}${d.mood ? ' has' : ''}" data-mood-day="${d.key}" aria-pressed="${d.key === day}" aria-label="${d.label} ${d.mood ? this.MOOD_LABELS[d.mood - 1] : 'بلا مزاج مسجّل'}"><span class="mood-day-face">${d.mood ? this.moodFaceSvg(d.mood) : '<span class="mood-day-empty">—</span>'}</span><span class="mood-day-label">${d.label}</span></button>`).join('');
+    // «مزاجك وإنجازك»: نفس كتلة الأنماط في الإحصائيات حرفياً — StatsPatterns.mood ونفس بوابة الأيام
+    const moodPattern = this._moodPatternHtml || (this._moodPatternHtml = this.moodPatternBlock());
+    const reasons = this.moodReasons();
+    const max = reasons.length ? reasons[0].n : 0;
+    const reasonRows = reasons.map(r => `<div class="mood-row-stat" data-mood-reason="${escapeAttr(r.id)}"><span class="mood-row-name">${escapeHtml(r.label)}</span><span class="mood-row-pct">${r.n === 2 ? 'مرتين' : `<bdi>${arDigits(r.n)}</bdi> ${r.n === 1 ? 'مرة' : 'مرات'}`}</span><span class="mood-row-bar" aria-hidden="true"><span style="--w:${Math.round(100 * r.n / max)}%"></span></span></div>`).join('');
+    const status = this._moodSaved ? `<div class="mood-status" id="moodStatus" role="status">${escapeHtml(this._moodSaved)}</div>` : '';
+    return `<div class="mood-screen">
+      <section class="mood-card-paper" aria-label="مزاج اليوم">
+        <div class="mood-card-title">كيف مزاجك اليوم؟</div>
+        <div class="mood-day-title">${dayTitle}</div>
+        <div class="mood-face-row" role="radiogroup" aria-label="اختر مزاج اليوم">${faces}</div>
+        <div class="mood-note">تختار واحد بس، والضغط تاني بيشيله. الأسماء تحت الوشوش عشان ما تحتاجش تخمّن.</div>
+        <button type="button" class="mood-save" id="moodSave"${(draft || State.moods[day]) ? '' : ' disabled'}>حفظ مزاج النهاردة</button>
+        ${status}
+      </section>
+      <section class="mood-card-paper" aria-label="أسبوعك">
+        <div class="mood-card-title">أسبوعك</div>
+        <div class="mood-week">${strip}</div>
+        <div class="mood-note"><bdi>${arDigits(recorded)}</bdi> من <bdi>٧</bdi> أيام مسجّلة. أي يوم فاضي بتقدر تلمسه وتسجله — النهاردة و٦ أيام ورا بس.</div>
+      </section>
+      <section class="mood-card-paper" aria-label="مزاجك وإنجازك">
+        <div class="mood-card-title">مزاجك وإنجازك</div>
+        ${moodPattern}
+      </section>
+      <section class="mood-card-paper" aria-label="اللي بيوقفك">
+        <div class="mood-card-title">اللي بيوقفك</div>
+        ${reasons.length ? reasonRows : '<div class="mood-note">ما في أسباب تخطي مسجّلة آخر ٧ أيام.</div>'}
+        <div class="mood-note">أسباب التخطي المسجّلة آخر ٧ أيام، من نفس الأسباب اللي بتختارها لما تفوّت عادة.</div>
+      </section>
+    </div>`;
+  },
+  repaintMood() {
+    if (this._response?.kind !== 'mood') return;
+    const body = this.el('responseBody'); if (!body) return;
+    body.innerHTML = this.moodScreenHtml();
+  },
+  pickMood(level) {
+    if (this._response?.kind !== 'mood' || ![1,2,3,4,5].includes(level)) return;
+    this._moodDraft = this._moodDraft === level ? 0 : level;
+    this._moodSaved = '';
+    this.repaintMood();
+    this.el('responseBody').querySelector(`[data-mood-pick="${level}"]`)?.focus();
+  },
+  pickMoodDay(key) {
+    if (this._response?.kind !== 'mood') return;
+    if (!this.moodWeek().some(d => d.key === key)) return;
+    this._moodDay = key; this._moodDraft = State.moods[key] || 0; this._moodSaved = '';
+    this.repaintMood();
+    this.el('responseBody').querySelector(`[data-mood-day="${key}"]`)?.focus();
+  },
+  saveMoodDay() {
+    if (this._response?.kind !== 'mood') return;
+    const day = this._moodDay || DateUtils.todayStr();
+    if (!this.moodWeek().some(d => d.key === day)) { this.repaintMood(); return; }
+    const v = Number(this._moodDraft) || 0;
+    if (!v && !State.moods[day]) { this.repaintMood(); return; }
+    if (v) State.moods[day] = v; else delete State.moods[day];
+    Storage.save();
+    this.renderMood();
+    if (TRACKS_OPT_IN) TrustedBadges.check();
+    this._moodPatternHtml = this.moodPatternBlock();
+    const isToday = day === DateUtils.todayStr(), date = DateUtils.parse(day);
+    const ar = String(DateUtils.formatArabic(date)).replace(/^[^،]*،\s*/, '');
+    const name = isToday ? 'النهاردة' : `${WEEKDAY_FULL[date.getDay()]} ${ar}`;
+    this._moodSaved = v ? `حُفظ مزاج ${name}.` : `انشال مزاج ${name}.`;
+    this.repaintMood();
+    this.el('responseBody').querySelector('#moodSave')?.focus();
+  },
+  moodKeys(event) {
+    if (this._response?.kind !== 'mood' || !this.el('responseOverlay').classList.contains('active')) return;
+    if (event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); this.closeResponse(); return; }
+    if (event.key !== 'Tab') return;
+    const focusable = [...this.el('responseOverlay').querySelectorAll('button:not(:disabled),textarea:not(:disabled),select:not(:disabled),input:not(:disabled)')].filter(el => el.getClientRects().length);
+    const first = focusable[0], last = focusable.at(-1), active = document.activeElement;
+    if (event.shiftKey && active === first || !event.shiftKey && active === last) { event.preventDefault(); (event.shiftKey ? last : first)?.focus(); }
+  },
   moodCardHtml() {
     if (STABILIZE_OPT_IN) {
       const g=Analytics.moodTally(),n=g.reduce((n,r)=>n+r.n,0),labels=['مزاج صعب','عادي','مزاج جيد'];
-      const rows=n>=14?g.map((r,i)=>r.n>=3?`<div data-p6-mood-tally><b>${labels[i]}</b>: <bdi>${r.done} / ${r.total}</bdi> إكمالات في <bdi>${r.n}</bdi> أيام.</div>`:'').join(''):'';
+      const rows=n>=14?g.map((r,i)=>r.n>=3?`<div data-p6-mood-tally><span class="mood-tally-face">${this.moodFaceSvg([1,3,5][i])}</span><b>${labels[i]}</b>: <bdi>${r.done} / ${r.total}</bdi> إكمالات في <bdi>${r.n}</bdi> أيام.</div>`:'').join(''):'';
       return `<div class="insight-card" data-p6-mood-card><div class="insight-card-title">المزاج والإنجاز</div>${rows || '<p>لا نتيجة: نحتاج 14 يوماً مسجّلاً و3 أيام لكل مجموعة معروضة.</p>'}<p>هذه مقارنة وصفية في الأيام المسجّلة، ولا تثبت سبباً.</p></div>`;
     }
     const s = Analytics.moodStats();
@@ -4985,15 +5428,96 @@ const UI = {
     const back = (d.getDay() + 2) % 7; // الجمعة = 5: عدد الأيام منذ آخر جمعة
     return { key: DateUtils.format(DateUtils.addDays(d, -back)), open: back <= 2 };
   },
+  // الحصيلة: كل الأرقام من weeklyInsights() نفسها، ما في حساب مكرر
+  // أمثلة «من أرقامك» تحت السؤال الأول: نفس أسبوع weeklyInsights ونفس حسابه
+  reviewHabitExamples() {
+    const w = Analytics.weeklyInsights(DateUtils.parse(this.reviewKey().key));
+    if (!w || !w.from) return '';
+    const rows = [];
+    State.habits.forEach(h => {
+      let done = 0, scheduled = 0;
+      for (let i = 0; i < 7; i++) {
+        const day = DateUtils.addDays(DateUtils.parse(w.from), i);
+        const iso = DateUtils.format(day);
+        if (iso > w.at) break;
+        if (!Habits.countsOn(h, day)) continue;
+        scheduled++;
+        if (Habits.isDoneOn(h, iso)) done++;
+      }
+      if (scheduled) rows.push({ name: h.name, done, scheduled });
+    });
+    if (!rows.length) return '';
+    rows.sort((a, b) => (b.done / b.scheduled) - (a.done / a.scheduled));
+    const top = rows.slice(0, 3).map(r => `<bdi>${escapeHtml(r.name)}</bdi> <bdi>${r.done} من ${r.scheduled}</bdi>`).join(' · ');
+    return `<p class="hs-examples">من أرقامك: ${top}</p>`;
+  },
+  paintReviewTimeFace(input) {
+    if (!input) return;
+    const label = this.el('p4ValueLabel');
+    if (!label) return;
+    const existing = input.closest('.review-time');
+    if (input.type !== 'time') {
+      if (existing && existing.parentNode) { existing.parentNode.insertBefore(input, existing); existing.remove(); }
+      return;
+    }
+    let face = existing && existing.querySelector('.review-time-face');
+    if (!existing) {
+      const wrap = document.createElement('span');
+      wrap.className = 'review-time';
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(input);
+      face = document.createElement('span');
+      face.className = 'review-time-face';
+      face.setAttribute('aria-hidden', 'true');
+      wrap.appendChild(face);
+    }
+    const shown = arabicTimeLabel(input.value);
+    face.textContent = shown || 'اختر وقت';
+    face.classList.toggle('is-empty', !shown);
+  },
+  reviewInsightHtml() {
+    const w = Analytics.weeklyInsights(DateUtils.parse(this.reviewKey().key));
+    if (!w || !w.days.length) return '';
+    // «اليوم» يعني اليوم الحقيقي، ما تاريخ الأسبوع المرجعي: أسبوع المراجعة عادةً مكتمل
+    const realToday = DateUtils.format(new Date());
+    w.days.forEach(d => { d.isToday = d.date === realToday; });
+    const ar = iso => String(DateUtils.formatArabic(DateUtils.parse(iso))).replace(/^[^،]*،\s*/, '');
+    const pct = w.thisPct === null ? '—' : w.thisPct + '٪';
+    const lastPct = w.lastPct === null ? '—' : w.lastPct + '٪';
+    const trend = !w.trend ? '' : (w.trend > 0 ? '+' : '−') + Math.abs(w.trend);
+    const compare = w.trend === null ? '' : `<div class="hs-compare"><span class="hs-prev-label">الأسبوع اللي فات</span><span class="hs-prev${w.lastPct === 0 ? ' is-zero' : ''}"${w.lastPct === 0 ? ' title="صفر بالمئة"' : ''}><bdi>${w.lastPct === 0 ? 'صفر بالمئة' : lastPct}</bdi></span><span class="hs-arrow" aria-hidden="true" dir="ltr">←</span><span class="hs-now"><bdi>${pct}</bdi></span><span class="hs-trend${w.trend > 0 ? ' up' : w.trend < 0 ? ' down' : ''}"><bdi>${trend}</bdi></span></div>`;
+    const best = w.peakDay ? `<div class="hs-best">أحسن يوم: <b>${w.peakDay.label}</b></div>` : '';
+    const strip = w.days.map(d => {
+      const neutral = d.future || d.value === null;
+      const height = neutral ? 0 : Math.max(6, Math.round(d.value));
+      const title = d.future ? `${d.label}: لسه` : d.scheduled ? `${d.label}: ${d.done} من ${d.scheduled}` : `${d.label}: ما في جدول`;
+      const state = neutral ? 'none' : d.value >= 100 ? 'full' : 'part';
+      return `<div class="hs-day hs-${state}${d.future ? ' future' : ''}" title="${title}" aria-label="${title}"><span class="hs-day-tile"><span class="hs-fill" style="--hs:${height}"></span></span><span class="hs-day-label">${d.label}</span></div>`;
+    }).join('');
+    return `<section class="hasila-card" id="hasilaCard" aria-label="حصيلة الأسبوع">
+      <div class="hs-range">أسبوع السبت <bdi>${ar(w.from)}</bdi> – الجمعة <bdi>${ar(w.through)}</bdi></div>
+      <div class="hs-figure"><span class="hs-pct"><bdi>${pct}</bdi></span></div>
+      <div class="hs-count"><bdi>${w.thisWeekDone}</bdi> من <bdi>${w.thisWeekTotal}</bdi> عادة مجدولة</div>
+      ${compare}${best}
+      <div class="hs-strip" role="img" aria-label="أيام الأسبوع">${strip}</div>
+    </section>`;
+  },
   reviewCardHtml() {
     const { key, open } = this.reviewKey();
     const r = State.reviews[key];
-    const past = Object.keys(State.reviews).filter(k => k !== key).sort().reverse().slice(0, 3);
+    const past = Object.keys(State.reviews).filter(k => k < key).sort().reverse().slice(0, 3);
     if (!open && !r && !past.length) return `<p class="insight-note">تفتح كل جمعة: ثلاثة أسئلة قصيرة تحوّل أرقام الأسبوع إلى قرار.</p>`;
     const qs = [['a', 'ما العادة الأسهل عليك هذا الأسبوع؟'], ['b', 'ما الذي عطّلك؟'], ['c', 'ما الذي تغيّره الأسبوع القادم؟']];
-    const form = (open || r) ? qs.map(([k, q]) => `<label class="review-q">${q}<textarea class="review-input" data-rk="${k}" data-review-key="${key}" rows="2" maxlength="600">${escapeHtml((r && r[k]) || '')}</textarea></label>`).join('') : '<div class="insight-note">المراجعة تفتح الجمعة.</div>';
-    const hist = past.map(k => { const x = State.reviews[k]; return `<div class="review-past"><b>${DateUtils.formatArabic(DateUtils.parse(k))}</b><div>${escapeHtml([x.a, x.b, x.c].filter(Boolean).join(' • '))}</div></div>`; }).join('');
-    return `<div class="weekly-review-form">${open || r ? `<p class="insight-note" data-review-date>أسبوع الجمعة <bdi dir="ltr">${key}</bdi></p>` : ''}${form}${this.connectedReview()}${hist ? '<div class="modal-label" style="margin-top:12px">السابقة</div>' + hist : ''}</div>`;
+    const qField = ([k, q]) => `<label class="review-q">${q}<textarea class="review-input" data-rk="${k}" data-review-key="${key}" rows="2" maxlength="600">${escapeHtml((r && r[k]) || '')}</textarea></label>`;
+    const examplesHtml = (open || r) ? this.reviewHabitExamples() : '';
+    const form = (open || r)
+      ? qField(qs[0]) + examplesHtml + qField(qs[1]) + qField(qs[2])
+      : '<div class="insight-note">المراجعة تفتح الجمعة.</div>';
+    const hist = past.map(k => { const x = State.reviews[k]; const day = String(DateUtils.formatArabic(DateUtils.parse(k))).replace(/^[^،]*،\s*/, ''); return `<div class="review-past"><b>${day}</b><div>${escapeHtml([x.a, x.b, x.c].filter(Boolean).join(' • '))}</div></div>`; }).join('');
+    const stepTrigger = (CONNECT_OPT_IN && (open || r) && State.habits.length)
+      ? `<div class="connected-panel review-step-trigger">${this.connectedButton('open-review-actions','غيّر خطوة للأسبوع القادم')}</div>`
+      : '';
+    return `<div class="weekly-review-form">${this.reviewInsightHtml()}${form}${stepTrigger}<div id="reviewStepSlot" class="review-step-slot" hidden></div>${this.connectedReasons('review')}${hist ? '<div class="modal-label" style="margin-top:12px">الأسابيع اللي فاتت</div>' + hist : ''}</div>`;
   },
   openWeeklyReview(opener, fromAction = false) {
     if (State.currentView!=='home') return;
@@ -5108,18 +5632,33 @@ const UI = {
     const prominentMini=habit.hType==='normal' && Boolean(mini);
     const miniAdvice=CONNECT_OPT_IN && mini && Connect.lowMood() && !this.flexRisk(habit) && !Habits.isDoneOn(habit,DateUtils.todayStr()) ? '<p class="connected-advice">مزاجك منخفض اليوم. جرّب نسخة الدقيقتين إذا كانت تناسبك.</p>' : '';
     const completedToday = Habits.isCompletedToday(habit);
-    const firstReminder = Habits.orderedSavedReminders(habit)[0];
-    const typeIcon=VI_ICONS[({normal:'book',quant:'drop',negative:'wave',window:'clock'})[habit.hType]] || VI_ICONS.leaf;
+    const savedReminder = Habits.orderedSavedReminders(habit)[0];
+    const firstReminder = savedReminder ? (arabicTimeLabel(savedReminder) || savedReminder) : '';
+    const typeIcon=habitTypeIcon(habit);
     const todayKey=DateUtils.todayStr();
     const todayState=Habits.dayState(habit,todayKey);
+    // كل نوع له علامة في الخانة نفسها: العادي دائرة إنجاز، والكمي حلقة تقدّم
+    // اليوم، والسلبي درع صمود. العلامة عرض لا فعل، فتبقى أزرار الصف كما هي.
+    const quantMark=(() => {
+      if (habit.hType!=='quant') return '';
+      const v=Habits.getCompletion(habit, DateUtils.todayStr());
+      const target=habit.target||1, value=typeof v==='number'?v:0;
+      const pct=Math.max(0, Math.min(1, value/target));
+      const c=2*Math.PI*15.5;
+      return `<span class="vi-today-check vi-today-mark" aria-hidden="true"><svg viewBox="0 0 36 36" class="vi-mark-ring"><circle cx="18" cy="18" r="15.5" class="vi-mark-track"/><circle cx="18" cy="18" r="15.5" class="vi-mark-fill" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c*(1-pct)).toFixed(1)}"/></svg></span>`;
+    })();
+    const windowMark=habit.hType==='window'?`<span class="vi-today-check vi-today-mark vi-mark-window" aria-hidden="true">${VI_ICONS.clock||VI_ICONS.check}</span>`:'';
+    const negativeMark=habit.hType==='negative'?`<span class="vi-today-check vi-today-mark vi-mark-negative" aria-hidden="true">${VI_ICONS.shield||VI_ICONS.check}</span>`:'';
     const check=habit.hType==='normal' && !Habits.isMulti(habit) && !habit.items.length && ['done','pending','mini','missed'].includes(todayState)
-      ? `<button type="button" class="vi-today-check" aria-label="${completedToday?'تراجع عن إكمال اليوم':'سجّل إكمال اليوم'}: ${escapeAttr(habit.name)}" aria-pressed="${completedToday}" data-action="toggle-day" data-date="${todayKey}" data-habit-id="${habit.id}">${VI_ICONS.check}</button>`:'';
+      ? `<button type="button" class="vi-today-check" aria-label="${completedToday?'تراجع عن إكمال اليوم':'سجّل إكمال اليوم'}: ${escapeAttr(habit.name)}" aria-pressed="${completedToday}" data-action="toggle-day" data-date="${todayKey}" data-habit-id="${habit.id}">${VI_ICONS.check}</button>`
+      : (quantMark || negativeMark || windowMark || '');
     let cardClass = 'habit-card';
     if (completedToday) cardClass += ' completed-today';
     if (habit.hType === 'quant') cardClass += ' is-quant';
     if (habit.hType === 'negative') cardClass += ' negative';
     if (Habits.isPaused(habit)) cardClass += ' is-paused';
     let tagsHtml = '';
+    if (habit.hType === 'window' && habit.windowFrom && habit.windowTo) tagsHtml += `<span class="habit-tag window"><bdi dir="ltr">${arDigits(habit.windowFrom)}–${arDigits(habit.windowTo)}</bdi></span>`;
     if (habit.hType === 'quant') tagsHtml += `<span class="habit-tag quant">${habit.timer ? 'مؤقت' : (habit.qMode === 'atMost' ? 'حد أقصى' : 'كمية')}</span>`;
     if (Habits.isMulti(habit)) tagsHtml += `<span class="habit-tag multi">${habit.perDay > 1 ? uiCount(habit.perDay,'time') : 'أكثر من مرة'}</span>`;
     if (habit.hType === 'negative') tagsHtml += `<span class="habit-tag neg">سلبية</span>`;
@@ -5139,7 +5678,7 @@ const UI = {
       const pctText=atMost?(over?'تجاوزت':(typeof v==='number'?'ضمن الحد':'')):(value>target?'+'+(value-target):Math.round(pct)+'%');
       quantHtml = `<div class="quant-progress">
         <div class="quant-progress-header">
-          <span class="quant-progress-value">${value}<span style="color:var(--text-2); font-size:13px; font-weight:500;"> / ${targetText} ${escapeHtml(habit.unit || '')}</span></span>
+          <span class="quant-progress-value">${value}<span style="color:var(--text-2); font-size:13px; font-weight:500;"> / ${targetText} <bdi data-user-text>${escapeHtml(habit.unit || '')}</bdi></span></span>
           <span class="quant-progress-target">${pctText}</span>
         </div>
         <div class="quant-progress-bar"><div class="quant-progress-fill" style="width:${pct}%${over ? ';background:var(--danger)' : ''}"></div></div>
@@ -5147,14 +5686,14 @@ const UI = {
           ${Habits.quickAdds(habit).map(n => `<button type="button" class="chip" data-action="quant-add" data-delta="${n}" data-habit-id="${habit.id}">+${n}</button>`).join('')}
           <select class="quant-select" data-habit-id="${habit.id}" aria-label="سجّل كمية">
             <option value="">سجّل كمية…</option>
-            ${Habits.quantOptions(habit).map(n => `<option value="${n}">${n} ${escapeHtml(habit.unit || '')}</option>`).join('')}
+            ${Habits.quantOptions(habit).map(n => `<option value="${n}">${n} <span data-user-text>${escapeHtml(habit.unit || '')}</span></option>`).join('')}
           </select>
         </div>
         ${this.timerHtml(habit)}
       </div>`;
     }
     return `<div class="${cardClass}" data-vi-type="${habit.hType}" data-habit-id="${habit.id}" style="animation-delay:${index * 0.04}s; --habit-color:${safeColor(habit.color)}">
-      <div class="vi-habit-heading"><div class="habit-card-header" data-action="open-detail" data-habit-id="${habit.id}" role="button" tabindex="0" aria-label="تفاصيل ${escapeHtml(habit.name)}">
+      <div class="vi-habit-heading">${check}<div class="habit-card-header" data-action="open-detail" data-habit-id="${habit.id}" role="button" tabindex="0" aria-label="تفاصيل ${escapeHtml(habit.name)}">
         <div class="habit-icon-circle">${typeIcon}</div>
         <div class="habit-info">
           <div class="habit-name">${escapeHtml(habit.name)}</div>
@@ -5162,25 +5701,32 @@ const UI = {
             <span>${Habits.scheduleLabel(habit)}</span>
             ${firstReminder?`<bdi class="vi-time">${escapeHtml(firstReminder)}</bdi>`:''}
             <span class="habit-meta-dot"></span>
-            <span>قوة ${strength}%</span>
+            <span>قوة ${arDigits(strength)}٪</span>
             ${tagsHtml ? '<span class="habit-meta-dot"></span>' + tagsHtml : ''}
           </div>
         </div>
-        <div class="streak-badge ${streakClass}"><svg class="ui-flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg><bdi>${streak.current}</bdi></div>
-      </div>${check}</div>
-      ${this.flexRiskHtml(habit)}${miniAdvice}
-      ${low || prominentMini ? mini : ''}
-      ${quantHtml}
-      ${this.multiRowHtml(habit)}
-      ${this.checklistHtml(habit)}
-      ${this.habitPlanActions(habit)}
-      ${low || prominentMini ? '' : mini}
-      <div class="habit-strength">
-        <div class="strength-track"><div class="strength-fill" style="width:${strength}%; background:${strengthColor};"></div></div>
-        <div class="strength-percent">${strength}%</div>
-      </div>
-      ${this.flexCard(habit)}${this.connectedCounts('card',[habit])}${STABILIZE_OPT_IN && habit.hType==='quant'?StablePolicies.raiseHtml(habit):''}
-      <div class="day-grid">${daysHtml}</div>
+        <div class="streak-badge ${streakClass}"><svg class="ui-flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg><bdi>${arDigits(streak.current)}</bdi></div>
+      </div></div>
+      <!-- The title above is the only control announced for Details. The strip
+           stays tappable for the pointer, but it is out of the accessibility tree
+           and out of the tab order so a screen reader hears one control, not two
+           with the same name. -->
+      <div class="row-dots day-grid" data-action="open-detail" data-habit-id="${habit.id}" aria-hidden="true">${daysHtml}</div>
+      <div class="row-controls">${quantHtml}${this.multiRowHtml(habit)}${this.checklistHtml(habit)}</div>
+      <details class="row-more">
+        <summary><span>المزيد</span><span class="row-more-strength">قوة <bdi>${arDigits(strength)}٪</bdi></span></summary>
+        <div class="row-more-body">
+          ${this.flexRiskHtml(habit)}${miniAdvice}
+          ${low || prominentMini ? mini : ''}
+          ${this.habitPlanActions(habit)}
+          ${low || prominentMini ? '' : mini}
+          <div class="habit-strength">
+            <div class="strength-track"><div class="strength-fill" style="width:${strength}%; background:${strengthColor};"></div></div>
+            <div class="strength-percent">${arDigits(strength)}٪</div>
+          </div>
+          ${this.flexCard(habit)}${this.connectedCounts('card',[habit])}${STABILIZE_OPT_IN && habit.hType==='quant'?StablePolicies.raiseHtml(habit):''}
+        </div>
+      </details>
     </div>`;
   },
   connectedButton(action,label,attrs='') { return `<button type="button" class="chip plan-chip" data-p4="${action}" ${attrs}>${label}</button>`; },
@@ -5204,49 +5750,82 @@ const UI = {
     if (!CONNECT_OPT_IN || !this.reviewKey().open) return '';
     return `${this.connectedCounts('review')}${this.connectedReasons('review')}${State.habits.length?`<div class="connected-panel">${this.connectedButton('open-review-actions','غيّر خطوة للأسبوع القادم')}</div>`:''}`;
   },
-  paintConnectedReview() {
+  // عنوان التغيير المحفوظ: التجويد بالأسابيع الفعلية لا بصيغة المفرد العامة
+  connectActionTitle(type,weeks) {
+    const titles={goal:'خفّف الهدف الكمي',mini:'اضبط المصغّرة',reminder:'عدّل التذكير',week:'جمّد أسبوعاً'};
+    if (type!=='week') return titles[type] || '';
+    const w=Number(weeks)||1;
+    return w===1?'جمّد أسبوعاً':w===2?'جمّد أسبوعين':`جمّد ${arDigits(w)} أسابيع`;
+  },
+  paintConnectedReview(target) {
+    const host = target || this.el('responseBody');
     const rows=Connect.actions().filter(a=>!a.reverted&&(a.type!=='week' || a.end>DateUtils.todayStr()));
     const titles={goal:'خفّف الهدف الكمي',mini:'اضبط المصغّرة',reminder:'عدّل التذكير',week:'جمّد أسبوعاً'};
-    this.el('responseBody').innerHTML=`<div class="connected-panel p4-review-fields">
-      <label>العادة<select id="p4ReviewHabit" class="text-input">${State.habits.map(h=>`<option value="${escapeAttr(h.id)}">${escapeHtml(h.name)}</option>`).join('')}</select></label>
-      <label>التغيير<select id="p4ReviewType" class="text-input">${Object.entries(titles).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>
-      <label id="p4ValueLabel">الهدف الجديد<input id="p4ReviewValue" class="text-input" type="number" min="0" step="any"></label>
-      ${this.connectedButton('preview-review','معاينة الأثر قبل الحفظ')}<div id="p4Preview" role="status"></div>
-    </div>${rows.map(a=>`<div class="connected-panel">${escapeHtml(Habits.getById(a.habit)?.name || 'عادة غير معروضة')}: ${titles[a.type]} ${this.connectedButton('undo-review','تراجع عن التغيير',`data-review-id="${escapeAttr(a.id)}"`)}</div>`).join('')}`;
+    // بعد الحفظ (أو التراجع) يرجع النموذج لحالة محايدة: لا نوع مختار، ولا حقل قيمة، ولا معاينة،
+    // والعادة المختارة تبقى كما هي حتى يجرّب المستخدم تغييراً آخر على نفس العادة
+    const prevHabit=host.querySelector('#p4ReviewHabit')?.value;
+    const habitOptions=State.habits.map(h=>`<option value="${escapeAttr(h.id)}"${h.id===prevHabit?' selected':''}>${escapeHtml(h.name)}</option>`).join('');
+    host.innerHTML=`<div class="connected-panel p4-review-fields">
+      <label>العادة<select id="p4ReviewHabit" class="text-input">${habitOptions}</select></label>
+      <label>التغيير<select id="p4ReviewType" class="text-input" data-p4-change="change-type"><option value="" selected>اختر نوع التغيير</option>${Object.entries(titles).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>
+      <label id="p4ValueLabel" hidden>الهدف الجديد<input id="p4ReviewValue" class="text-input" type="number" min="0" step="any" inputmode="decimal"></label>
+      ${this.connectedButton('preview-review','معاينة الأثر قبل الحفظ','disabled')}<div id="p4Preview" role="status"></div>
+    </div>${rows.map(a=>`<div class="connected-panel">${escapeHtml(Habits.getById(a.habit)?.name || 'عادة غير معروضة')}: ${this.connectActionTitle(a.type,a.weeks)} ${this.connectedButton('undo-review','تراجع عن التغيير',`data-review-id="${escapeAttr(a.id)}"`)}</div>`).join('')}`;
     this._p4Preview=null;
   },
   focusReviewPreview() {
-    this.el('responseBody').querySelector('[data-p4="preview-review"]')?.focus();
+    const b=this.el('responseBody').querySelector('[data-p4="preview-review"]');
+    (b && !b.disabled ? b : this.el('p4ReviewType'))?.focus();
   },
   formatConnectedPreview(p) {
     const h=Habits.getById(p.habit), v=x=>escapeHtml(String(x || 'بدون'));
-    const timing=p.end?`<bdi>${p.start} – ${p.end}</bdi>`:p.start===DateUtils.todayStr()?'من اليوم':`من <bdi>${p.start}</bdi>`;
-    return `<p><b>${escapeHtml(h.name)} فقط</b></p><p>قبل: ${v(p.before)}<br>بعد: ${v(p.next?p.next.join('، '):p.value)}</p><p>${timing} • السجل السابق لا يتغيّر.</p>${this.connectedButton('commit-review','احفظ هذا التغيير')}${this.connectedButton('cancel-review','ألغ المعاينة')}`;
+    const arDay=iso=>String(DateUtils.formatArabic(DateUtils.parse(iso))).replace(/^[^،]*،\s*/, '');
+    const timing=p.end?`<bdi>${arDay(p.start)} – ${arDay(p.end)}</bdi>`:p.start===DateUtils.todayStr()?'من اليوم':`من <bdi>${arDay(p.start)}</bdi>`;
+    return `<p><b>${escapeHtml(h.name)} فقط</b></p><p>قبل: ${v(p.before)}<br>بعد: ${v(p.label || (p.next?p.next.join('، '):p.value))}</p><p>${timing} • السجل السابق لا يتغيّر.</p>${this.connectedButton('commit-review','احفظ هذا التغيير')}${this.connectedButton('cancel-review','ألغ المعاينة')}`;
   },
   onConnected(btn) {
-    const action=btn.dataset.p4;
+    const action=btn.dataset.p4 || btn.dataset.p4Change;
     if (['preview-review','cancel-review','commit-review','undo-review'].includes(action) &&
-        (State.currentView!=='home' || this._response?.kind!=='connected-review' || !this.el('responseBody').contains(btn))) return;
+        (State.currentView!=='home' || !['connected-review','weekly-review'].includes(this._response?.kind) || !this.el('responseBody').contains(btn))) return;
     switch(action) {
       case 'mood-order': {
         if (Connect.setMoodOrder(!Connect.moodOrder())) {this.renderFocusView();this.el('otherView').querySelector('[data-p4="mood-order"]')?.focus();}return;
       }
       case 'open-review-actions': {
         if (State.currentView!=='home' || this._response?.kind!=='weekly-review' || !this.reviewKey().open || !this.el('responseBody').contains(btn)) return;
-        this._response={kind:'connected-review'};this.el('responseTitle').textContent='غيّر عادة واحدة';this.el('responseOverlay').classList.add('active');this.paintConnectedReview();this.el('responseClose').focus();return;
+        this.paintConnectedReview(this.el('reviewStepSlot'));
+        const slot=this.el('reviewStepSlot');
+        if (slot) { slot.hidden=false; slot.scrollIntoView({block:'nearest'}); slot.querySelector('select, input, button')?.focus(); }
+        return;
+      }
+      case 'change-type': {
+        const t=this.el('p4ReviewType')?.value, v=this.el('p4ReviewValue'), l=this.el('p4ValueLabel');
+        if (!v) return;
+        const pv0=this.el('p4Preview'), pbtn=this.el('responseBody').querySelector('[data-p4="preview-review"]');
+        this._p4Preview=null; if(pv0) pv0.textContent='';
+        if (!t) { if(l) l.hidden=true; v.value=''; v.type='number'; if(pbtn) pbtn.disabled=true; return; }
+        if (pbtn) pbtn.disabled=false;
+        if (l) l.hidden=false;
+        if (t==='reminder') { v.type='time'; v.removeAttribute('min'); v.removeAttribute('max'); v.removeAttribute('step'); v.removeAttribute('inputmode'); if(l&&l.firstChild) l.firstChild.textContent='وقت التذكير'; }
+        else if (t==='week') { v.type='number'; v.min='1'; v.max='8'; v.step='1'; v.setAttribute('inputmode','numeric'); if(l&&l.firstChild) l.firstChild.textContent='عدد الأسابيع (١–٨)'; }
+        else { v.type='number'; v.min='0'; v.removeAttribute('max'); v.step='any'; v.setAttribute('inputmode','decimal'); if(l&&l.firstChild) l.firstChild.textContent=t==='goal'?'الهدف الجديد':t==='mini'?'المصغّرة الجديدة':'القيمة'; }
+        v.value=''; UI.paintReviewTimeFace(v); this._p4Preview=null; const pv=this.el('p4Preview'); if(pv) pv.textContent='';
+        v.focus();
+        return;
       }
       case 'preview-review': {
-        const h=Habits.getById(this.el('p4ReviewHabit').value), t=this.el('p4ReviewType').value;
+        const t0=this.el('p4ReviewType')?.value; if (!t0) return;
+        const h=Habits.getById(this.el('p4ReviewHabit').value), t=t0;
         const p=Connect.preview(h,t,this.el('p4ReviewValue').value);
         this._p4Preview=p;this.el('p4Preview').innerHTML=p?this.formatConnectedPreview(p):'<p>هذا التغيير غير صالح لهذه العادة. راجع القيمة أو اختر عادة مناسبة.</p>';return;
       }
       case 'cancel-review': this._p4Preview=null;this.el('p4Preview').textContent='أُلغيت المعاينة. لم يتغيّر شيء.';this.focusReviewPreview();return;
       case 'commit-review': {
         if (!Connect.commit(this._p4Preview)) {this.el('p4Preview').textContent='لم يُحفظ. أعد المعاينة وتأكد أن المراجعة مفتوحة.';this.focusReviewPreview();return;}
-        Notifications.scheduleAll();this.render();this.paintConnectedReview();this.el('p4Preview').textContent='حُفظ التغيير للعادة المحددة فقط.';this.focusReviewPreview();return;
+        Notifications.scheduleAll();this.render();this.paintConnectedReview(this.el('reviewStepSlot'));const pv=this.el('p4Preview');if(pv)pv.textContent='حُفظ التغيير للعادة المحددة فقط.';this.focusReviewPreview();return;
       }
       case 'undo-review': {
-        if (Connect.undo(btn.dataset.reviewId)) {Notifications.scheduleAll();this.render();this.paintConnectedReview();this.el('p4Preview').textContent='تم التراجع مع حفظ الأيام السابقة.';this.focusReviewPreview();}return;
+        if (Connect.undo(btn.dataset.reviewId)) {Notifications.scheduleAll();this.render();this.paintConnectedReview(this.el('reviewStepSlot'));const pv2=this.el('p4Preview');if(pv2)pv2.textContent='تم التراجع مع حفظ الأيام السابقة.';this.focusReviewPreview();}return;
       }
       case 'edit-slip': {
         const h=Habits.getById(btn.dataset.habitId);if (!h || !Rescue.events(h).some(e=>e.id===btn.dataset.eventId)) return;
@@ -5611,10 +6190,10 @@ const UI = {
     return new Date(ts).toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' });
   },
   // صف التسجيلات في بطاقة العادة المتعددة: تسجيلات اليوم + زر تسجيل + زر تراجع
-  checklistHtml(habit) {
+  checklistHtml(habit, dateStr = DateUtils.todayStr()) {
     if (!Habits.isChecklist(habit)) return '';
-    const on = Habits.checkedIds(habit, DateUtils.todayStr());
-    return `<div class="checklist-row">${habit.items.map(i => `<button type="button" class="chip check-item ${on.includes(i.id) ? 'on' : ''}" data-action="check-item" data-habit-id="${habit.id}" data-item-id="${i.id}" aria-pressed="${on.includes(i.id)}">${on.includes(i.id) ? '✓ ' : ''}${escapeHtml(i.name)}</button>`).join('')}</div>`;
+    const on = Habits.checkedIds(habit, dateStr);
+    return `<div class="checklist-row">${habit.items.map(i => `<button type="button" class="chip check-item ${on.includes(i.id) ? 'on' : ''}" data-action="check-item" data-habit-id="${habit.id}" data-item-id="${i.id}" data-date="${dateStr}" aria-pressed="${on.includes(i.id)}">${on.includes(i.id) ? '✓ ' : ''}${escapeHtml(i.name)}</button>`).join('')}</div>`;
   },
   multiRowHtml(habit) {
     if (!Habits.isMulti(habit)) return '';
@@ -5806,7 +6385,7 @@ const UI = {
       <div class="rh-stats-entries">${checklists.map(h => `<button type="button" class="rh-entry" aria-haspopup="dialog" data-item-history="${escapeAttr(h.id)}"><bdi>${escapeHtml(h.name)}</bdi><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>`).join('')}</div>
     </section>`;
   },
-  renderGardenView() { Garden.render(); },
+  renderGardenView() { Garden.render(); localizeDigits(document.body); snapType(document.body); },
   renderAchievementsView() {
     if (TRACKS_OPT_IN) {this.renderAchievementTracks();return;}
     const all = Achievements.getAll();
@@ -5839,7 +6418,7 @@ const UI = {
     const card=a=>{
       const upcoming=a.goals.find(n=>!a.reached.includes(n) && !a.retained.includes(n)) || a.goals.at(-1);
       const chips=a.goals.length>1?`<div class="track-levels">${a.goals.map((n,i)=>`<span class="track-level ${a.reached.includes(n) || a.retained.includes(n)?'earned':''}">${a.id==='streak'?`<span class="vi-medal vi-medal-${i}">${VI_ICONS[i===3?'diamond':'medal']}</span><b>${names[i]}</b><small>${uiCount(n,'day')}</small>`:`${names[i]} <bdi>${n}</bdi>`}</span>`).join('')}</div>`:'';
-      return `<article class="track-badge${a.id==='streak'?' ui-streak-hero':''}" data-track-badge="${a.id}" data-unlocked="${a.unlocked}"><div class="track-title"><h3><span class="vi-badge-icon">${VI_ICONS[({streak:'flame',noTwo:'shield',mini:'clock',wave:'wave',engineer:'steps',volume:'strength'})[a.id]||'medal']}</span>${a.title}</h3>${a.unlocked?'<span>مفتوح</span>':a.cur>0?'<span>قيد التقدّم</span>':''}</div><p>${a.desc}</p>${chips}<p class="track-raw" dir="rtl">${progressOutOf(a.cur, upcoming, trackGoalUnit(upcoming, a.unit))}</p><progress aria-label="تقدّم ${a.title}" value="${Math.min(a.cur,upcoming)}" max="${upcoming}"></progress>${a.retained.some(n=>!a.reached.includes(n))?'<p class="track-kept">المستوى السابق محفوظ؛ العدّ يعرض السجل الحالي.</p>':''}</article>`;
+      return `<article class="track-badge${a.id==='streak'?' ui-streak-hero':''}" data-track-badge="${a.id}" data-unlocked="${a.unlocked}"><div class="track-title"><h3><span class="vi-badge-icon">${VI_ICONS[({streak:'flame',noTwo:'shield',mini:'clock',wave:'wave',engineer:'steps',volume:'strength'})[a.id]||'medal']}</span>${a.title}</h3>${a.unlocked?'<span>مفتوح</span>':a.cur>0?'<span>قيد التقدّم</span>':''}</div><p>${a.desc}</p>${chips}<p class="track-raw" dir="rtl">${progressOutOf(Math.min(a.cur,upcoming), upcoming, trackGoalUnit(upcoming, a.unit))}</p><progress aria-label="تقدّم ${a.title}" value="${Math.min(a.cur,upcoming)}" max="${upcoming}"></progress>${a.retained.some(n=>!a.reached.includes(n))?'<p class="track-kept">المستوى السابق محفوظ؛ العدّ يعرض السجل الحالي.</p>':''}</article>`;
     };
     const archived=items=>items.length?`<details class="track-legacy"><summary>إنجازات سابقة محفوظة (${items.length})</summary><ul>${items.map(a=>`<li data-legacy-achievement="${a.id}"><b>${a.title}</b> · مفتوح سابقاً <p>${a.desc}</p></li>`).join('')}</ul></details>`:'';
     this.el('otherView').innerHTML=`<div class="achievements-container achievement-tracks"><header class="insight-card track-intro"><h2>مسارات الإنجازات</h2><p>تقدّمك من السجل، وإنجازاتك السابقة محفوظة.</p></header>${Object.entries(AchievementTracks).map(([key,title])=>`<section class="achievement-track" data-achievement-track="${key}" aria-labelledby="track-${key}"><h2 id="track-${key}">${title}</h2><div class="track-grid">${all.filter(a=>a.track===key).sort((a,b)=>Number(b.id==='streak')-Number(a.id==='streak')).map(card).join('')}</div>${archived(legacy.filter(a=>a.track===key))}</section>`).join('')}</div>`;
@@ -5895,6 +6474,7 @@ const UI = {
       }
     }
     this.el('editorOverlay').classList.add('active');
+    localizeDigits(this.el('editorOverlay'));
     this.el('habitNameInput').focus({preventScroll:true});
     if (restored) this.toast('استعدنا مسودة العادة التي كنت تكتبها.', 'info');
   },
@@ -6031,7 +6611,7 @@ const UI = {
     });
     this.el('weeklyOptions').style.display = State.formDraft.scheduleType === 'weekly' ? 'block' : 'none';
     this.el('frequencyOptions').style.display = State.formDraft.scheduleType === 'frequency' ? 'block' : 'none';
-    this.el('weekdayGrid').innerHTML = WEEK_ORDER.map(idx => `<button type="button" class="weekday-btn ${State.formDraft.weeklyDays.includes(idx) ? 'selected' : ''}" data-day="${idx}">${WEEKDAY_FULL[idx].replace(/^ال/, '')}</button>`).join('');
+    this.el('weekdayGrid').innerHTML = [0,1,2,3,4,5,6].map(idx => { const on = State.formDraft.weeklyDays.includes(idx); return `<button type="button" class="weekday-btn ${on ? 'selected' : ''}" data-day="${idx}" aria-pressed="${on}"><span class="weekday-dot" aria-hidden="true"></span><span class="weekday-name">${WEEKDAY_FULL[idx].replace(/^ال/, '')}</span></button>`; }).join('');
     this.el('freqValue').textContent = State.formDraft.frequency;
     this.el('targetMinus').disabled = State.formDraft.target <= 1;
     const dr = State.formDraft;
@@ -6076,19 +6656,60 @@ const UI = {
     syncAria();
   },
   paintEditorSummaries() {
+    { const fd = this.el('frequencyDisclosure'); if (fd) fd.open = true; }
     const d=State.formDraft, valid=[...new Set(d.reminders.filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))];
     const windowed=d.hType==='window', times=windowed?(d.windowReminder && d.windowFrom?[d.windowFrom]:[]):valid;
     const dayList=d.weeklyDays;
     const schedule={daily:'كل يوم',weekly:dayList.length===7?'كل يوم':dayList.length?`${dayList.length} أيام في الأسبوع`:'لم تُحدّد الأيام',
       frequency:`${uiCount(d.frequency,'time')} أسبوعياً`,interval:`كل ${uiCount(d.intervalDays,'day',true)}`,
       monthdays:d.monthDays.length?`${d.monthDays.length} من أيام الشهر`:'لم تُحدّد الأيام'};
-    this.el('editorFrequencySummary').textContent=schedule[d.scheduleType] || '';
+    const styleName={daily:'يومية',weekly:'أيام محددة',frequency:'مرات بالأسبوع',interval:'كل عدة أيام',monthdays:'أيام الشهر'};
+    this.el('editorFrequencySummary').textContent=styleName[d.scheduleType] || '';
+    { const det=this.el('editorFrequencyDetail'); if(det) det.textContent=schedule[d.scheduleType] || ''; }
     const items=String(d.itemsText || '').split('\n').filter(v=>v.trim()).length;
-    this.el('editorItemsSummary').textContent=items?`البنود (${items})`:'أضف بنوداً';
+    this.el('editorItemsSummary').textContent=items?`${arabicDigits(items)} بنود`:'لا بنود';
+    const afterHabit=d.after?Habits.getById(d.after):null;
+    const stackFirst=String(d.stack||'').split('\n').map(v=>v.trim()).filter(Boolean)[0]||'';
+    const startParts=[afterHabit?afterHabit.name:'',stackFirst].filter(Boolean);
+    const startEl=this.el('editorStartSummary');
+    if(startEl) startEl.textContent=startParts.length?startParts.join(' · '):'اختياري';
     const note=this.el('editorFirstReminderNote');
-    note.hidden=!times.length; note.textContent=windowed?'أول النافذة':'أول وقت محفوظ';
-    this.el('editorFirstReminder').textContent=times[0] || 'بدون تذكير';
+    note.hidden=true; note.textContent=windowed?'أول النافذة':'أول وقت محفوظ';
+    this.el('editorFirstReminder').textContent=times[0] ? (arabicTimeLabel(times[0])||times[0]) : 'بدون تذكير';
     this.el('editorReminderManage').textContent=`إدارة التذكيرات (${times.length})`;
+    this.paintEditorPreview(schedule[d.scheduleType] || '');
+  },
+  paintEditorPreview(scheduleText) {
+    const d = State.formDraft || {};
+    const name = this.el('editorPreviewName'), meta = this.el('editorPreviewMeta'), dot = this.el('editorPreviewDot');
+    if (!name || !meta) return;
+    const days = (Array.isArray(d.weeklyDays) ? [...d.weeklyDays] : []).filter(i => Number.isInteger(i) && i >= 0 && i <= 6).sort((a, b) => a - b);
+    const dayText = days.map(i => WEEKDAY_FULL[i].replace(/^ال/, '')).join('، ');
+    const parts = [];
+    const line = (d.scheduleType === 'weekly' && dayText) ? dayText : scheduleText;
+    if (line) parts.push(line);
+    const windowed = d.hType === 'window' && d.windowReminder && d.windowFrom;
+    const times = (windowed ? [d.windowFrom] : (Array.isArray(d.reminders) ? [...d.reminders] : [])).filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)).sort();
+    const firstTime = times.length ? arabicTimeLabel(times[0]) : '';
+    if (firstTime) parts.push(firstTime);
+    name.textContent = String(d.name || '').trim() || 'عادة جديدة';
+    meta.textContent = parts.join(' · ');
+    if (dot) dot.style.background = d.color || 'var(--paper-clay)';
+    const nextEl = this.el('editorNextDates');
+    if (nextEl) {
+      const probe = { hType: d.hType, createdAt: Date.parse((d.startDate || DateUtils.todayStr()) + 'T00:00:00'),
+        schedule: { type: d.scheduleType, days: [...(d.weeklyDays || [])], frequency: d.frequency, interval: d.intervalDays || 2, monthDays: [...(d.monthDays || [])], anchor: d.startDate || DateUtils.todayStr() } };
+      const out = []; const base = new Date();
+      for (let i = 0; i < 60 && out.length < 3; i++) {
+        const day = DateUtils.addDays(base, i);
+        let ok = false;
+        try { ok = Habits.isScheduled(probe, day); } catch (_) { ok = false; }
+        if (ok) out.push(day);
+      }
+      const labels = out.map((day, i) => `${WEEKDAY_FULL[day.getDay()]} ${arabicDigits(day.getDate())}${i === 0 ? ' ' + MONTHS[day.getMonth()] : ''}`);
+      nextEl.textContent = labels.length ? `المواعيد الجاية: ${labels.join(' · ')}` : '';
+      nextEl.hidden = !labels.length;
+    }
   },
   updateBridgePreview() {
     const h=Habits.getById(State.editingHabitId), m=QuantitySlice.marker(h);
@@ -6486,14 +7107,17 @@ const UI = {
     const row = this.el('installRow'); if (!row) return;
     row.style.display = Install.standalone() ? 'none' : '';
     const hint = this.el('installRowHint');
-    if (hint) hint.textContent = Install._evt ? 'اضغط لتثبيت التطبيق على جهازك' : Install.steps();
+    if (hint) hint.textContent = Install.ios() ? 'التطبيق مش مثبت على iPhone — تذكيرات ما بتشتغلش قبل التثبيت' : 'التطبيق مش مثبت — تذكيرات الخلفية ما بتشتغلش قبل التثبيت';
+    row.setAttribute('aria-label', Install.steps());
   },
   openDetail(habitId, trigger) {
     const h = Habits.getById(habitId); if (!h) return;
     const detail=this.el('detailOverlay');
     State.detailHabitId = habitId;
+    State.detailDay = null;
     this.el('detailName').textContent = h.name;
     this.el('detailHeroIcon').style.background = h.color;
+    this.el('detailHeroIcon').innerHTML = habitTypeIcon(h);
     this.el('detailSchedule').textContent = 'التكرار: ' + Habits.scheduleLabel(h) + ' • ' + Habits.typeLabel(h);
     this.renderPauseBtn(h);
     this.renderPlan(h);
@@ -6506,8 +7130,12 @@ const UI = {
     const historyButton = this.el('itemHistoryFromDetail');
     historyButton.hidden = !ItemHistory.canOpen(h);
     historyButton.dataset.itemHistory = historyButton.hidden ? '' : habitId;
+    this.renderFigures(h);
     this.renderHeatmap(h);
+    this.renderStripMap(h);
+    this.renderDetailDay(h);
     this.renderRecentDays(h);
+    this.renderPlanRow(h);
     this.renderJournal(h);
     detail.classList.add('active');
   },
@@ -6516,12 +7144,13 @@ const UI = {
     const an = Habits.anchorOf(h);
     const deps = Habits.dependentsOf(h);
     const rows = [];
-    if (h.identity) rows.push(`<div class="plan-identity">«${escapeHtml(h.identity)}»</div>`);
-    if (h.stack || an) rows.push(`<div class="plan-row"><b>خطتي:</b> ${an ? 'بعد أن أنتهي من ' + escapeHtml(an.name) + '، ' : ''}سأفعل «${escapeHtml(h.name)}»${h.stack ? ' ' + escapeHtml(h.stack) : ''}</div>`);
-    if (h.tiny) rows.push(`<div class="plan-row"><b>نسخة الدقيقتين:</b> ${escapeHtml(h.tiny)}</div>`);
+    if (h.identity) rows.push(`<div class="plan-identity">«<bdi data-user-text>${escapeHtml(h.identity)}</bdi>»</div>`);
+    if (h.stack || an) rows.push(`<div class="plan-row"><b>خطتي:</b> ${an ? 'بعد أن أنتهي من ' + '<bdi data-user-text>' + escapeHtml(an.name) + '</bdi>' + '، ' : ''}سأفعل «<bdi data-user-text>${escapeHtml(h.name)}</bdi>»${h.stack ? ' ' + escapeHtml(h.stack) : ''}</div>`);
+    if (h.tiny) rows.push(`<div class="plan-row"><b>نسخة الدقيقتين:</b> <bdi data-user-text>${escapeHtml(h.tiny)}</bdi></div>`);
     if (deps.length) rows.push(`<div class="plan-row"><b>تليها:</b> ${deps.map(d => escapeHtml(d.name)).join('، ')}</div>`);
     el.innerHTML = rows.join('');
-    el.style.display = rows.length ? '' : 'none';
+    el.style.display = 'none';
+    const row = this.el('detailPlanRow'); if (row) { row.hidden = !rows.length; row.setAttribute('aria-expanded','false'); }
   },
   renderPauseBtn(h) {
     const b = this.el('detailPause'); if (!b) return;
@@ -6562,7 +7191,7 @@ const UI = {
     this.render();
   },
   closeDetail() {
-    this.el('detailOverlay').classList.remove('active'); State.detailHabitId = null; this.render();
+    this.el('detailOverlay').classList.remove('active'); State.detailHabitId = null; State.detailDay = null; this.render();
   },
   renderHeatmap(habit) {
     const WEEKS = 13;
@@ -6616,6 +7245,79 @@ const UI = {
     if (legend) {
       legend.querySelectorAll('.legend-mid').forEach(cell => { cell.style.background = habit.color; });
     }
+  },
+  renderFigures(h) {
+    const strip = this.el('detailStrip'); if (!strip) return;
+    const today = new Date(); const cells = [];
+    for (let i = 20; i >= 0; i--) {
+      const ds = DateUtils.format(DateUtils.addDays(today, -i));
+      const cls = Habits.dayState(h, ds) === 'before' ? '' : (Habits.isDoneOn(h, ds) ? 'on' : 'off');
+      cells.push(`<i class="${cls}"></i>`);
+    }
+    strip.innerHTML = cells.join('');
+  },
+  renderStripMap(h) {
+    const box = this.el('detailStripMap'); if (!box) return;
+    const today = new Date(); let cells = '';
+    for (let i = 89; i >= 0; i--) {
+      const ds = DateUtils.format(DateUtils.addDays(today, -i));
+      let cls = 'sm';
+      if (Habits.dayState(h, ds) === 'before') cls += ' blank';
+      else if (Habits.isDoneOn(h, ds)) cls += ' done';
+      else if (Habits.getCompletion(h, ds) === 'skipped') cls += ' skip';
+      cells += `<i class="${cls}"></i>`;
+    }
+    box.innerHTML = cells;
+  },
+  detailDayState(h, day) {
+    if (Habits.dayState(h, day) === 'before') return 'قبل إنشاء العادة';
+    const st = Habits.getCompletion(h, day);
+    if (Habits.isPausedOn(h, day)) return Habits.isFrozen(h) ? 'مجمّدة' : 'موقوفة';
+    if (st === 'skipped') return 'راحة';
+    if (Habits.isDoneOn(h, day)) return 'مكتمل';
+    if (Habits.dayState(h, day) === 'mini') return 'نسخة الدقيقتين';
+    if (day === DateUtils.todayStr()) return 'بانتظار الإكمال';
+    return 'غير مكتمل';
+  },
+  renderDetailDay(h) {
+    const day = State.detailDay || DateUtils.todayStr();
+    const isToday = day === DateUtils.todayStr();
+    const label = this.el('detailDayLabel'); if (!label) return;
+    label.textContent = isToday ? 'اليوم' : DateUtils.formatArabic(DateUtils.parse(day));
+    const back = this.el('detailBackToday'); if (back) back.hidden = isToday;
+    const state = this.el('detailDayState'); if (state) state.textContent = this.detailDayState(h, day);
+    const items = this.el('detailItems');
+    if (items) {
+      const has = Habits.isChecklist(h);
+      items.hidden = !has;
+      items.innerHTML = has ? `<div class="checklist-row">${h.items.map(i => {
+        const on = Habits.checkedIds(h, day).includes(i.id);
+        return `<button type="button" class="chip check-item ${on ? 'on' : ''}" data-action="check-item" data-habit-id="${h.id}" data-item-id="${i.id}" data-date="${day}" aria-pressed="${on}">${on ? '✓ ' : ''}<bdi data-user-text>${escapeHtml(i.name)}</bdi></button>`;
+      }).join('')}</div>` : '';
+    }
+    const ta = this.el('journalInput'), ro = this.el('detailNoteRead');
+    const note = (State.dayNotes && State.dayNotes[day]) || '';
+    if (ta) { ta.hidden = !isToday; if (isToday) ta.value = note; }
+    if (ro) { ro.hidden = isToday; ro.textContent = note || 'لا ملاحظة لهذا اليوم'; }
+  },
+  renderPlanRow(h) {
+    const hint = this.el('detailPlanHint'); if (!hint) return;
+    const row = this.el('detailPlanRow'); if (!row) return;
+    const an = Habits.anchorOf(h);
+    const parts = [];
+    if (h.identity) parts.push(h.identity);
+    if (h.stack || an) parts.push(h.stack || '');
+    if (h.tiny) parts.push(h.tiny);
+    const text = parts.filter(Boolean).join(' · ');
+    hint.textContent = text;
+    row.hidden = !text;
+  },
+  selectDetailDay(day) {
+    const h = Habits.getById(State.detailHabitId); if (!h) return;
+    State.detailDay = day;
+    this.renderDetailDay(h);
+    this.renderRecentDays(h);
+    const card = this.el('detailDayCard'); if (card && card.scrollIntoView) card.scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
   renderRecentDays(habit) {
     const today = new Date();
@@ -6676,8 +7378,8 @@ const UI = {
       // إصلاح: تفعيل زر ✓ للعادات الكمية أيضًا
       const completeActive = (status !== 'skipped' && Habits.isDoneOn(habit, dateStr)) ? 'active complete' : '';
       const skipActive = status === 'skipped' ? 'active skip' : '';
-      html += `<div class="recent-day-row${isBefore ? ' before' : ''}">
-        <div class="recent-day-info">
+      const dots = Habits.isChecklist(habit) ? `<div class="recent-day-dots" aria-hidden="true">${habit.items.map(it => `<i class="${Habits.checkedIds(habit, dateStr).includes(it.id) ? 'on' : ''}"></i>`).join('')}</div>` : '';
+      html += `<div class="recent-day-row${isBefore ? ' before' : ''}${State.detailDay === dateStr ? ' selected' : ''}" data-detail-day="${dateStr}"${isBefore ? '' : ' role="button" tabindex="-1"'}>\n        ${dots}\n        <div class="recent-day-info">
           <div class="recent-day-date">${dateLabel}</div>
           <div class="recent-day-status ${statusClass}">${statusLabel}</div>
         </div>
@@ -6692,7 +7394,7 @@ const UI = {
       </div>`;
     }
     if (habit.hType === 'negative') html = '<div class="neg-note">عادة سلبية: ✓ = صمدت، ✗ = زلّة. اليوم بلا تسجيل لا يُحسب نجاحاً: السلسلة من الأيام التي اخترت فيها «صمدت» فقط. الضغط مرة ثانية على اليوم يلغي التسجيل.</div>' + html;
-    this.el('recentDaysList').innerHTML = html;
+    const box = this.el('detailHistoryRows'); if (box) box.innerHTML = html;
   },
   renderJournal(habit) {
     const todayStr = DateUtils.todayStr();
@@ -6742,7 +7444,88 @@ const UI = {
     this.el('hapticHint').style.display = ('vibrate' in navigator) ? 'none' : '';
     this.el('lockRowHint').textContent = Lock.enabled() ? 'مفعّل. اضغط لإلغائه' : 'يمنع الاطلاع العابر، لكنه لا يشفّر البيانات.';
     this.renderInstall();
+    this.openSettingsPage('index', false);
+    this.paintDataStatus();
     this.showSettings();
+  },
+  // فهرس الإعدادات: صفحة واحدة ظاهرة في كل مرة، والعنوان يتغيّر معها
+  settingsPage: 'index',
+  SETTINGS_PAGES: {index:'الإعدادات', appearance:'المظهر والصوت', data:'البيانات والنسخ', sync:'المزامنة', reminders:'التذكيرات', packs:'حزم عادات جاهزة', privacy:'القفل والخصوصية', stats:'إحصائيات', about:'حول التطبيق'},
+  openSettingsPage(name, focus = true) {
+    const overlay = this.el('settingsOverlay'); if (!overlay) return;
+    const key = Object.prototype.hasOwnProperty.call(this.SETTINGS_PAGES, name) ? name : 'index';
+    overlay.querySelectorAll('.settings-page[data-settings-page]').forEach(sec => { sec.hidden = sec.dataset.settingsPage !== key; });
+    this.settingsPage = key;
+    const title = this.el('settingsTitle'); if (title) title.textContent = this.SETTINGS_PAGES[key];
+    const back = this.el('settingsBack'); if (back) back.hidden = key === 'index';
+    const modal = overlay.querySelector('.modal'); if (modal) modal.scrollTo({top:0, behavior:'instant'});
+    if (!focus) return;
+    if (key === 'index') { this.el('settingsClose').focus({preventScroll:true}); return; }
+    const page = overlay.querySelector('.settings-page[data-settings-page="'+key+'"]');
+    const first = page && [...page.querySelectorAll('button,input,select,textarea,a[href],[tabindex]')].find(el => el.tabIndex >= 0 && el.getClientRects().length);
+    (first || back || this.el('settingsClose')).focus({preventScroll:true});
+  },
+  closeSettingsPage() {
+    const from = this.settingsPage;
+    this.openSettingsPage('index', false);
+    const entry = this.el('settingsOverlay')?.querySelector('.settings-entry[data-settings-page="'+from+'"]');
+    (entry || this.el('settingsClose')).focus({preventScroll:true});
+  },
+  // حالة بياناتك: نفس مصادر الحالة الحقيقية (lastExport و مفتاح المزامنة والتثبيت)
+  paintDataStatus() {
+    if (!this.el('dataStatusCard')) return;
+    const set = (id, txt) => { const el = this.el(id); if (el) el.textContent = txt; };
+    let syncOn = false;
+    try { syncOn = !!(window.HabitsSync?.get?.().key || window.HabitsReleaseSync?.value?.().key); } catch (_) {}
+    const last = Number(Settings.data.lastExport || 0);
+    const age = last ? Math.floor((Date.now() - last) / 864e5) : null;
+    const stale = last ? age > 14 : false;
+    const ago = !last ? '' : (age <= 0 ? 'اليوم' : age === 1 ? 'أمس' : 'قبل ' + age + ' يوم');
+    set('dscBackup', last ? ago : 'لا توجد نسخة بعد');
+    set('dscSync', syncOn ? 'مفعّلة' : 'مغلقة');
+    set('dscInstall', Install.standalone() ? 'مثبّت على جهازك' : 'يعمل في المتصفح');
+    const chip = this.el('dscChip');
+    if (chip) {
+      const ok = !!last && !stale;
+      chip.textContent = ok ? 'بياناتك محفوظة' : (last ? 'النسخة قديمة' : 'لا نسخة خارج الجهاز');
+      chip.classList.toggle('warn', !ok);
+      const dot = this.el('dscDot'); if (dot) dot.hidden = ok;
+    }
+    const w = this.el('dscInstallWrap'); if (w) w.hidden = Install.standalone();
+    const instLine = this.el('dscInstall')?.closest('.dsc-line'); if (instLine) instLine.hidden = !Install.standalone();
+    set('entryHint-data', !last ? 'لا توجد نسخة خارج الجهاز' : (stale ? 'آخر نسخة ' + ago + ' — قديمة' : 'آخر نسخة ' + ago));
+    // الصندوق: سطر الوجهات + التحذير من الحالة الحقيقية، وكل الأرقام من التخزين
+    const banner = this.el('backupWarn'); if (banner) banner.hidden = !!(last || syncOn);
+    set('destDevice', State.habits.length ? uiCount(State.habits.length,'habit',true) : 'ما في عادات بعد');
+    set('destFile', last ? 'آخر تصدير ' + ago : 'ما في تصدير');
+    set('destCloud', syncOn ? 'مفتاح مربوط' : 'غير مربوطة');
+    const dot = (id, ok) => { const el = this.el(id); if (el) el.classList.toggle('on', !!ok); };
+    dot('destDotDevice', State.habits.length); dot('destDotFile', !!last); dot('destDotCloud', syncOn);
+    let local = null;
+    try {
+      // نفس مؤشر أرشيف التراجع الذي يقرأه ReleaseData.rollback()، حتى لا يخالف النص الفعل
+      const pointerKey = (typeof ReleaseData !== 'undefined' && ReleaseData.backup) ? ReleaseData.backup : `${DATA_PREFIX}.restoreBackup`;
+      const pointer = localStorage.getItem(pointerKey);
+      const raw = pointer && pointer.startsWith(pointerKey + '.') ? localStorage.getItem(pointer) : null;
+      if (raw) {
+        const rec = (typeof ReleaseData !== 'undefined' && ReleaseData.parse) ? ReleaseData.parse(raw) : JSON.parse(raw);
+        local = ((rec && rec.core && rec.core.habits) || rec.habits || []).length;
+      }
+    } catch (_) {}
+    set('restoreLocalHint', local === null ? 'ما في نسخة محفوظة' : local + ' عادة');
+    const cloudBtn = this.el('releaseCloudRead'), slot = this.el('cloudRestoreSlot');
+    if (cloudBtn && slot) {
+      if (cloudBtn.textContent !== 'استعادة من السحابة') cloudBtn.textContent = 'استعادة من السحابة';
+      cloudBtn.classList.add('sunduq-cloud-row');
+      if (cloudBtn.parentElement !== slot) slot.appendChild(cloudBtn);
+    }
+    set('entryHint-sync', syncOn ? 'مفعّلة' : 'مغلقة');
+    set('entryHint-privacy', Lock.enabled() ? 'القفل مفعّل' : 'القفل مغلق');
+    set('entryHint-stats', State.habits.length + ' عادة · ' + Habits.totalCompletions().total + ' إنجاز');
+    set('entryHint-packs', STARTER_PACKS.length + ' باقات جاهزة');
+    let reminders = 'تنبيهات السلسلة فقط';
+    try { if (typeof Push !== 'undefined' && Push.active && Push.active()) reminders = 'التذكيرات الخلفية مفعّلة'; } catch (_) {}
+    set('entryHint-reminders', reminders);
   },
   showSettings(focus = true) {
     const overlay = this.el('settingsOverlay');
@@ -6771,7 +7554,7 @@ const UI = {
     if (!this.settingsInFront()) return;
     if (e.key==='Escape' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='n')) {
       e.preventDefault(); e.stopImmediatePropagation();
-      if (e.key==='Escape') this.closeSettings();
+      if (e.key==='Escape') { if (this.settingsPage && this.settingsPage !== 'index') this.closeSettingsPage(); else this.closeSettings(); }
       return;
     }
     if (e.key!=='Tab') return;
@@ -7038,13 +7821,20 @@ const StatsDecision = {
     }
   },
   // noteUpdate() may seed the first epoch with an assumed creation-day rule
-  // for a legacy habit. Only noteCreate() records a matching born marker.
+  // for a legacy habit. Only noteCreate() records a matching born marker, so a
+  // journal without one is an assumption, not a record.
+  // null means "no usable journal": the caller then counts the habit on its
+  // current schedule from its creation day, the same treatment a habit with no
+  // journal at all already gets, and the screen names the assumption. Dropping
+  // an unanchored first epoch instead used to leave the whole history with no
+  // proven day, which removed every day from the denominator and blanked the
+  // screen for a profile that had months of logging.
   epochs(h,life,now) {
-    if (!Array.isArray(life.schedules)) return [];
+    if (!Array.isArray(life.schedules) || !life.schedules.length) return null;
     const valid=life.schedules.every((e,i,a)=>typeof e?.from==='string' && ItemHistory.validDay(e.from) && this.scheduleKey(e.value) && (!i || e.from>=a[i-1].from));
-    if (!valid || !life.schedules.length || this.scheduleKey(life.schedules.at(-1).value)!==this.scheduleKey(h.schedule)) return [];
-    const initial=Number.isFinite(life.born) && life.born>=Number(h.createdAt) && life.born<=now && DateUtils.format(new Date(life.born))===life.schedules[0].from;
-    return initial?life.schedules:life.schedules.slice(1);
+    if (!valid || this.scheduleKey(life.schedules.at(-1).value)!==this.scheduleKey(h.schedule)) return null;
+    const anchored=Number.isFinite(life.born) && life.born>=Number(h.createdAt) && life.born<=now && DateUtils.format(new Date(life.born))===life.schedules[0].from;
+    return {rows:life.schedules,anchored};
   },
   // No storage, memoization, DOM or clock access here. Bounds and all the
   // side journals come from one synchronous read at the view boundary.
@@ -7066,7 +7856,7 @@ const StatsDecision = {
       const date=DateUtils.parse(d);
       days.push({d,date,start:+date,end:+DateUtils.parse(this.shift(d,1)),week:weekStart(d)});
     }
-    const assumed=new Set();
+    const assumed=new Set(), unanchored=new Set();
     const rows=days.filter(x=>x.d>=from).map(x=>({...x,counts:this.zero(),unproven:false,windowUnproven:false,neutral:0}));
     const byDay=new Map(rows.map(r=>[r.d,r]));
     const byHabit=new Map();
@@ -7083,9 +7873,13 @@ const StatsDecision = {
       // on its current schedule, so the statistics screen does the same instead
       // of calling every day a rest day. The screen says so in its coverage line.
       const journaled=Array.isArray(life.schedules) && life.schedules.length>0;
-      const epochs=journaled?this.epochs(h,life,now):[{from:born,value:h.schedule}];
-      const bornEpoch=journaled?life.schedules?.[0]:epochs[0];
-      if (!journaled) assumed.add(id);
+      const journal=journaled?this.epochs(h,life,now):null;
+      const epochs=journal?journal.rows:[{from:born,value:h.schedule}];
+      // An anchored first epoch proves its own creation day. An unanchored one
+      // cannot prove any day on its own, so its first day stays ambiguous and the
+      // habit is named in the coverage line instead of losing the whole period.
+      const bornEpoch=journal?(journal.anchored?journal.rows[0]:null):epochs[0];
+      if (!journal) assumed.add(id); else if (!journal.anchored) unanchored.add(id);
       const history=flex.rows?.[id] || {}, rr=rescue[id] || {};
       const aa=actions.get(id) || [], rp=(raises.get(id) || []).sort((a,b)=>String(a.from).localeCompare(String(b.from)) || String(a.week).localeCompare(String(b.week))), vac=[...(vacations.get(null) || []),...(vacations.get(id) || [])];
       const applies=(a,d)=>a.start<=d && (!a.end || d<=a.end) && (!a.until || d<=a.until);
@@ -7224,7 +8018,7 @@ const StatsDecision = {
       byHabit.set(id,{id,name:h.name,type:h.hType,born,itemMap,itemRecords,quantityRecords,windowRecords,isWindow:h.hType==='window',plan,records,weeks,states,quant,open:weeklyNow?{week:openWeek,stop:this.shift(openWeek,6),target:weekGoal(openWeek,end),logged:openLogged}:null});
 
     }
-    return {today,end,from,days:span,rows,byHabit,next,assumed:assumed.size};
+    return {today,end,from,days:span,rows,byHabit,next,assumed:assumed.size,unanchored:unanchored.size};
   },
   period(model,n) {
     const rows=model.rows.slice(-n);
@@ -7275,9 +8069,15 @@ const StatsDecision = {
     // day: it stays out of the numerator and is counted on its own, exactly as
     // the achievement ratio (adherence30) has always counted it.
     const days=rows.map(r=>{const day={d:r.d,scheduled:0,done:0,mini:0,unknown:0,neutral:r.neutral||0,preborn:r.preborn||0};dayOf.set(r.d,day);return day;});
+    let habitDays=0,provenHabitDays=0;
     for (const h of model.byHabit.values()) for (const [d,r] of h.records) {
       const day=dayOf.get(d);
       if (!day) continue;
+      // Habit-days are this screen's own unit: the adherence denominator is
+      // counted in them. Coverage uses the same unit, so one habit's gap cannot
+      // read as a period in which nothing at all had a proven schedule.
+      habitDays++;
+      if (!r.unproven) provenHabitDays++;
       if (r.state==='unknown' || r.unproven) {day.unknown++;continue;}
       day.scheduled++;
       if (r.state==='complete') day.done++;
@@ -7323,7 +8123,8 @@ const StatsDecision = {
     const worst=best&&lowest.length===1?lowest[0]:null;
     const sentence=this.sentence({scheduled:totals.scheduled,delta,best,perfect:perfectDays.length,names});
     return {from:model.from,to:this.shift(model.end,-1),days:model.days,rows,dayOf,
-      counts,total:this.total(counts),unprovenDays,proven:!unprovenDays,assumed:model.assumed||0,habitCount:model.byHabit.size,
+      counts,total:this.total(counts),unprovenDays,proven:!unprovenDays,assumed:model.assumed||0,unanchored:model.unanchored||0,
+      habitDays,provenHabitDays,excludedHabitDays:habitDays-provenHabitDays,habitCount:model.byHabit.size,
       adherence:{done:totals.done,scheduled:totals.scheduled,pct:current,delta,mini:totals.mini,prev:before?before.adherence:null},
       dailyScore:avgDaily,scoredDays:scored.length,perfect:{count:perfectDays.length,bestRun},perfectDays,
       weekdays,best,worst,weeks,neutral:{count:totals.neutral,share:totals.neutral+totals.scheduled?Math.round(totals.neutral/(totals.neutral+totals.scheduled)*100):0},
@@ -7612,9 +8413,13 @@ const StatsPanel = {
     const max=Math.max(1,...counts.values());
     const bars=[...h.itemMap].map(([id,name])=>{
       const n=counts.get(id), uncertain=!n && unavailable>0;
-      return `<li><bdi>${escapeHtml(name)}</bdi><bdi>${uncertain?'لا تسجيل مؤكد':n}</bdi>${uncertain?'':`<span class="decision-item-track" aria-hidden="true"><span style="width:${100*n/max}%"></span></span>`}</li>`;
+      // The item name is the user's own text: it keeps its own digits, while the
+      // count beside it stays an app figure and localises with the rest.
+      return `<li><bdi data-user-text>${escapeHtml(name)}</bdi><bdi>${uncertain?'لا تسجيل مؤكد':n}</bdi>${uncertain?'':`<span class="decision-item-track" aria-hidden="true"><span style="width:${100*n/max}%"></span></span>`}</li>`;
     }).join('');
-    const plan=h.plan.length?`<h3>الفرصة الجاية</h3>${h.plan.map(s=>`<p><bdi>${escapeHtml(s)}</bdi></p>`).join('')}`:'';
+    // Plan lines are built from the user's own words (habit name, stack, tiny
+    // version), so they keep their own digits like every other user string.
+    const plan=h.plan.length?`<h3>الفرصة الجاية</h3>${h.plan.map(s=>`<p><bdi data-user-text>${escapeHtml(s)}</bdi></p>`).join('')}`:'';
     const mixed=[...h.records].filter(([d,r])=>d>=from && d<=through && r.other.length);
     const rawAmounts=[...h.quantityRecords].filter(([d])=>d>=from && d<=through);
     const quantities=rawAmounts.length?`<h3>قراءات بدون هدف تاريخي مثبت</h3><ul class="decision-raw">${rawAmounts.map(([d,v])=>`<li><time datetime="${d}">${this.date(d)}</time> <bdi>${v}</bdi></li>`).join('')}</ul>`:'';
@@ -7631,7 +8436,7 @@ const StatsPanel = {
   ar(v) {return String(v).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);},
   arDate(d) {return `<bdi dir="ltr">${this.ar(d)}</bdi>`;},
   scheduledText(n) {return n===1?'يوم واحد مجدول':n===2?'يومان مجدولان':n>=3&&n<=10?`${this.ar(n)} أيام مجدولة`:`${this.ar(n)} يومًا مجدولًا`;},
-  pctText(n) {return typeof n==='number'?`<bdi>${this.ar(n)}%</bdi>`:'<span class="decision-na">غير كافٍ</span>';},
+  pctText(n) {return typeof n==='number'?`<bdi>${this.ar(n)}٪</bdi>`:'<span class="decision-na" title="تحتاج أيامًا أكثر">—</span>';},
   deltaText(d) {
     if (d===null || d===undefined) return '<span class="decision-delta flat">لا مقارنة: لا فترة سابقة كافية</span>';
     if (!d) return '<span class="decision-delta flat">بلا تغيير عن الفترة السابقة</span>';
@@ -7641,10 +8446,14 @@ const StatsPanel = {
   // the badge says the data is insufficient instead of implying a ratio exists.
   coverageText(o) {
     const assumed=o.assumed?`${this.habitCountText(o.assumed)} بلا سجل جدول محفوظ، استُخدم جدولها الحالي`:'';
-    const partial=`تغطية جزئية: <bdi>${this.ar(o.days-o.unprovenDays)}</bdi> من <bdi>${this.ar(o.days)}</bdi> يومًا بجدول مثبت`;
-    if (!o.adherence.scheduled) return `البيانات غير كافية: لا أيام مثبتة في الفترة${assumed?' · '+assumed:''}`;
+    const unanchored=o.unanchored?`${this.habitCountText(o.unanchored)} سجل جدولها غير مثبت`:'';
+    const notes=[assumed,unanchored].filter(Boolean).join(' · ');
+    // Habit-days, not calendar days: one habit's gap must not read as a whole
+    // period with no proven schedule while every other habit is being counted.
+    const partial=`تغطية جزئية: <bdi>${this.ar(o.provenHabitDays)}</bdi> من <bdi>${this.ar(o.habitDays)}</bdi> يومًا بجدول مثبت`;
+    if (!o.adherence.scheduled) return `البيانات غير كافية: لا أيام مثبتة في الفترة${notes?' · '+notes:''}`;
     // A counted assumption is never presented as full coverage.
-    if (o.assumed) return `الجدول غير مثبت: ${assumed}${o.proven?'':' · '+partial}`;
+    if (notes) return `الجدول غير مثبت: ${notes}${o.proven?'':' · '+partial}`;
     return o.proven?'تغطية كاملة':partial;
   },
   // A day is a rest day only when it was neutral (a pause, leave, freeze or an
@@ -7668,15 +8477,65 @@ const StatsPanel = {
   metric(id,label,value,sub,def) {
     return `<details class="decision-metric" id="${id}"><summary><span class="decision-metric-label">${label}</span><span class="decision-metric-value">${value}</span>${sub?`<span class="decision-metric-sub">${sub}</span>`:''}</summary><p class="decision-metric-def">${def}</p></details>`;
   },
+  strengthList() {
+    // The row is a seven-day reading, so it is measured from the same seven
+    // days it draws: no full-history strength walk on every render.
+    const habits=(State.habits||[]).filter(h=>!h.archived);
+    if (!habits.length) return '';
+    const today=DateUtils.format(new Date()), base=DateUtils.parse(today), days=[];
+    for (let i=6;i>=0;i--) days.push(DateUtils.format(new Date(base.getTime()-i*86400000)));
+    const rows=habits.map(h=>{
+      let done=0, scheduled=0;
+      // «ورق»: خط اتجاه صغير لكل عادة كما في الصورة، بدل النقاط. القيمة لكل يوم:
+      // منجز = أعلى، لم ينجز = أسفل، ويوم راحة يمدّ الخط على حاله.
+      // A scheduled day is a point: done high, missed low. A day with nothing
+      // scheduled (rest, unrecorded) is not a miss, so the line breaks there
+      // instead of drawing a value the day never had.
+      const vals=days.map(d=>{
+        let st='missed', sched=false;
+        try { st=Habits.dayState(h,d,true); } catch (e) { st='missed'; }
+        try { sched=Habits.isScheduled(h, DateUtils.parse(d)); } catch (e) { sched=false; }
+        if (!sched || st==='rest' || st==='before' || st==='pending') return null;
+        scheduled++;
+        if (st==='done') { done++; return 1; }
+        return st==='mini'?0.5:0;
+      });
+      const W=76,H=18,pad=2,step=(W-2*pad)/6;
+      const X=i=>+(pad+i*step).toFixed(1), Y=v=>+(H-pad-v*(H-2*pad)).toFixed(1);
+      const segs=[]; let cur=[];
+      vals.forEach((v,i)=>{ if(v===null){ if(cur.length) segs.push(cur); cur=[]; } else cur.push([i,v]); });
+      if(cur.length) segs.push(cur);
+      const line=segs.map(seg=>seg.length===1
+        ? `M${X(seg[0][0])-0.9} ${Y(seg[0][1])} a0.9 0.9 0 1 0 1.8 0 a0.9 0.9 0 1 0 -1.8 0`
+        : seg.map(([i,v],k)=>`${k?'L':'M'}${X(i)} ${Y(v)}`).join(' ')).join(' ');
+      const spark=`<svg class="paper-spark${scheduled?'':' is-empty'}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" focusable="false"><path d="${line}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      const pct=scheduled?Math.round(done*100/scheduled):null;
+      return `<li class="paper-strength-row" data-strength-habit="${escapeAttr(h.id)}"><span class="paper-strength-name">${escapeHtml(h.name)}</span>${spark}<span class="paper-strength-val"><bdi>${pct===null?'—':this.ar(pct)+'%'}</bdi></span></li>`;
+    }).join('');
+    return `<section class="paper-strength" aria-labelledby="paperStrengthTitle">
+      <h3 id="paperStrengthTitle" class="decision-sub">عاداتك · قوة آخر ٧ أيام</h3>
+      <ul class="paper-strength-list">${rows}</ul></section>`;
+  },
   metrics(o,extra) {
+    let freeze=0, topStrength=0;
+    for (const h of (State.habits||[])) {
+      if (h.archived) continue;
+      if (FLEX_OPT_IN && freeze<2) { try { freeze=Math.max(freeze, Flex.available(h, DateUtils.todayStr()).credits); } catch (e) {} }
+      if (topStrength<100) { try { topStrength=Math.max(topStrength, Habits.calculateStrength(h)); } catch (e) {} }
+      if (freeze===2 && topStrength===100) break;
+    }
     const a=o.adherence, prev=a.prev;
     const prevText=prev?` · السابقة <bdi>${this.ar(prev.done)}</bdi> من <bdi>${this.ar(prev.scheduled)}</bdi>`:'';
     const perfect=o.perfect.count?this.metric('metricPerfect','الأيام المثالية',`<bdi>${this.ar(o.perfect.count)}</bdi>`,`أطول تتابع <bdi>${this.ar(o.perfect.bestRun)}</bdi>`,`الأيام المثالية: يوم كان فيه ${this.ar(3)} عادات مجدولة على الأقل وأُنجزت كلها.`) : this.metric('metricPerfect','الأيام المثالية','<span class="decision-na">يحتاج ٣ عادات</span>','','اليوم المثالي يحتاج ثلاث عادات مجدولة على الأقل، حتى لا يُسمّى يوم بعادة واحدة يومًا مثاليًا.');
-    return `<div class="decision-metrics">
+    return `<div class="paper-hero-metric">
       ${this.metric('metricAdherence','نسبة الالتزام',this.pctText(a.pct),`<bdi>${this.ar(a.done)}</bdi> من ${this.scheduledText(a.scheduled)}${a.mini?` · أيام مصغّرة: <bdi>${this.ar(a.mini)}</bdi>`:''}${prevText}${this.deltaText(a.delta)}`,`الأيام المنجزة ÷ الأيام المجدولة. كل عادة مجدولة في يوم تُعد مرة واحدة، وأيام الراحة والإيقاف والتجميد والإجازة خارج المقام. الأيام غير المثبتة تخرج من المقام. اليوم المصغّر يُعدّ على حدة ولا يدخل البسط، وهو نفس حساب نسبة الالتزام في الإنجازات.${o.assumed?` ${this.habitCountText(o.assumed)} بلا سجل جدول محفوظ تُحسب بجدولها الحالي، كما في الرئيسية والإنجازات.`:''}`)}
+    </div>
+    <div class="decision-metrics">
       ${this.metric('metricScore','متوسط النتيجة اليومية',this.pctText(o.dailyScore),`<bdi>${this.ar(o.scoredDays)}</bdi> يومًا فيه عادة مجدولة`,`متوسط نسبة الإنجاز في الأيام التي كان فيها عادة مجدولة ومثبتة فقط، لا على كل أيام التقويم. الأيام المحايدة لا تدخل المتوسط.`)}
       ${perfect}
       ${this.metric('metricStreak','أطول سلسلة',`<bdi>${this.ar(extra.streak)}</bdi>`,`كما في الرئيسية`,`أطول سلسلة بلغتها أي عادة، بنفس حساب الرئيسية. السلسلة تُعرض مع نسبة الالتزام، لأن كسرها لا يعني أن الفترة فاشلة.`)}
+      ${this.metric('metricFreeze','أعلى رصيد تجميد',`<bdi>${this.ar(freeze)}</bdi>`,`من ${this.ar(2)}`,`أعلى رصيد تجميد متاح لعادة واحدة اليوم، من اثنين. نفس حساب الرئيسية: الرصيد المتاح لكل عادة، ويُعرض أعلاها.`)}
+      ${this.metric('metricTopStrength','أعلى قوة عادة',this.pctText(topStrength),'','أقوى عادة اليوم بقوة من ٠ إلى ١٠٠٪، بنفس حساب قوة العادة في القائمة وفي الإنجازات.')}
     </div>`;
   },
   comebackLine(o,habitId,streak) {
@@ -7689,17 +8548,20 @@ const StatsPanel = {
     // With no habits at all there is nothing to rest from: an empty state, never
     // a grid of rest cells.
     if (!o.habitCount) return `<section class="decision-heat" aria-labelledby="decisionHeatTitle"><h3 id="decisionHeatTitle" class="decision-sub">خريطة الأيام</h3><p class="decision-heat-empty" data-decision-heat-empty>لا عادات بعد: أضف عادة لتظهر أيامها هنا.</p></section>`;
-    const lead=(DateUtils.parse(o.rows[0].d).getDay()+1)%7;
+    // A single-week reading is one row of seven; only longer ranges align to
+    // weekday columns, so a 7-day view never breaks into 1 + 6.
+    const lead=o.rows.length<=7?0:(DateUtils.parse(o.rows[0].d).getDay()+1)%7;
     const cells=Array.from({length:lead},()=>'<span class="decision-cell is-blank" aria-hidden="true"></span>');
     for (const r of o.rows) {
       const day=o.dayOf.get(r.d);
       const state=this.dayState(day,o.habitCount), label=this.stateLabel(state);
-      const glyph=state==='complete'?'✓':state==='partial'?'·':state==='rest'?'–':state==='unknown'?'؟':'';
+      // «ورق»: الخلية بلا علامة داخلية؛ الحالة تُقرأ من اللون والنسيج، والوصف يبقى في aria-label.
+      const glyph='';
       cells.push(`<span class="decision-cell decision-cell-${state}" role="img" aria-label="${this.ar(r.d)}: ${label}"><i aria-hidden="true">${glyph}</i></span>`);
     }
     return `<section class="decision-heat" aria-labelledby="decisionHeatTitle"><h3 id="decisionHeatTitle" class="decision-sub">خريطة الأيام</h3>
       <div class="decision-heat-legend" aria-hidden="true"><span><i class="decision-cell decision-cell-complete"></i>كامل</span><span><i class="decision-cell decision-cell-partial"></i>جزئي</span><span><i class="decision-cell decision-cell-none"></i>بلا تسجيل</span><span><i class="decision-cell decision-cell-unknown"></i>غير مثبت</span><span><i class="decision-cell decision-cell-rest"></i>راحة</span><span><i class="decision-cell decision-cell-before"></i>قبل البدء</span></div>
-      <div class="decision-heat-grid">${cells.join('')}</div>
+      <div class="decision-heat-grid" data-heat-days="${o.rows.length}" style="--heat-cell:${o.rows.length>180?'12px':o.rows.length>31?'16px':'22px'}">${cells.join('')}</div>
       <button type="button" class="chip decision-table-toggle" data-decision-table aria-expanded="${this.showTable}" aria-controls="decisionHeatTable">${this.showTable?'أخفِ جدول الأيام':'جدول الأيام'}</button>
       <div id="decisionHeatTable" ${this.showTable?'':'hidden'}>${this.showTable?this.heatTable(o):''}</div></section>`;
   },
@@ -7709,17 +8571,25 @@ const StatsPanel = {
   },
   distribution(o) {
     const complete=o.counts.complete+o.counts.mini, partial=o.counts.partial+o.counts.fail, none=o.counts.none;
-    const total=complete+partial+none||1;
+    // Habit-days with no proven schedule are kept out of the counts. Naming them
+    // keeps the shares honest: without this the three kept counts add up to a
+    // full bar and the screen reads "كامل ١٣٤ (١٠٠%)" on a period that excluded
+    // most of its days.
+    const excluded=o.excludedHabitDays||0;
+    const total=complete+partial+none+excluded||1;
     const part=n=>`${this.ar(Math.round(n/total*100))}%`;
-    return `<section class="decision-dist" aria-label="توزيع الحالات: كامل، جزئي، بلا تسجيل"><h3 class="decision-sub">توزيع الحالات</h3>
-      <div class="decision-dist-bar" aria-hidden="true"><span class="decision-dist-complete" style="width:${100*complete/total}%"></span><span class="decision-dist-partial" style="width:${100*partial/total}%"></span><span class="decision-dist-none" style="width:${100*none/total}%"></span></div>
-      <ul class="decision-dist-key"><li><i class="decision-cell decision-cell-complete" aria-hidden="true"></i>كامل <bdi>${this.ar(complete)}</bdi> (${part(complete)})</li><li><i class="decision-cell decision-cell-partial" aria-hidden="true"></i>جزئي أو لم يكتمل <bdi>${this.ar(partial)}</bdi> (${part(partial)})</li><li><i class="decision-cell decision-cell-none" aria-hidden="true"></i>بلا تسجيل <bdi>${this.ar(none)}</bdi> (${part(none)})</li></ul></section>`;
+    const excludedBar=excluded?`<span class="decision-dist-unknown" style="width:${100*excluded/total}%"></span>`:'';
+    const excludedRow=excluded?`<li><i class="decision-cell decision-cell-unknown" aria-hidden="true"></i>غير مثبت <bdi>${this.ar(excluded)}</bdi> (${part(excluded)})</li>`:'';
+    const label=`توزيع الحالات: كامل، جزئي، بلا تسجيل${excluded?'، غير مثبت':''}`;
+    return `<section class="decision-dist" aria-label="${label}"><h3 class="decision-sub">توزيع الحالات</h3>
+      <div class="decision-dist-bar" aria-hidden="true"><span class="decision-dist-complete" style="width:${100*complete/total}%"></span><span class="decision-dist-partial" style="width:${100*partial/total}%"></span><span class="decision-dist-none" style="width:${100*none/total}%"></span>${excludedBar}</div>
+      <ul class="decision-dist-key"><li><i class="decision-cell decision-cell-complete" aria-hidden="true"></i>كامل <bdi>${this.ar(complete)}</bdi> (${part(complete)})</li><li><i class="decision-cell decision-cell-partial" aria-hidden="true"></i>جزئي أو لم يكتمل <bdi>${this.ar(partial)}</bdi> (${part(partial)})</li><li><i class="decision-cell decision-cell-none" aria-hidden="true"></i>بلا تسجيل <bdi>${this.ar(none)}</bdi> (${part(none)})</li>${excludedRow}</ul></section>`;
   },
   weekdayCard(o) {
     if (!o.enough) return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><p class="insight-note">البيانات غير كافية بعد: يحتاج ${this.ar(28)} يومًا.</p></section>`;
     if (!o.best) return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><p class="insight-note">لا يوم متقدّم بوضوح في هذه الفترة.</p></section>`;
     const name=i=>WEEKDAY_LABELS[i];
-    return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><ul><li><strong>الأفضل</strong> <span>${name(o.best.weekday)}</span> <bdi>${this.ar(o.best.pct)}%</bdi></li>${o.worst?`<li><strong>الأصعب</strong> <span>${name(o.worst.weekday)}</span> <bdi>${this.ar(o.worst.pct)}%</bdi></li>`:'<li><strong>الأصعب</strong> <span>لا يوم أضعف بوضوح؛ عدة أيام متعادلة.</span></li>'}</ul></section>`;
+    return `<section class="insight-card decision-weekday"><h3 class="decision-sub">أفضل وأسوأ يوم</h3><ul><li><strong>الأفضل</strong> <span>${name(o.best.weekday)}</span> <bdi>${this.ar(o.best.pct)}٪</bdi></li>${o.worst?`<li><strong>الأصعب</strong> <span>${name(o.worst.weekday)}</span> <bdi>${this.ar(o.worst.pct)}٪</bdi></li>`:'<li><strong>الأصعب</strong> <span>لا يوم أضعف بوضوح؛ عدة أيام متعادلة.</span></li>'}</ul></section>`;
   },
   rhythm(o) {
     if (!o.enough) return '';
@@ -7833,7 +8703,7 @@ const StatsPanel = {
         ${lines}
       </svg>
       <div class="decision-year-months" aria-hidden="true">${months.join('')}</div>
-      <p class="decision-year-total">أكملت <bdi>${this.ar(done)}</bdi> من <bdi>${this.ar(scheduled)}</bdi> يومًا مجدولًا${pct === null ? '' : ` (<bdi>${this.ar(pct)}%</bdi>)`}، من ${this.date(cache.from, false)} إلى ${this.date(cache.to, false)}.</p>
+      <p class="decision-year-total">أكملت <bdi>${this.ar(done)}</bdi> من <bdi>${this.ar(scheduled)}</bdi> يومًا مجدولًا${pct === null ? '' : ` (<bdi>${this.ar(pct)}٪</bdi>)`}، من ${this.date(cache.from, false)} إلى ${this.date(cache.to, false)}.</p>
       <div class="decision-toggle" role="group" aria-label="مشاركة الأرقام">
         <button type="button" class="chip" data-decision-csv>صدّر CSV</button>
         <button type="button" class="chip" data-decision-image>صورة للمشاركة</button>
@@ -7871,7 +8741,7 @@ const StatsPanel = {
     const last = closed.slice(-4).reverse();
     const rows = last.map(w => {
       const pct = Math.round(w.done / w.scheduled * 100);
-      return `<li><span>${this.date(w.from, false)} — ${this.date(w.to, false)}</span><bdi>${this.ar(pct)}%</bdi><small><bdi>${this.ar(w.done)}</bdi> من <bdi>${this.ar(w.scheduled)}</bdi> يومًا مجدولًا</small></li>`;
+      return `<li><span>${this.date(w.from, false)} — ${this.date(w.to, false)}</span><bdi>${this.ar(pct)}٪</bdi><small><bdi>${this.ar(w.done)}</bdi> من <bdi>${this.ar(w.scheduled)}</bdi> يومًا مجدولًا</small></li>`;
     }).join('');
     const best = last.reduce((a, b) => (b.done / b.scheduled > a.done / a.scheduled ? b : a), last[0]);
     const sentence = last.length > 1 ? `أفضل أسبوع في هذه الفترة هو ${this.date(best.from, false)} — ${this.date(best.to, false)}.` : '';
@@ -8129,7 +8999,7 @@ const StatsPanel = {
     const top = t.counts.reduce((best, n, i) => (n > t.counts[best] ? i : best), 0);
     const band = i => `${this.ar(t.bands[i][0])}–${this.ar(t.bands[i][1])}`;
     const bars = t.counts.map((n, i) => `<li><span>${band(i)}</span><bdi>${this.ar(n)}</bdi><i class="decision-time-bar" style="--share:${t.stamped ? Math.round(n / t.stamped * 100) : 0}%"></i></li>`).join('');
-    const coverage = `<p class="insight-note" data-decision-time-coverage>التغطية: <bdi>${this.ar(t.stamped)}</bdi> من <bdi>${this.ar(t.eligible)}</bdi> يومًا مسجّلًا (<bdi>${this.ar(t.coverage)}%</bdi>)${t.archived ? `، مع ${this.ar(t.archived)} عادة في الأرشيف` : ''}.</p>`;
+    const coverage = `<p class="insight-note" data-decision-time-coverage>التغطية: <bdi>${this.ar(t.stamped)}</bdi> من <bdi>${this.ar(t.eligible)}</bdi> يومًا مسجّلًا (<bdi>${this.ar(t.coverage)}٪</bdi>)${t.archived ? `، مع ${this.ar(t.archived)} عادة في الأرشيف` : ''}.</p>`;
     if (!enough) {
       return `<section class="insight-card decision-time" aria-labelledby="decisionTimeTitle">
         <h2 class="insight-card-title" id="decisionTimeTitle">وقت اليوم</h2>
@@ -8200,7 +9070,7 @@ const StatsPanel = {
     if (x.pct === null || y.pct === null) return '<p class="insight-note">إحدى الفترتين بلا أيام مجدولة.</p>';
     const delta = y.pct - x.pct;
     const word = delta === 0 ? 'بلا تغيير' : delta > 0 ? `أعلى بـ ${this.ar(delta)} نقطة` : `أقل بـ ${this.ar(Math.abs(delta))} نقطة`;
-    return `<p class="decision-compare-line" data-decision-compare-line>${y.label}: <bdi>${this.ar(y.done)}</bdi> من <bdi>${this.ar(y.scheduled)}</bdi> (<bdi>${this.ar(y.pct)}%</bdi>)، مقابل ${x.label}: <bdi>${this.ar(x.done)}</bdi> من <bdi>${this.ar(x.scheduled)}</bdi> (<bdi>${this.ar(x.pct)}%</bdi>). ${y.label} ${word}.</p>`;
+    return `<p class="decision-compare-line" data-decision-compare-line>${y.label}: <bdi>${this.ar(y.done)}</bdi> من <bdi>${this.ar(y.scheduled)}</bdi> (<bdi>${this.ar(y.pct)}٪</bdi>)، مقابل ${x.label}: <bdi>${this.ar(x.done)}</bdi> من <bdi>${this.ar(x.scheduled)}</bdi> (<bdi>${this.ar(x.pct)}٪</bdi>). ${y.label} ${word}.</p>`;
   },
   insightLine(o) {return o.sentence?`<p class="decision-insight" data-decision-sentence>${this.ar(o.sentence)}</p>`:'';},
   customBar() {
@@ -8303,7 +9173,8 @@ const StatsPanel = {
     }
     if (t.kind==='items') {
       if (!t.items.length) return '';
-      const rows=t.items.map(i=>`<li><bdi>${escapeHtml(i.name)}</bdi><bdi>${i.pct===null?'لا أيام مؤهلة':this.ar(i.pct)+'%'}</bdi><small>${this.ar(i.n)} من ${this.ar(t.eligible)}</small></li>`).join('');
+      // Item names are the user's own text; the figures beside them are ours.
+      const rows=t.items.map(i=>`<li><bdi data-user-text>${escapeHtml(i.name)}</bdi><bdi>${i.pct===null?'لا أيام مؤهلة':this.ar(i.pct)+'%'}</bdi><small>${this.ar(i.n)} من ${this.ar(t.eligible)}</small></li>`).join('');
       return `<div class="stat-habit-items"><h4>نسبة كل بند</h4><p class="insight-note">المقام أيام فيها تفاصيل محفوظة فقط${t.unavailable?`، و${this.ar(t.unavailable)} يومًا ناقصة التفاصيل خارج المقام`:''}.</p><ul>${rows}</ul></div>`;
     }
     return `<p class="insight-note stat-habit-figures">نافذة زمنية: تسجيلات بتاريخها فقط، بلا نسبة (${this.ar(t.records)} تسجيلًا في الفترة).</p>`;
@@ -8343,7 +9214,8 @@ const StatsPanel = {
         if (day>today) {cells.push('<span class="decision-cell is-blank" aria-hidden="true"></span>');continue;}
         const st=h.states.get(day)||'preborn';
         const cls=st==='open'||st==='preborn'?'unknown':st;
-        const glyph=st==='complete'?'✓':st==='mini'||st==='partial'?'·':st==='fail'?'×':st==='rest'?'–':st==='open'?'؟':'';
+        // «ورق»: بلا علامات داخل المربّعات، كما في خريطة الأيام؛ الحالة في aria-label.
+        const glyph='';
         cells.push(`<span class="decision-cell decision-cell-${cls}" role="img" aria-label="${this.ar(day)}: ${labels[st]}"><i aria-hidden="true">${glyph}</i></span>`);
       }
       return `<div class="stat-habit-month"><span class="stat-habit-month-label">${this.monthLabel(m)}</span><div class="stat-habit-month-grid">${cells.join('')}</div></div>`;
@@ -8370,6 +9242,7 @@ const StatsPanel = {
     const p=StatsPatterns.all(model);
     return `<section class="insight-card decision-patterns" aria-labelledby="decisionPatternsTitle" data-patterns>
       <h2 class="insight-card-title" id="decisionPatternsTitle">الأنماط والعلاقات</h2>
+      <p class="insight-note decision-insufficient-note" data-insufficient-note>البطاقات التي تحمل «—» تحتاج أيامًا أكثر لتُحسب؛ التفصيل أسفل كل بطاقة.</p>
       <p class="insight-note">كل ما هنا يصف ما تزامن في بياناتك، ولا يقول إن شيئًا سبب شيئًا آخر.</p>
       ${this.patternMood(p.mood)}
       ${this.patternPairs(p.pairs)}
@@ -8381,19 +9254,19 @@ const StatsPanel = {
   patternBlock(key,title,body) {
     return `<div class="pattern-block" data-pattern-block="${key}"><h3 class="pattern-title">${title}</h3>${body}</div>`;
   },
-  shortfall(text) {return `<p class="pattern-insufficient" data-pattern-insufficient>غير كافية: ${text}</p>`;},
+  shortfall(text) {return `<p class="pattern-insufficient" data-pattern-insufficient>${text}</p>`;},
   patternMood(m) {
     if (!m.enough) return this.patternBlock('mood','المزاج والإنجاز',this.shortfall(`أيام المزاج المسجّلة ${this.dayCount(m.days)} فقط، وتحتاج ${this.dayCount(m.need)}.`));
     // Every bucket is named, including one with no recorded days: a missing row
     // reads as if the bucket did not exist, and a percentage there would be a
     // number with no days behind it.
-    const row=(label,b)=>b.days===0
-      ? `<li data-mood-empty="true"><span>${label}</span><small>لا أيام مسجّلة بهذا المزاج</small></li>`
-      : `<li><span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}%</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`;
+    const row=(label,lvl,b)=>b.days===0
+      ? `<li data-mood-empty="true"><span><span class="mood-tally-face">${moodFaceSvg(lvl)}</span>${label}</span><small>لا أيام مسجّلة بهذا المزاج</small></li>`
+      : `<li><span><span class="mood-tally-face">${moodFaceSvg(lvl)}</span>${label}</span><bdi>${this.dayCount(b.days)}</bdi> ${b.pct===null?`<small>لا أيام مجدولة</small>`:`<small>الالتزام <bdi>${this.ar(b.pct)}٪</bdi> · ${this.ar(b.done)} من ${this.ar(b.scheduled)}</small>`}</li>`;
     return this.patternBlock('mood','المزاج والإنجاز',`<ul class="pattern-list">
-      ${row('أيام صعبة (١–٢)',m.buckets.hard)}
-      ${row('أيام عادية (٣)',m.buckets.normal)}
-      ${row('أيام جيدة (٤–٥)',m.buckets.good)}
+      ${row('أيام صعبة (١–٢)',1,m.buckets.hard)}
+      ${row('أيام عادية (٣)',3,m.buckets.normal)}
+      ${row('أيام جيدة (٤–٥)',5,m.buckets.good)}
     </ul><p class="insight-note">وصفي لا سببي: يصف ما تزامن مع المزاج، ولا يقول إن المزاج سببه.</p>`);
   },
   patternPairs(p) {
@@ -8453,19 +9326,19 @@ const StatsPanel = {
   fieldsBalance(b) {
     if (!b.total.judged) return `<div class="pattern-block" data-field-block="balance"><h3 class="pattern-title">توازن المجالات</h3><p class="pattern-insufficient" data-field-insufficient>لا أيام لها نتيجة مسجّلة في هذه الفترة بعد.</p></div>`;
     const rows = b.rows.map(g => {
-      const pct = g.dateCount < b.min || g.pct === null ? `<small>أقل من ${this.ar(b.min)} أيام محسومة: لا نسبة بعد</small>` : `<small>الالتزام <bdi>${this.ar(g.pct)}%</bdi> · ${this.ar(g.done)} من ${this.ar(g.judged)}</small>`;
+      const pct = g.dateCount < b.min || g.pct === null ? `<small>أقل من ${this.ar(b.min)} أيام محسومة: لا نسبة بعد</small>` : `<small>الالتزام <bdi>${this.ar(g.pct)}٪</bdi> · ${this.ar(g.done)} من ${this.ar(g.judged)}</small>`;
       const marks = `${g.habits ? `${this.habitCountText(g.habits)} حالية` : ''}${g.habits && g.archived ? ' · ' : ''}${g.archived ? `${this.ar(g.archived)} مؤرشفة` : ''}`;
       return `<li data-domain-row="${escapeAttr(g.id)}"><span>${escapeHtml(g.label)}${g.unclassified ? ' <small class="decision-na">غير مصنّف</small>' : ''}</span><bdi>${this.ar(g.judged)}</bdi> ${pct}${marks ? `<small>${marks}</small>` : ''}</li>`;
     }).join('');
     const rank = b.ranked
       ? (b.tied
-        ? `<p class="insight-note" data-field-rank>لا فرق بين المجالات المؤهلة: كلها <bdi>${this.ar(b.best.pct)}%</bdi>.</p>`
-        : `<p class="insight-note" data-field-rank>الأقوى: ${b.best.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.best.pct)}%</bdi> · الأضعف: ${b.worst.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.worst.pct)}%</bdi>.</p>`)
+        ? `<p class="insight-note" data-field-rank>لا فرق بين المجالات المؤهلة: كلها <bdi>${this.ar(b.best.pct)}٪</bdi>.</p>`
+        : `<p class="insight-note" data-field-rank>الأقوى: ${b.best.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.best.pct)}٪</bdi> · الأضعف: ${b.worst.labels.map(escapeHtml).join('، ')} <bdi>${this.ar(b.worst.pct)}٪</bdi>.</p>`)
       : `<p class="insight-note" data-field-rank>لا ترتيب بعد: يحتاج مجالين مؤهلين، كل واحد بـ${this.ar(b.min)} أيام محسومة على الأقل.</p>`;
     return `<div class="pattern-block" data-field-block="balance"><h3 class="pattern-title">توازن المجالات</h3>
       <ul class="pattern-list">${rows}</ul>
       ${rank}
-      <p class="insight-note" data-field-total>الإجمالي: <bdi>${this.ar(b.total.done)}</bdi> من <bdi>${this.ar(b.total.judged)}</bdi> يومًا محسومًا${b.pct === null ? '' : ` · <bdi>${this.ar(b.pct)}%</bdi>`} · ${this.domainCount(b.rows.length)}${b.total.archived ? `، منها ${this.ar(b.total.archived)} عادة مؤرشفة في هذه الفترة` : ''}.</p>
+      <p class="insight-note" data-field-total>الإجمالي: <bdi>${this.ar(b.total.done)}</bdi> من <bdi>${this.ar(b.total.judged)}</bdi> يومًا محسومًا${b.pct === null ? '' : ` · <bdi>${this.ar(b.pct)}٪</bdi>`} · ${this.domainCount(b.rows.length)}${b.total.archived ? `، منها ${this.ar(b.total.archived)} عادة مؤرشفة في هذه الفترة` : ''}.</p>
       <p class="insight-note">اليوم المحسوم: يوم كان فيه عادة مجدولة في هذا المجال وله نتيجة مسجّلة (كامل أو فائت). بلا تسجيل، وغير المثبت، والراحة والإيقاف والتجميد والإجازة، والأيام المصغّرة والجزئية: خارج المقام. والتوازن بحسب مجال كل عادة الآن.</p>
     </div>`;
   },
@@ -8484,7 +9357,7 @@ const StatsPanel = {
   },
   fieldsTime(t) {
     if (!t.rated) return `<div class="pattern-block" data-field-block="time"><h3 class="pattern-title">الوقت المستثمر</h3><p class="pattern-insufficient" data-field-insufficient>لا عادة لها مدة مقدرة. اكتب المدة في محرر العادة ليُحسب الوقت.</p></div>`;
-    if (!t.enough) return `<div class="pattern-block" data-field-block="time"><h3 class="pattern-title">الوقت المستثمر</h3><p class="pattern-insufficient" data-field-insufficient>غير كافية: ${this.minuteText(t.total)} على ${this.dayCount(t.days)} مكتملة، ويحتاج ${this.minuteText(t.min)} على الأقل.</p></div>`;
+    if (!t.enough) return `<div class="pattern-block" data-field-block="time"><h3 class="pattern-title">الوقت المستثمر</h3><p class="pattern-insufficient" data-field-insufficient>${this.minuteText(t.total)} على ${this.dayCount(t.days)} مكتملة، ويحتاج ${this.minuteText(t.min)} على الأقل.</p></div>`;
     const max = Math.max(1, ...t.weeks.map(w => w.minutes));
     const bars = t.weeks.map(w => `<div class="field-week" role="img" aria-label="أسبوع ${this.ar(w.from)}: ${this.ar(w.minutes)} دقيقة"><span style="height:${Math.max(2, 100 * w.minutes / max)}%"></span><small>${this.arDate(w.from)}</small></div>`).join('');
     const months = t.months.map(m => `<li><span>${this.monthLabel(m.key)}</span><bdi>${this.minuteText(m.minutes)}</bdi></li>`).join('');
@@ -8498,7 +9371,7 @@ const StatsPanel = {
   fieldsSkips(s) {
     if (!s.total) return `<div class="pattern-block" data-field-block="skips"><h3 class="pattern-title">أسباب التخطي</h3><p class="pattern-insufficient" data-field-insufficient>لا تخطيات مسجّلة في هذه الفترة.</p></div>`;
     const rows = s.byReason.map(r => `<li><span>${escapeHtml(r.label)}</span><bdi>${this.ar(r.n)}</bdi></li>`).join('');
-    const short = s.enough ? '' : `<p class="pattern-insufficient" data-field-insufficient>غير كافية للمقارنة: ${this.skipCountText(s.total)} مسجّلة، وتحتاج ${this.ar(s.min)}.</p>`;
+    const short = s.enough ? '' : `<p class="pattern-insufficient" data-field-insufficient>للمقارنة نحتاج أكثر: ${this.skipCountText(s.total)} مسجّلة، وتحتاج ${this.ar(s.min)}.</p>`;
     const unreasoned = s.unreasoned ? `<bdi>${this.ar(s.unreasoned)}</bdi> بلا سبب مسجّل` : 'كلها بسبب مسجّل';
     return `<div class="pattern-block" data-field-block="skips"><h3 class="pattern-title">أسباب التخطي</h3>
       ${rows ? `<ul class="pattern-list">${rows}</ul>` : ''}${short}
@@ -8512,15 +9385,17 @@ const StatsPanel = {
     // The direction describes one period by name, so it can never be read as a
     // summary of several. When more than one period qualifies, it says how many
     // and that this is the earliest.
-    const dir=p.direction?`<p class="insight-note" data-pattern-direction>الاتجاه في ٩٠ يومًا حول ${escapeHtml(p.direction.name)} · ${kinds[p.direction.kind]||p.direction.kind} <bdi>${this.arDate(p.direction.from)} – ${this.arDate(p.direction.to)}</bdi>: <bdi>${this.ar(p.direction.before.pct)}%</bdi> قبل الفترة و<bdi>${this.ar(p.direction.after.pct)}%</bdi> بعدها.${p.direction.ready>1?` الفترات المؤهلة ${this.periodCount(p.direction.ready)}، وهذه أقدمها.`:''} وصفي لا سببي.</p>`:'';
+    const dir=p.direction?`<p class="insight-note" data-pattern-direction>الاتجاه في ٩٠ يومًا حول ${escapeHtml(p.direction.name)} · ${kinds[p.direction.kind]||p.direction.kind} <bdi>${this.arDate(p.direction.from)} – ${this.arDate(p.direction.to)}</bdi>: <bdi>${this.ar(p.direction.before.pct)}٪</bdi> قبل الفترة و<bdi>${this.ar(p.direction.after.pct)}٪</bdi> بعدها.${p.direction.ready>1?` الفترات المؤهلة ${this.periodCount(p.direction.ready)}، وهذه أقدمها.`:''} وصفي لا سببي.</p>`:'';
     return this.patternBlock('pauses','أثر التوقف',`<ul class="pattern-list">${rows}</ul>${dir}<p class="insight-note">أيام الإيقاف والإجازة محايدة: لا تُحسب إنجازًا ولا إخفاقًا.</p>`);
   },
   render() {
     const container=UI.el('otherView'), active=document.activeElement;
     const focus=active?.matches('[data-decision-days]')?`[data-decision-days="${Number(active.dataset.decisionDays)}"]`:active?.matches('[data-decision-numbers]')?'[data-decision-numbers]':active?.matches('#decisionHabit')?'#decisionHabit':active?.matches('[data-decision-table]')?'[data-decision-table]':active?.matches('#decisionFrom')?'#decisionFrom':active?.matches('#decisionTo')?'#decisionTo':active?.matches('[data-decision-resume]')?'[data-decision-resume]':active?.matches('[data-decision-custom]')?'[data-decision-custom]':active?.matches('[data-decision-apply]')?'[data-decision-apply]':null;
-    container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><div class="decision-patterns-slot"></div><div class="decision-fields-slot"></div><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
+    container.innerHTML=`<div class="insights-container" data-decision><section class="insight-card decision-summary" aria-labelledby="decisionTitle"></section><div class="decision-weekly-slot"></div><div class="decision-habits-slot"></div><details class="stats-more" data-stats-more><summary><span>المزيد</span><span class="stats-more-hint">الأنماط والمنهجية</span></summary><div class="decision-patterns-slot"></div><div class="decision-fields-slot"></div></details><section class="insight-card decision-detail-card" aria-labelledby="decisionHabitTitle"></section>${UI.itemInsightsHtml()}<p class="insight-note decision-review-note">المراجعة الأسبوعية في الرئيسية.</p></div>`;
     this.paint(container.querySelector('.decision-summary'),container.querySelector('.decision-weekly-slot'),container.querySelector('.decision-habits-slot'),container.querySelector('.decision-patterns-slot'),container.querySelector('.decision-fields-slot'),container.querySelector('.decision-detail-card'));
     if (focus) container.querySelector(focus)?.focus({preventScroll:true});
+    // The observer sweeps this render in the same microtask, so a second pass
+    // over the container only repeated the same work on the same nodes.
   },
   paint(summary,weekly,habits,patterns,fields,detail) {
     const model=this.get(), o=this.cache.overview;
@@ -8587,6 +9462,7 @@ const StatsPanel = {
       ${yearRange?(yearCache?this.yearCards(yearCache,{rebuilt:false}):this.yearLoadingCard()):''}`;
     const tailHtml=`
       ${this.heatmap(o)}
+      ${this.strengthList(o)}
       ${this.distribution(o)}
       <ul class="decision-legend" aria-label="حالات العادات">${labels.map(([k,label])=>`<li><i class="decision-swatch decision-${k}" aria-hidden="true"></i><span>${label}</span><bdi data-decision-count="${k}" aria-label="${label}: ${o.counts[k]}">${this.ar(o.counts[k])}</bdi></li>`).join('')}</ul>
       <p class="insight-note decision-rule">اليوم يُحسب مرة واحدة: الكامل أولاً، ثم الجزئي، ثم المصغّر. التسجيلات المتزامنة في تفاصيل العادة.</p>
@@ -9251,7 +10127,7 @@ const Recovery = {
     box.setAttribute('role', 'region');
     box.setAttribute('aria-label', 'استرجاع البيانات');
     box.innerHTML = `<b>بياناتك من إصدار أحدث</b>
-      <p id="recoveryHeld">على هذا الجهاز ${now.habits} عادة و${now.days} يوم مسجّل من إصدار أحدث، ولم تُمسّ. هذا إصدار الاسترجاع ${version}.</p>
+      <p id="recoveryHeld">على هذا الجهاز ${now.habits} عادة و${now.days} يوم مسجّل من إصدار أحدث، ولم تُمسّ. هذا إصدار الاسترجاع <bdi data-latin-digits>${version}</bdi>.</p>
       <p>يمكنك تصدير بيانات الإصدار الأحدث كما هي للقراءة فقط، أو استعادة نسخة احتياطية أقدم من إصدار سابق. الاستعادة تحفظ نسخة كاملة من بيانات الإصدار الأحدث — العادات والسجلات الأربعة — على هذا الجهاز قبل أي كتابة.</p>
       <div class="chip-row">
         <button type="button" class="chip" id="recoveryExportNewer">تصدير بيانات الإصدار الأحدث</button>
@@ -9497,6 +10373,8 @@ const Events = {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) ItemHistory.refresh(); });
     this.on('click', '#fabBtn, [data-ui-quick-add]', e => UI.openEditor(null, e.target.closest('button')));
     document.addEventListener('keydown', e => UI.weeklyReviewKeys(e), true);
+    document.addEventListener('keydown', e => UI.notesKeys(e), true);
+    document.addEventListener('keydown', e => UI.moodKeys(e), true);
     document.addEventListener('keydown', e => UI.linkedSessionKeys(e), true);
     document.addEventListener('keydown', e => UI.packsKeys(e), true);
     document.addEventListener('keydown', e => UI.settingsKeys(e), true);
@@ -9511,6 +10389,10 @@ const Events = {
     this.on('click', '#editorOverlay .segmented-btn, #editorOverlay .weekday-btn', () => UI.editorError());
     this.on('click', '#settingsBtn', () => UI.openSettings());
     this.on('click', '#settingsClose', () => UI.closeSettings());
+    this.on('click', '.settings-entry', (e) => { const b = e.target.closest('.settings-entry'); if (b) UI.openSettingsPage(b.dataset.settingsPage); });
+    this.on('click', '#settingsBack', () => UI.closeSettingsPage());
+    this.on('click', '#dscBackupBtn', () => UI.el('exportRow')?.click());
+    this.on('click', '#sunduqExport', () => UI.el('exportRow')?.click());
     this.on('click', '#exportRow', () => {
       if(!Garden.allowData())return;
       if (Storage._locked) {UI.toast('بياناتك على هذا الجهاز من إصدار أحدث، فلا يمكن تصديرها من هنا. صدّرها من لوحة الاسترجاع في أعلى الشاشة، أو حدّث التطبيق. لم نغيّر بياناتك.','error');return;}
@@ -9552,14 +10434,14 @@ const Events = {
     });
     this.on('change', '#importLoopFile', (e) => {
       const file = e.target.files; if (!file || !file.length) return;
-      if (!confirm('سنضيف عادات الملف إلى عاداتك الحالية (لن نحذف شيئاً). سنحفظ نسخة احتياطية قبل الإضافة. متابعة؟')) { e.target.value = ''; return; }
-      Storage.importLoopDB(file, (ok, count, extra) => {
-        if (ok) { Notifications.scheduleAll(); UI.toast(`تم استيراد ${uiCount(count,'habit',true)} ✓` + (extra ? ` (تجاوزنا ${extra} من العادات الموجودة بالأسماء نفسها)` : ''), 'success'); UI.render(); UI.closeSettings(); }
-        else if (extra === 'own') { UI.toast('هذا ملف تصدير «عاداتي برو» نفسه. استخدم «استيراد JSON» لاسترجاعه', 'error'); }
+      const names = [...file].map(f => f.name).join(' + ');
+      Storage.parseLoopDB(file, (ok, count, extra, dropped, fresh, fileNames, mergedDays) => {
+        e.target.value = '';
+        if (ok) { ReleaseData.previewLoop(fresh, extra || 0, dropped || 0, names, mergedDays || 0); return; }
+        if (extra === 'own') { UI.toast('هذا ملف تصدير «عاداتي برو» نفسه. استخدم «استيراد JSON» لاسترجاعه', 'error'); }
         else if (extra === 'dup') { UI.toast('جميع عادات الملف موجودة بالأسماء نفسها. لم تُضف أي عادة.', 'info'); }
         else if (extra === 'loop-backup') { UI.toast('تعذّر حفظ نسخة تراجع كاملة. لم نضف أي عادة.', 'error'); }
         else { UI.toast('تعذّر الاستيراد — تأكد أن الملف JSON أو CSV مُصدَّر من تطبيق Loop', 'error'); }
-        e.target.value = '';
       });
     });
     const setting=(key,value)=>{
@@ -9591,9 +10473,8 @@ const Events = {
     });
     this.on('click','#riskToggle',()=>{if(setting('riskAlert',!Settings.data.riskAlert))Notifications.syncRisk();});
     if (CONNECT_OPT_IN) {
-      this.on('change','#p4ReviewType',function(){const input=UI.el('p4ReviewValue'),label=UI.el('p4ValueLabel');label.hidden=this.value==='week';label.firstChild.textContent=({goal:'الهدف الجديد',mini:'نص النسخة المصغّرة',reminder:'وقت أول تذكير',week:'المدة'})[this.value];input.type=({goal:'number',mini:'text',reminder:'time',week:'text'})[this.value];input.value='';UI._p4Preview=null;UI.el('p4Preview').textContent='';});
       this.on('change','#p4ReviewHabit',()=>{UI._p4Preview=null;UI.el('p4Preview').textContent='';});
-      this.on('input','#p4ReviewValue',()=>{UI._p4Preview=null;UI.el('p4Preview').textContent='';});
+      this.on('input','#p4ReviewValue',()=>{UI._p4Preview=null;UI.el('p4Preview').textContent='';UI.paintReviewTimeFace(UI.el('p4ReviewValue'));});
     }
     if (FLEX_OPT_IN) {
       this.on('change','[data-flex-mode]',function(){const h=Habits.getById(this.dataset.habitId);if (h && Flex.setMode(h,this.value)) UI.render();});
@@ -9707,8 +10588,17 @@ const Events = {
     window.addEventListener('click', e => UI.syncEditorDraftEvent(e,editorOv));
     // ملاحظة اليوم: حفظ تلقائي أثناء الكتابة
     this.on('input', '#journalInput', () => { clearTimeout(UI._journalTimer); UI._journalTimer = setTimeout(() => UI.saveJournal(), 400); });
-    this.on('input', '#dayNoteInput', function () { clearTimeout(UI._dayNoteTimer); const v=this.value; UI._dayNoteTimer=setTimeout(() => UI.setDayNote(v), 400); });
-    this.on('input', '#habitNameInput', (e) => { State.formDraft.name = e.target.value; });
+    this.on('input', '#dayNoteInput', function () { clearTimeout(UI._dayNoteTimer); const v=this.value; const c=UI.el('dayNoteCount'); if(c) c.innerHTML=`<bdi>${arDigits(v.length)}</bdi> من <bdi>${arDigits(DAY_NOTE_MAX)}</bdi>`; UI._dayNoteTimer=setTimeout(() => UI.setDayNote(v), 400); });
+    this.on('input', '#noteEditInput', function () { const c=UI.el('noteEditCount'); if(c) c.innerHTML=`<bdi>${arDigits(this.value.length)}</bdi> من <bdi>${arDigits(DAY_NOTE_MAX)}</bdi>`; });
+    this.on('input', '#noteSearch', function () { clearTimeout(UI._noteTimer); const v=this.value; UI._noteTimer=setTimeout(() => { UI._noteQuery=v; UI._noteEdit=''; UI.repaintNotes(); const s=UI.el('noteSearch'); if(s){s.focus();s.setSelectionRange(s.value.length,s.value.length);} }, 250); });
+    this.on('focusin', '#dayNoteInput', function () { if (!UI._noteExpanded) { UI._noteExpanded = true; this.classList.remove('is-collapsed'); this.rows = 3; } });
+    this.on('click', '[data-open-notes]', function () { UI.openNotes(this); });
+    this.on('click', '[data-note-yesterday]', function () { UI.openNotes(this); UI.noteEditStart(UI.noteDay(1)); });
+    this.on('click', '[data-note-today]', function () { UI.noteEditStart(UI.noteDay(0)); });
+    this.on('click', '[data-note-edit]', function () { UI.noteEditStart(this.dataset.noteEdit); });
+    this.on('click', '[data-note-start]', function () { UI.noteEditStart(this.dataset.noteStart); });
+    this.on('click', '[data-note-save]', function () { UI.noteEditSave(this.dataset.noteSave); });
+    this.on('input', '#habitNameInput', (e) => { State.formDraft.name = e.target.value; UI.paintEditorPreview(UI.el('editorFrequencySummary')?.textContent || ''); });
     this.on('input', '#unitInput', (e) => { State.formDraft.unit = e.target.value; });
     this.on('input', '#stackInput', (e) => { State.formDraft.stack = e.target.value; });
     this.on('input', '#tinyInput', (e) => { State.formDraft.tiny = e.target.value; });
@@ -9746,9 +10636,15 @@ const Events = {
     this.on('click', '#colorGrid .color-swatch', (e) => { State.formDraft.color = e.target.dataset.color; UI.renderEditor(); });
     this.on('input', '#energyInput,#triggerInput,#alternativeInput,#taperInput,#rampInput,#windowFrom,#windowTo,#checklistInput,#windowReminder', () => UI.collectEditorFields());
     this.on('click', '#habitTypeSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.hType = e.target.dataset.htype; UI.renderEditor(); });
-    this.on('click', '#scheduleSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.scheduleType = e.target.dataset.type; UI.renderEditor(); });
+    this.on('click', '#styleToggle', () => {
+      const picker=UI.el('stylePicker'), btn=UI.el('styleToggle'); if(!picker||!btn) return;
+      const open=picker.hidden; picker.hidden=!open; btn.setAttribute('aria-expanded', String(open));
+      if (open) { const active=picker.querySelector('.segmented-btn.active'); if(active) active.focus({preventScroll:true}); }
+    });
+    this.on('click', '#scheduleSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.scheduleType = e.target.dataset.type; const picker=UI.el('stylePicker'); if(picker){picker.hidden=true; const t=UI.el('styleToggle'); if(t) t.setAttribute('aria-expanded','false');} UI.renderEditor(); });
     this.on('click', '#weekdayGrid .weekday-btn', (e) => {
-      const day = parseInt(e.target.dataset.day, 10);
+      const btn = e.target.closest('.weekday-btn'); if (!btn) return;
+      const day = parseInt(btn.dataset.day, 10); if (!Number.isInteger(day)) return;
       const arr = State.formDraft.weeklyDays;
       const idx = arr.indexOf(day);
       if (idx >= 0) arr.splice(idx, 1); else arr.push(day);
@@ -9784,9 +10680,64 @@ const Events = {
     this.on('click', '#detailIcs', () => { const h = Habits.getById(State.detailHabitId); if (h && Ics.download(h)) UI.toast('حمّلنا ملف التقويم. افتحه لتضيف التذكير للتقويم', 'success'); });
     this.on('click', '#installRow', () => Install.prompt());
     this.on('click', '[data-mood]', function () { UI.setMood(Number(this.dataset.mood)); });
+    this.on('click', '[data-open-mood]', function () { UI.openMood(this); });
+    this.on('click', '[data-mood-pick]', function () { UI.pickMood(Number(this.dataset.moodPick)); });
+    this.on('click', '[data-mood-day]', function () { UI.pickMoodDay(this.dataset.moodDay); });
+    this.on('click', '#moodSave', function () { UI.saveMoodDay(); });
     this.on('click', '#openWeeklyReview', function () { UI.openWeeklyReview(this); });
     this.on('input', '#responseBody .review-input', function () { UI.saveReview(this); });
     this.on('click', '#detailPause', () => { if (State.detailHabitId) UI.togglePause(State.detailHabitId); });
+    this.on('click', '#editorSaveBottom', () => { if (UI.el('editorSave')) UI.el('editorSave').click(); });
+    this.on('click', '#detailMore', () => {
+      const m = UI.el('detailMoreMenu'); if (!m) return;
+      const open = m.hidden; m.hidden = !open;
+      UI.el('detailMore').setAttribute('aria-expanded', String(open));
+    });
+    this.on('click', '[data-detail-action]', (e) => {
+      const btn = e.target.closest('[data-detail-action]'); if (!btn) return;
+      const act = btn.dataset.detailAction;
+      const menu = UI.el('detailMoreMenu'); if (menu) menu.hidden = true;
+      const id = State.detailHabitId; const h = id && Habits.getById(id);
+      if (act === 'pause') { if (id) UI.togglePause(id); return; }
+      if (act === 'share') { if (h) { UI.saveJournal(); ShareImage.share(h); } return; }
+      if (act === 'ics') { if (h && Ics.download(h)) UI.toast('حمّلنا ملف التقويم. افتحه لتضيف التذكير للتقويم', 'success'); return; }
+      if (act === 'archive' && h) {
+        if (!confirm('أرشفة هذه العادة؟\n\nتخرج من القائمة والتذكيرات، وتتوقف سلاسلها الحالية وأنماطها وبطاقتها وتقدّم إنجازاتها عن الحساب.\n\nيبقى سجل أيامها في أرقام المدى الطويل، وتقدر ترجعها من «تراجع» بعد الأرشفة.')) return;
+        const deletedHabit = Habits.getById(id);
+        if (!Habits.delete(id)) { UI.toast('تعذّر حفظ سجل العادة قبل إخفائها. لم نحذف شيئاً.', 'error'); return; }
+        Notifications.scheduleAll(); UI.closeDetail(); UI.render();
+        UI.toastWithAction('تمت أرشفة العادة', 'تراجع', () => {
+          if (!deletedHabit) return;
+          HabitArchive.remove(deletedHabit.id); State.habits.push(deletedHabit);
+          Habits._invalidateCache(); Storage.save(); Notifications.scheduleAll(); UI.render();
+          UI.toast('تم استرجاع العادة ✓', 'success');
+        });
+        return;
+      }
+    });
+    this.on('click', '#detailPlanRow', () => {
+      const row = UI.el('detailPlanRow'), plan = UI.el('detailPlan'); if (!row || !plan) return;
+      const open = plan.style.display === 'none' || !plan.style.display;
+      plan.style.display = open ? '' : 'none';
+      row.setAttribute('aria-expanded', String(open));
+    });
+    this.on('click', '#detailOpenMap', () => {
+      const btn = UI.el('detailOpenMap'), full = UI.el('detailMapFull'); if (!btn || !full) return;
+      const open = full.hidden; full.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = open ? 'اطوِ الخريطة ‹' : 'افتح الخريطة ‹';
+    });
+    this.on('click', '#detailBackToday', () => UI.selectDetailDay(null));
+    this.on('click', '#detailHistoryRows .recent-day-row', (e) => {
+      if (e.target.closest('button')) return;
+      const row = e.target.closest('[data-detail-day]'); if (!row) return;
+      if (row.classList.contains('before')) return;
+      UI.selectDetailDay(row.dataset.detailDay === DateUtils.todayStr() ? null : row.dataset.detailDay);
+    });
+    this.on('click', '#detailAllHistory', () => {
+      const h = Habits.getById(State.detailHabitId); if (!h) return;
+      if (ItemHistory.canOpen(h)) { UI.saveJournal(); ItemHistory.open(h); }
+    });
     this.on('click', '#actionCancel', () => UI.hideActionSheet());
     this.on('click', '.filter-chip', (e) => {
       State.activeFilter = e.target.closest('.filter-chip').dataset.filter;
@@ -9841,6 +10792,10 @@ const Events = {
       if (sheet.classList.contains('active') && !sheet.contains(e.target) && !e.target.closest('[data-action="toggle-day"]')) UI.hideActionSheet();
     }, true);
     // تفويض النقر الرئيسي
+    document.addEventListener('change', (e) => {
+      const t=e.target.closest('[data-p4-change]');
+      if (t && CONNECT_OPT_IN) UI.onConnected(t);
+    });
     document.addEventListener('click', (e) => {
       const connected=CONNECT_OPT_IN && e.target.closest('[data-p4]');
       if (connected) {UI.onConnected(connected);return;}
@@ -9903,7 +10858,9 @@ const Events = {
       const chk = e.target.closest('[data-action="check-item"]');
       if (chk) {
         const habit = Habits.getById(chk.dataset.habitId);
-        const r = habit && Habits.toggleItem(habit, DateUtils.todayStr(), chk.dataset.itemId);
+        const inSheet = chk.closest('#detailOverlay');
+        const day = (inSheet && State.detailDay) || DateUtils.todayStr();
+        const r = habit && Habits.toggleItem(habit, day, chk.dataset.itemId);
         if (r) {
           if (r.justDone) { Feedback.haptic(15); Feedback.playSound('complete'); Feedback.celebrate(); } else Feedback.haptic(8);
           UI.renderView(); UI.renderHeader();
@@ -10236,7 +11193,7 @@ const StatsEngine = {
     const best=Habits.bestStreakAcross();
     return {from:o.from,to:o.to,days:o.days,rows:o.rows.map(r=>({d:r.d,counts:{...r.counts},neutral:r.neutral,preborn:r.preborn||0})),
       counts:{...o.counts},adherence:{done:o.adherence.done,scheduled:o.adherence.scheduled,mini:o.adherence.mini,pct:o.adherence.pct,delta:o.adherence.delta,prev:o.adherence.prev?{done:o.adherence.prev.done,scheduled:o.adherence.prev.scheduled,mini:o.adherence.prev.mini,pct:o.adherence.prev.pct}:null},
-      coverage:{provenDays:o.days-o.unprovenDays,totalDays:o.days,proven:o.proven,assumed:o.assumed||0},habitCount:o.habitCount||0,
+      coverage:{provenDays:o.provenHabitDays,totalDays:o.habitDays,proven:o.proven,assumed:o.assumed||0,unanchored:o.unanchored||0,excludedDays:o.excludedHabitDays},habitCount:o.habitCount||0,
       avgDaily:o.dailyScore,scoredDays:o.scoredDays,perfectDays:o.perfect.count,perfectRun:o.perfect.bestRun,
       bestStreak:best.best,currentStreak:best.current,
       weekdays:o.weekdays,best:o.best,worst:o.worst,weeks:o.weeks,neutral:o.neutral,gap:o.gap,comeback:o.comeback,
@@ -10318,6 +11275,18 @@ function syncAria() {
 }
 document.addEventListener('click', () => setTimeout(syncAria, 0));
 syncAria();
+
+// A count can be drawn a frame after the view was swept (a deferred card, a
+// toast, a second pass). Watching the tree keeps the numeral system single
+// without every renderer having to remember it.
+if (typeof MutationObserver !== 'undefined' && document.body) {
+  let digitSweepQueued = false;
+  new MutationObserver(() => {
+    if (digitSweepQueued) return;
+    digitSweepQueued = true;
+    queueMicrotask(() => { digitSweepQueued = false; localizeDigits(document.body); snapType(document.body); });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+}
 
 // Service worker registration is deliberately disabled in this isolated build.
 

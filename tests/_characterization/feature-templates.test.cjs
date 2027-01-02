@@ -29,7 +29,7 @@ const evalIn=(script,context)=>vm.runInNewContext(script,context,{timeout:1000,c
 
 test('Home shell preserves list anchors and the weekly review dialog hook',()=>{
   const ids=Array.from(home.matchAll(/\bid="([^"]+)"/g),m=>m[1]);
-  assert.deepEqual(ids,['homeView','listHeader','sortBtn','sortLabel','homeHabitActions','habitList','moodCard','dayNoteCard','openWeeklyReview']);
+  assert.deepEqual(ids,['homeView','listHeader','sortBtn','sortLabel','homeHabitActions','moodCard','dayNoteCard','habitList','openWeeklyReview']);
   assert.match(home,/aria-haspopup="dialog" aria-controls="responseOverlay"/);
 });
 

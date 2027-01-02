@@ -4946,8 +4946,8 @@ const UI = {
   },
   renderView(reconcile = State.currentView !== 'insights') {
     const view = State.currentView;
-    if (view!=='home' && (this._weeklyReviewOpener || this._response?.kind==='mood')) {
-      this._weeklyReviewOpener=null;this._response=null;this._p4Preview=null;this._moodDay=null;this._moodDraft=0;this._moodSaved='';
+    if (view!=='home' && (this._weeklyReviewOpener || ['mood','notes'].includes(this._response?.kind))) {
+      this._weeklyReviewOpener=null;this._response=null;this._p4Preview=null;this._moodDay=null;this._moodDraft=0;this._moodSaved='';this._noteEdit='';this._noteQuery='';
       this.el('responseOverlay').classList.remove('active');
     }
     if (view !== 'insights') StatsPanel.close();
@@ -4994,19 +4994,135 @@ const UI = {
   },
   // Stage 4: one short note per day in the general data, next to the mood.
   // It is not per habit and it is never read as a completion.
+  // «ملاحظة اليوم» — هامش على الرئيسية يتفتح لمحرّر، حفظ تلقائي، وأرشيف «كل ملاحظاتك»
+  noteDay(offset = 0) { return DateUtils.format(DateUtils.addDays(new Date(), -offset)); },
+  // نافذة الإنشاء: النهاردة و٧ أيام ورا، شاملة. القراءة والتعديل بلا حد.
+  noteCanCreate(day) { const today = this.noteDay(0), oldest = this.noteDay(7); return day <= today && day >= oldest; },
+  noteCount() { const m = State.dayNotes || {}; return Object.keys(m).filter(d => String(m[d] || '').trim()).length; },
+  noteCountHtml(n) {
+    if (n === 0) return 'مفيش ملاحظات';
+    if (n === 1) return 'ملاحظة واحدة';
+    if (n === 2) return 'ملاحظتان';
+    return `<bdi>${arDigits(n)}</bdi> ${n <= 10 ? 'ملاحظات' : 'ملاحظة'}`;
+  },
+  noteDateLabel(day) { const d = DateUtils.parse(day); return `${arDigits(d.getDate())} ${MONTHS[d.getMonth()]}`; },
+  noteContext(day) {
+    const parts = [];
+    const mood = State.moods[day] || 0;
+    if (mood) parts.push(`مزاج ${this.MOOD_LABELS[mood - 1]}`);
+    const date = DateUtils.parse(day);
+    let sched = 0, done = 0;
+    State.habits.forEach(h => { if (Habits.countsOn(h, date)) { sched++; if (Habits.isDoneOn(h, day)) done++; } });
+    if (sched) parts.push(`${arDigits(done)} من ${arDigits(sched)} عادات`);
+    return parts.join(' · ');
+  },
   renderDayNote() {
     const box = this.el('dayNoteCard'); if (!box) return;
     if (State.habits.length === 0) { box.innerHTML = ''; return; }
-    const t = DateUtils.todayStr(), v = State.dayNotes[t] || '';
-    box.innerHTML = `<div class="day-note-card"><label class="day-note-title" for="dayNoteInput">ملاحظة اليوم — اختياري</label><textarea class="day-note-input" id="dayNoteInput" maxlength="${DAY_NOTE_MAX}" rows="2" placeholder="حدث مهم اليوم، أو ما أثّر على يومك">${escapeHtml(v)}</textarea><span class="day-note-count" id="dayNoteCount">${arDigits(v.length)} / ${arDigits(DAY_NOTE_MAX)}</span></div>`;
+    const t = this.noteDay(0), v = State.dayNotes[t] || '';
+    const open = this._noteExpanded || !!v;
+    const count = this.noteCount();
+    const yest = this.noteDay(1), yestHas = !!String(State.dayNotes[yest] || '').trim();
+    box.innerHTML = `<div class="note-card">
+      <label class="note-label" for="dayNoteInput">ملاحظة اليوم — اختياري</label>
+      <textarea class="note-input${open ? '' : ' is-collapsed'}" id="dayNoteInput" maxlength="${DAY_NOTE_MAX}" rows="${open ? 3 : 1}" placeholder="اكتب ملاحظة اليوم…">${escapeHtml(v)}</textarea>
+      <div class="note-meta"><span class="note-status" id="dayNoteStatus" role="status">${this._noteSaved ? 'اتحفظت' : 'بتتحفظ لوحدها'}</span><span class="note-count" id="dayNoteCount"><bdi>${arDigits(v.length)}</bdi> من <bdi>${arDigits(DAY_NOTE_MAX)}</bdi></span></div>
+      <div class="note-links"><button type="button" class="note-archive" data-open-notes aria-haspopup="dialog" aria-controls="responseOverlay">كل ملاحظاتك</button><span class="note-archive-count" id="noteArchiveCount">${this.noteCountHtml(count)}</span></div>
+      <div class="note-foot">بتتحفظ لوحدها. تحت المزاج على طول، فوق العادات. الكتابة للنهاردة ولحد ٧ أيام ورا.</div>
+    </div>
+    ${yestHas ? '' : `<div class="note-card note-yesterday-card">
+      <div class="note-label" id="noteYesterdayTitle">أمس</div>
+      <button type="button" class="note-yesterday" data-note-yesterday aria-labelledby="noteYesterdayTitle">+ ما كتبتش ملاحظة أمس — تكتبها؟</button>
+      <div class="note-foot">أيام الأسبوع كلها بتتفتح، لحد ٧ أيام ورا.</div>
+    </div>`}`;
   },
-  setDayNote(text) {
-    const t = DateUtils.todayStr();
+  setDayNote(text, day) {
+    const t = day || this.noteDay(0);
+    const existing = String(State.dayNotes[t] || '').trim();
+    if (!existing && !this.noteCanCreate(t)) { this.toast('الكتابة متاحة للنهاردة و٧ أيام ورا بس.', 'error'); return false; }
     const v = String(text || '').trim().slice(0, DAY_NOTE_MAX);
     if (v) State.dayNotes[t] = v; else delete State.dayNotes[t];
-    const count = this.el('dayNoteCount');
-    if (count) count.textContent = `${arDigits(v.length)} / ${arDigits(DAY_NOTE_MAX)}`;
     Storage.save();
+    this._noteSaved = true;
+    const count = this.el('dayNoteCount');
+    if (count && t === this.noteDay(0)) count.innerHTML = `<bdi>${arDigits(v.length)}</bdi> من <bdi>${arDigits(DAY_NOTE_MAX)}</bdi>`;
+    const status = this.el('dayNoteStatus');
+    if (status) status.textContent = 'اتحفظت';
+    const archiveCount = this.el('noteArchiveCount');
+    if (archiveCount) archiveCount.innerHTML = this.noteCountHtml(this.noteCount());
+    if (this._response && this._response.kind === 'notes') this.repaintNotes();
+    return true;
+  },
+  openNotes(opener) {
+    if (State.currentView !== 'home') return;
+    this._notesOpener = opener || null;
+    this._response = { kind: 'notes' };
+    this._noteQuery = ''; this._noteEdit = '';
+    this.el('responseTitle').textContent = 'الملاحظات';
+    this.el('responseBody').innerHTML = this.notesHtml();
+    this.el('responseOverlay').classList.add('active');
+    this.el('responseClose').focus();
+  },
+  notesHtml() {
+    const store = State.dayNotes || {};
+    const all = Object.keys(store).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && String(store[d] || '').trim()).sort().reverse();
+    const q = String(this._noteQuery || '').trim();
+    const editDay = this._noteEdit && /^\d{4}-\d{2}-\d{2}$/.test(this._noteEdit) ? this._noteEdit : '';
+    const base = all.slice();
+    if (editDay && !base.includes(editDay)) base.unshift(editDay);
+    const rows = q ? base.filter(d => d === editDay || String(store[d] || '').includes(q) || this.noteDateLabel(d).includes(q)) : base;
+    const today = this.noteDay(0);
+    const missing = [];
+    for (let i = 1; i <= 7; i++) { const d = this.noteDay(i); if (!String(store[d] || '').trim()) missing.push(d); }
+    const item = d => {
+      const text = String(store[d] || '');
+      const editing = this._noteEdit === d;
+      const ctx = this.noteContext(d);
+      const date = DateUtils.parse(d);
+      return `<div class="note-item${editing ? ' editing' : ''}" data-note-day="${d}">
+        <div class="note-item-head"><span class="note-item-date"><bdi>${this.noteDateLabel(d)}</bdi> <small>${WEEKDAY_FULL[date.getDay()]}</small></span>${d === today ? '<span class="note-item-today">النهاردة</span>' : ''}</div>
+        ${editing
+          ? `<textarea class="note-input" id="noteEditInput" maxlength="${DAY_NOTE_MAX}" rows="3">${escapeHtml(text)}</textarea>
+             <div class="note-meta"><span class="note-count" id="noteEditCount"><bdi>${arDigits(text.length)}</bdi> من <bdi>${arDigits(DAY_NOTE_MAX)}</bdi></span><button type="button" class="note-done" data-note-save="${d}">تم</button></div>`
+          : `<button type="button" class="note-item-text" data-note-edit="${d}">${escapeHtml(text)}</button>`}
+        ${ctx ? `<div class="note-item-context">${ctx}</div>` : ''}
+      </div>`;
+    };
+    const empty = q ? `<div class="note-empty">ما في ملاحظة فيها «${escapeHtml(q)}».</div>` : '<div class="note-empty">لسه ما في ملاحظات محفوظة.</div>';
+    const missingRow = missing.length ? `<div class="note-missing"><div class="note-missing-title">أيام من آخر أسبوع بلا ملاحظة</div><div class="note-missing-days">${missing.map(d => { const dt = DateUtils.parse(d); return `<button type="button" class="note-missing-day" data-note-start="${d}"><bdi>${this.noteDateLabel(d)}</bdi> ${WEEKDAY_LABELS[dt.getDay()]}</button>`; }).join('')}</div><div class="note-foot">الكتابة متاحة للنهاردة و٧ أيام ورا. أي ملاحظة محفوظة تتقرأ وتتعدّل في أي وقت.</div></div>` : '';
+    return `<div class="notes-sheet">
+      <button type="button" class="notes-cta" data-note-today>اكتب ملاحظة النهاردة</button>
+      <div class="notes-search"><input id="noteSearch" class="note-search-input" type="search" inputmode="search" placeholder="دوّر في ملاحظاتك…" value="${escapeAttr(q)}" aria-label="ابحث في الملاحظات"></div>
+      ${missingRow}
+      <div class="notes-list">${rows.length ? rows.map(item).join('') : empty}</div>
+    </div>`;
+  },
+  repaintNotes() {
+    if (!this._response || this._response.kind !== 'notes') return;
+    const body = this.el('responseBody'); if (body) body.innerHTML = this.notesHtml();
+  },
+  noteEditStart(day) {
+    if (!this._response || this._response.kind !== 'notes') return;
+    const existing = String(State.dayNotes[day] || '').trim();
+    if (!existing && !this.noteCanCreate(day)) { this.toast('الكتابة متاحة للنهاردة و٧ أيام ورا بس.', 'error'); return; }
+    this._noteEdit = day; this.repaintNotes();
+    const input = this.el('noteEditInput'); if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+  },
+  noteEditSave(day) {
+    const input = this.el('noteEditInput'); if (!input) return;
+    if (this.setDayNote(input.value, day)) { this._noteEdit = ''; this.repaintNotes(); }
+  },
+  notesKeys(event) {
+    if (!this._response || this._response.kind !== 'notes' || !this.el('responseOverlay').classList.contains('active')) return;
+    if (event.key === 'Escape') {
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (this._noteEdit) { this._noteEdit = ''; this.repaintNotes(); return; }
+      this.closeResponse(); return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = [...this.el('responseOverlay').querySelectorAll('button:not(:disabled),textarea:not(:disabled),input:not(:disabled)')].filter(el => el.getClientRects().length);
+    const first = focusable[0], last = focusable[focusable.length - 1], active = document.activeElement;
+    if ((event.shiftKey && active === first) || (!event.shiftKey && active === last)) { event.preventDefault(); (event.shiftKey ? last : first).focus(); }
   },
   setMood(v) {
     const t = DateUtils.todayStr();
@@ -7816,6 +7932,7 @@ const Events = {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) ItemHistory.refresh(); });
     this.on('click', '#fabBtn, [data-ui-quick-add]', e => UI.openEditor(null, e.target.closest('button')));
     document.addEventListener('keydown', e => UI.weeklyReviewKeys(e), true);
+    document.addEventListener('keydown', e => UI.notesKeys(e), true);
     document.addEventListener('keydown', e => UI.moodKeys(e), true);
     document.addEventListener('keydown', e => UI.linkedSessionKeys(e), true);
     document.addEventListener('keydown', e => UI.packsKeys(e), true);
@@ -8030,7 +8147,16 @@ const Events = {
     window.addEventListener('click', e => UI.syncEditorDraftEvent(e,editorOv));
     // ملاحظة اليوم: حفظ تلقائي أثناء الكتابة
     this.on('input', '#journalInput', () => { clearTimeout(UI._journalTimer); UI._journalTimer = setTimeout(() => UI.saveJournal(), 400); });
-    this.on('input', '#dayNoteInput', function () { clearTimeout(UI._dayNoteTimer); const v=this.value; UI._dayNoteTimer=setTimeout(() => UI.setDayNote(v), 400); });
+    this.on('input', '#dayNoteInput', function () { clearTimeout(UI._dayNoteTimer); const v=this.value; const c=UI.el('dayNoteCount'); if(c) c.innerHTML=`<bdi>${arDigits(v.length)}</bdi> من <bdi>${arDigits(DAY_NOTE_MAX)}</bdi>`; UI._dayNoteTimer=setTimeout(() => UI.setDayNote(v), 400); });
+    this.on('input', '#noteEditInput', function () { const c=UI.el('noteEditCount'); if(c) c.innerHTML=`<bdi>${arDigits(this.value.length)}</bdi> من <bdi>${arDigits(DAY_NOTE_MAX)}</bdi>`; });
+    this.on('input', '#noteSearch', function () { clearTimeout(UI._noteTimer); const v=this.value; UI._noteTimer=setTimeout(() => { UI._noteQuery=v; UI._noteEdit=''; UI.repaintNotes(); const s=UI.el('noteSearch'); if(s){s.focus();s.setSelectionRange(s.value.length,s.value.length);} }, 250); });
+    this.on('focusin', '#dayNoteInput', function () { if (!UI._noteExpanded) { UI._noteExpanded = true; this.classList.remove('is-collapsed'); this.rows = 3; } });
+    this.on('click', '[data-open-notes]', function () { UI.openNotes(this); });
+    this.on('click', '[data-note-yesterday]', function () { UI.openNotes(this); UI.noteEditStart(UI.noteDay(1)); });
+    this.on('click', '[data-note-today]', function () { UI.noteEditStart(UI.noteDay(0)); });
+    this.on('click', '[data-note-edit]', function () { UI.noteEditStart(this.dataset.noteEdit); });
+    this.on('click', '[data-note-start]', function () { UI.noteEditStart(this.dataset.noteStart); });
+    this.on('click', '[data-note-save]', function () { UI.noteEditSave(this.dataset.noteSave); });
     this.on('input', '#habitNameInput', (e) => { State.formDraft.name = e.target.value; UI.paintEditorPreview(UI.el('editorFrequencySummary')?.textContent || ''); });
     this.on('input', '#unitInput', (e) => { State.formDraft.unit = e.target.value; });
     this.on('input', '#stackInput', (e) => { State.formDraft.stack = e.target.value; });
