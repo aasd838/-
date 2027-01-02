@@ -4980,6 +4980,9 @@ const UI = {
   reviewInsightHtml() {
     const w = Analytics.weeklyInsights(DateUtils.parse(this.reviewKey().key));
     if (!w || !w.days.length) return '';
+    // «اليوم» يعني اليوم الحقيقي، ما تاريخ الأسبوع المرجعي: أسبوع المراجعة عادةً مكتمل
+    const realToday = DateUtils.format(new Date());
+    w.days.forEach(d => { d.isToday = d.date === realToday; });
     const ar = iso => String(DateUtils.formatArabic(DateUtils.parse(iso))).replace(/^[^،]*،\s*/, '');
     const pct = w.thisPct === null ? '—' : w.thisPct + '٪';
     const lastPct = w.lastPct === null ? '—' : w.lastPct + '٪';
@@ -5007,13 +5010,16 @@ const UI = {
     const past = Object.keys(State.reviews).filter(k => k !== key).sort().reverse().slice(0, 3);
     if (!open && !r && !past.length) return `<p class="insight-note">تفتح كل جمعة: ثلاثة أسئلة قصيرة تحوّل أرقام الأسبوع إلى قرار.</p>`;
     const qs = [['a', 'ما العادة الأسهل عليك هذا الأسبوع؟'], ['b', 'ما الذي عطّلك؟'], ['c', 'ما الذي تغيّره الأسبوع القادم؟']];
-    const form = (open || r) ? qs.map(([k, q]) => `<label class="review-q">${q}<textarea class="review-input" data-rk="${k}" data-review-key="${key}" rows="2" maxlength="600">${escapeHtml((r && r[k]) || '')}</textarea></label>`).join('') : '<div class="insight-note">المراجعة تفتح الجمعة.</div>';
+    const qField = ([k, q]) => `<label class="review-q">${q}<textarea class="review-input" data-rk="${k}" data-review-key="${key}" rows="2" maxlength="600">${escapeHtml((r && r[k]) || '')}</textarea></label>`;
+    const examplesHtml = (open || r) ? this.reviewHabitExamples() : '';
+    const form = (open || r)
+      ? qField(qs[0]) + examplesHtml + qField(qs[1]) + qField(qs[2])
+      : '<div class="insight-note">المراجعة تفتح الجمعة.</div>';
     const hist = past.map(k => { const x = State.reviews[k]; const day = String(DateUtils.formatArabic(DateUtils.parse(k))).replace(/^[^،]*،\s*/, ''); return `<div class="review-past"><b>${day}</b><div>${escapeHtml([x.a, x.b, x.c].filter(Boolean).join(' • '))}</div></div>`; }).join('');
-    const examples = this.reviewHabitExamples();
     const stepTrigger = (CONNECT_OPT_IN && (open || r) && State.habits.length)
       ? `<div class="connected-panel review-step-trigger">${this.connectedButton('open-review-actions','غيّر خطوة للأسبوع القادم')}</div>`
       : '';
-    return `<div class="weekly-review-form">${this.reviewInsightHtml()}${form}${examples}${stepTrigger}<div id="reviewStepSlot" class="review-step-slot" hidden></div>${this.connectedReasons('review')}${hist ? '<div class="modal-label" style="margin-top:12px">الأسابيع اللي فاتت</div>' + hist : ''}</div>`;
+    return `<div class="weekly-review-form">${this.reviewInsightHtml()}${form}${stepTrigger}<div id="reviewStepSlot" class="review-step-slot" hidden></div>${this.connectedReasons('review')}${hist ? '<div class="modal-label" style="margin-top:12px">الأسابيع اللي فاتت</div>' + hist : ''}</div>`;
   },
   openWeeklyReview(opener, fromAction = false) {
     if (State.currentView!=='home') return;
