@@ -114,6 +114,26 @@ async function run(engine,label){
     await q.waitForFunction(k=>Object.values(JSON.parse(localStorage.getItem(k)).reviews).some(x=>x.a==='مراجعة اختبار'),coreKey);
     await q.locator('#responseBody [data-p4="open-review-actions"]').click();
     assert.ok(await q.locator('#p4ReviewHabit').isVisible());
+    // The step form opens neutral, and after a save it goes back to neutral: no
+    // change type chosen, no value field, preview disabled. The chosen habit stays
+    // put, and the saved row carries the real duration of the freeze.
+    assert.equal(await q.locator('#p4ReviewType').inputValue(),'');
+    assert.equal(await q.locator('#p4ValueLabel').isVisible(),false);
+    assert.equal(await q.locator('#responseBody [data-p4="preview-review"]').isDisabled(),true);
+    await q.locator('#p4ReviewType').selectOption('week');
+    assert.equal(await q.locator('#p4ValueLabel').isVisible(),true);
+    assert.equal(await q.locator('#p4ValueLabel').textContent(),'عدد الأسابيع (١–٨)');
+    assert.equal(await q.locator('#responseBody [data-p4="preview-review"]').isDisabled(),false);
+    const reviewHabit=await q.locator('#p4ReviewHabit').inputValue();
+    await q.locator('#p4ReviewValue').fill('3');
+    await q.locator('#responseBody [data-p4="preview-review"]').click();
+    await q.locator('#responseBody [data-p4="commit-review"]').click();
+    assert.match(await q.locator('#reviewStepSlot .connected-panel').last().textContent(),/جمّد ٣ أسابيع/);
+    assert.equal(await q.locator('#p4ReviewType').inputValue(),'');
+    assert.equal(await q.locator('#p4ValueLabel').isVisible(),false);
+    assert.equal(await q.locator('#responseBody [data-p4="preview-review"]').isDisabled(),true);
+    assert.equal(await q.locator('#p4ReviewHabit').inputValue(),reviewHabit);
+    assert.equal(await q.locator('#p4Preview').textContent(),'حُفظ التغيير للعادة المحددة فقط.');
     await q.locator('#responseClose').click();
     assert.equal(await q.locator('#responseBody .review-input').first().inputValue(),'مراجعة اختبار');
     await q.keyboard.press('Escape');
