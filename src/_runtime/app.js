@@ -1128,7 +1128,7 @@ const Storage = {
     // Stage 4: the general daily note and the habit archive travel with the core
     // so export, import, merge and sync carry them like the mood journal.
     const dayNotes = {};
-    let truncated = 0;
+    let truncated = Number(d && d.notesCut) || 0;
     if (d && d.dayNotes && typeof d.dayNotes === 'object' && !Array.isArray(d.dayNotes)) Object.keys(d.dayNotes).forEach(k => {
       const raw = String(d.dayNotes[k] ?? '').trim();
       const v = raw.slice(0, DAY_NOTE_MAX);
@@ -1136,7 +1136,7 @@ const Storage = {
       if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v) dayNotes[k] = v;
     });
     // A note longer than the cap is cut visibly, never silently.
-    if (truncated) setTimeout(() => UI.toast(`قُصّت ${truncated === 1 ? 'ملاحظة واحدة' : truncated + ' ملاحظات'} إلى ${DAY_NOTE_MAX} حرفًا عند الاستيراد.`, 'info'), 900);
+    if (truncated) Storage.reportNoteCuts(truncated);
     State.dayNotes = dayNotes;
     State.archive = HabitArchive.clean(d && d.archive);
     // Custom domains only. A preset id is never stored here, so the five labels
@@ -1192,6 +1192,17 @@ const Storage = {
   // restore converge on whichever happened last.
   mergedMarkers(a, b) {
     return this.markers([...(Array.isArray(a)?a:[]), ...(Array.isArray(b)?b:[])]);
+  },
+  // «قُصّت ملاحظتان» لا «قُصّت ٢ ملاحظات»: صيغة العدد في العربية على ما تقرأه العين
+  reportNoteCuts(n) {
+    if (!n) return;
+    setTimeout(() => UI.toast(`قُصّت ${this.noteCutLabel(n)} إلى ${arDigits(DAY_NOTE_MAX)} حرفًا عند الاستيراد.`, 'info'), 900);
+  },
+  noteCutLabel(n) {
+    if (n === 1) return 'ملاحظة واحدة';
+    if (n === 2) return 'ملاحظتان';
+    if (n <= 10) return `${arDigits(n)} ملاحظات`;
+    return `${arDigits(n)} ملاحظة`;
   },
   goneIds(list) {return this.markers(list).filter(x => !x.revived).map(x => x.id);},
   dedupeIds(list) {
@@ -3328,12 +3339,17 @@ const ReleaseData = {
     if (!Number.isInteger(v) || v<1 || v>SCHEMA_VERSION) throw Error('version');
     if ('unlockedAchievements' in core && !Array.isArray(core.unlockedAchievements)) throw Error('achievements');
     const notes={};
+    // the count survives a second pass over an already-sliced model
+    let notesCut=Number(input && input.notesCut) || 0;
     if (this.object(core.dayNotes)) for (const [k,v] of Object.entries(core.dayNotes)) {
       const text=typeof v==='string'?v.trim():'';
-      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && text) notes[k]=text.slice(0,DAY_NOTE_MAX);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !text) continue;
+      if (text.length > DAY_NOTE_MAX) notesCut++;
+      notes[k]=text.slice(0,DAY_NOTE_MAX);
     }
     const result={format:this.format,core:{schemaVersion:SCHEMA_VERSION,habits:core.habits,unlockedAchievements:[...new Set((core.unlockedAchievements || []).filter(s=>typeof s==='string').map(s=>ACHIEVEMENT_ID_FIX[s] || s))].sort(),moods:core.moods || {},reviews:core.reviews || {},dayNotes:notes,archive:core.archive || [],domains:core.domains || [],deleted:core.deleted || [],goal:Storage.normalizeGoal(core.goal),settings:core.settings || {}},journals:{}};
     if (![result.core.moods,result.core.reviews,result.core.settings,result.core.dayNotes].every(v=>this.object(v)) || !Array.isArray(result.core.archive) || !Array.isArray(result.core.domains) || !Array.isArray(result.core.deleted)) throw Error('extras');
+    result.notesCut=notesCut; // carries the truncation past the slice so the import can report it
     if (native && Object.keys(this.journalKeys()).some(k=>!Object.hasOwn(journals,k))) throw Error('journals');
     for (const k of Object.keys(this.journalKeys())) {
       const raw=journals[k] ?? {};
@@ -3416,7 +3432,11 @@ const ReleaseData = {
       try {if(localStorage.getItem(this.txn)!==null){this.restoreRaw(raw);this.restoreRaw({[this.backup]:oldBackup});localStorage.removeItem(this.txn);}Settings.recoverMirror();} catch (_) {Storage._locked=true;}
       throw e;
     }
-    Settings.recoverMirror();Settings.load();Storage.load();Habits._invalidateCache();UI.render();Notifications.scheduleAll();return true;
+    Settings.recoverMirror();Settings.load();Storage.load();Habits._invalidateCache();UI.render();Notifications.scheduleAll();
+    // The restore writes sliced text, so the cut has to be reported from the model
+    // that was validated, not re-counted from what landed on disk.
+    Storage.reportNoteCuts(Number(next && next.notesCut) || 0);
+    return true;
   },
   merge(local,remote,ancestor) {
     const conflicts=[];
@@ -5028,7 +5048,7 @@ const UI = {
       <textarea class="note-input${open ? '' : ' is-collapsed'}" id="dayNoteInput" maxlength="${DAY_NOTE_MAX}" rows="${open ? 3 : 1}" placeholder="اكتب ملاحظة اليوم…">${escapeHtml(v)}</textarea>
       <div class="note-meta"><span class="note-status" id="dayNoteStatus" role="status">${this._noteSaved ? 'اتحفظت' : 'بتتحفظ لوحدها'}</span><span class="note-count" id="dayNoteCount"><bdi>${arDigits(v.length)}</bdi> من <bdi>${arDigits(DAY_NOTE_MAX)}</bdi></span></div>
       <div class="note-links"><button type="button" class="note-archive" data-open-notes aria-haspopup="dialog" aria-controls="responseOverlay">كل ملاحظاتك</button><span class="note-archive-count" id="noteArchiveCount">${this.noteCountHtml(count)}</span></div>
-      <div class="note-foot">بتتحفظ لوحدها. تحت المزاج على طول، فوق العادات. الكتابة للنهاردة ولحد ٧ أيام ورا.</div>
+      <div class="note-foot">بتتحفظ لوحدها. الكتابة للنهاردة و٧ أيام ورا.</div>
     </div>
     ${yestHas ? '' : `<div class="note-card note-yesterday-card">
       <div class="note-label" id="noteYesterdayTitle">أمس</div>
@@ -5091,7 +5111,7 @@ const UI = {
     const empty = q ? `<div class="note-empty">ما في ملاحظة فيها «${escapeHtml(q)}».</div>` : '<div class="note-empty">لسه ما في ملاحظات محفوظة.</div>';
     const missingRow = missing.length ? `<div class="note-missing"><div class="note-missing-title">أيام من آخر أسبوع بلا ملاحظة</div><div class="note-missing-days">${missing.map(d => { const dt = DateUtils.parse(d); return `<button type="button" class="note-missing-day" data-note-start="${d}"><bdi>${this.noteDateLabel(d)}</bdi> ${WEEKDAY_LABELS[dt.getDay()]}</button>`; }).join('')}</div><div class="note-foot">الكتابة متاحة للنهاردة و٧ أيام ورا. أي ملاحظة محفوظة تتقرأ وتتعدّل في أي وقت.</div></div>` : '';
     return `<div class="notes-sheet">
-      <button type="button" class="notes-cta" data-note-today>اكتب ملاحظة النهاردة</button>
+      <button type="button" class="notes-cta" data-note-today>${String(store[today] || '').trim() ? 'عدّل ملاحظة النهاردة' : 'اكتب ملاحظة النهاردة'}</button>
       <div class="notes-search"><input id="noteSearch" class="note-search-input" type="search" inputmode="search" placeholder="دوّر في ملاحظاتك…" value="${escapeAttr(q)}" aria-label="ابحث في الملاحظات"></div>
       ${missingRow}
       <div class="notes-list">${rows.length ? rows.map(item).join('') : empty}</div>

@@ -52,7 +52,7 @@ async function run(engine,labelName){
   ok('A3 the counter is real and empty',home.count===`٠ من ٢٠٠`,home.count);
   ok('A4 «كل ملاحظاتك» carries the stored count',home.archive==='كل ملاحظاتك'&&home.archiveCount==='ملاحظتان',home.archiveCount);
   ok('A5 «+ أمس» shows because yesterday has no note',home.yesterday===true);
-  ok('A6 the card states the seven-day window',home.foot.includes('لحد ٧ أيام ورا')&&home.foot.includes('بتتحفظ لوحدها'),home.foot);
+  ok('A6 the card states the seven-day window',home.foot.includes('الكتابة للنهاردة و٧ أيام ورا')&&home.foot.includes('بتتحفظ لوحدها'),home.foot);
   await shot(p,'home-collapsed');
 
   // B. الكتابة على الرئيسية: العدّاد يتحرك، والحفظ تلقائي، والتأكيد ظاهر
@@ -87,7 +87,7 @@ async function run(engine,labelName){
     missing:[...document.querySelectorAll('.note-missing-day')].map(x=>x.dataset.noteStart)
   }));
   ok('D2 rows only for days with saved notes, newest first',JSON.stringify(sheet.days)===JSON.stringify([TODAY,day(-2),day(-30)]),JSON.stringify(sheet.days));
-  ok('D3 the button and the search box are there',sheet.cta==='اكتب ملاحظة النهاردة'&&sheet.search==='دوّر في ملاحظاتك…',JSON.stringify([sheet.cta,sheet.search]));
+  ok('D3 the button reads as an edit once today has a note, and the search box is there',sheet.cta==='عدّل ملاحظة النهاردة'&&sheet.search==='دوّر في ملاحظاتك…',JSON.stringify([sheet.cta,sheet.search]));
   const ctx2=sheet.contexts[1]||'';
   ok('D4 a row carries the mood and habit context of its day',ctx2.includes(`مزاج ${LABELS[3]}`)&&/من\s*٢\s*عادات/.test(ctx2),ctx2);
   ok('D5 empty days in the last week are offered for writing',sheet.missing.includes(day(-1))&&sheet.missing.includes(day(-5))&&!sheet.missing.includes(day(-8)),JSON.stringify(sheet.missing));
