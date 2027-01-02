@@ -5095,6 +5095,26 @@ const UI = {
     const top = rows.slice(0, 3).map(r => `<bdi>${escapeHtml(r.name)}</bdi> <bdi>${r.done} من ${r.scheduled}</bdi>`).join(' · ');
     return `<p class="hs-examples">من أرقامك: ${top}</p>`;
   },
+  paintReviewTimeFace(input) {
+    if (!input) return;
+    const label = this.el('p4ValueLabel');
+    if (!label) return;
+    let face = label.querySelector('.review-time-face');
+    if (input.type !== 'time') { if (face) face.textContent = ''; return; }
+    if (!face) {
+      const wrap = document.createElement('span');
+      wrap.className = 'review-time';
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(input);
+      face = document.createElement('span');
+      face.className = 'review-time-face';
+      face.setAttribute('aria-hidden', 'true');
+      wrap.appendChild(face);
+    }
+    const shown = arabicTimeLabel(input.value);
+    face.textContent = shown || 'اختر وقت';
+    face.classList.toggle('is-empty', !shown);
+  },
   reviewInsightHtml() {
     const w = Analytics.weeklyInsights(DateUtils.parse(this.reviewKey().key));
     if (!w || !w.days.length) return '';
@@ -5105,14 +5125,14 @@ const UI = {
     const pct = w.thisPct === null ? '—' : w.thisPct + '٪';
     const lastPct = w.lastPct === null ? '—' : w.lastPct + '٪';
     const trend = !w.trend ? '' : (w.trend > 0 ? '+' : '−') + Math.abs(w.trend);
-    const compare = w.trend === null ? '' : `<div class="hs-compare"><span class="hs-prev-label">الأسبوع اللي فات</span><span class="hs-prev"><bdi>${lastPct}</bdi></span><span class="hs-arrow" aria-hidden="true" dir="ltr">←</span><span class="hs-now"><bdi>${pct}</bdi></span><span class="hs-trend${w.trend > 0 ? ' up' : w.trend < 0 ? ' down' : ''}"><bdi>${trend}</bdi></span></div>`;
+    const compare = w.trend === null ? '' : `<div class="hs-compare"><span class="hs-prev-label">الأسبوع اللي فات</span><span class="hs-prev${w.lastPct === 0 ? ' is-zero' : ''}"${w.lastPct === 0 ? ' title="صفر بالمئة"' : ''}><bdi>${w.lastPct === 0 ? 'صفر بالمئة' : lastPct}</bdi></span><span class="hs-arrow" aria-hidden="true" dir="ltr">←</span><span class="hs-now"><bdi>${pct}</bdi></span><span class="hs-trend${w.trend > 0 ? ' up' : w.trend < 0 ? ' down' : ''}"><bdi>${trend}</bdi></span></div>`;
     const best = w.peakDay ? `<div class="hs-best">أحسن يوم: <b>${w.peakDay.label}</b></div>` : '';
     const strip = w.days.map(d => {
       const neutral = d.future || d.value === null;
       const height = neutral ? 0 : Math.max(6, Math.round(d.value));
       const title = d.future ? `${d.label}: لسه` : d.scheduled ? `${d.label}: ${d.done} من ${d.scheduled}` : `${d.label}: ما في جدول`;
       const state = neutral ? 'none' : d.value >= 100 ? 'full' : 'part';
-      return `<div class="hs-day hs-${state}${d.isToday ? ' today' : ''}${d.future ? ' future' : ''}" title="${title}" aria-label="${title}"><span class="hs-day-tile"><span class="hs-fill" style="--hs:${height}"></span></span><span class="hs-day-label">${d.label}</span></div>`;
+      return `<div class="hs-day hs-${state}${d.future ? ' future' : ''}" title="${title}" aria-label="${title}"><span class="hs-day-tile"><span class="hs-fill" style="--hs:${height}"></span></span><span class="hs-day-label">${d.label}</span></div>`;
     }).join('');
     return `<section class="hasila-card" id="hasilaCard" aria-label="حصيلة الأسبوع">
       <div class="hs-range">أسبوع السبت <bdi>${ar(w.from)}</bdi> – الجمعة <bdi>${ar(w.through)}</bdi></div>
@@ -10045,9 +10065,9 @@ const Events = {
     });
     this.on('click','#riskToggle',()=>{if(setting('riskAlert',!Settings.data.riskAlert))Notifications.syncRisk();});
     if (CONNECT_OPT_IN) {
-      this.on('change','#p4ReviewType',function(){const input=UI.el('p4ReviewValue'),label=UI.el('p4ValueLabel');label.hidden=this.value==='week';label.firstChild.textContent=({goal:'الهدف الجديد',mini:'نص النسخة المصغّرة',reminder:'وقت أول تذكير',week:'المدة'})[this.value];input.type=({goal:'number',mini:'text',reminder:'time',week:'text'})[this.value];input.value='';UI._p4Preview=null;UI.el('p4Preview').textContent='';});
+      this.on('change','#p4ReviewType',function(){const input=UI.el('p4ReviewValue'),label=UI.el('p4ValueLabel');label.hidden=this.value==='week';label.firstChild.textContent=({goal:'الهدف الجديد',mini:'نص النسخة المصغّرة',reminder:'وقت أول تذكير',week:'المدة'})[this.value];input.type=({goal:'number',mini:'text',reminder:'time',week:'text'})[this.value];input.value='';UI.paintReviewTimeFace(input);UI._p4Preview=null;UI.el('p4Preview').textContent='';});
       this.on('change','#p4ReviewHabit',()=>{UI._p4Preview=null;UI.el('p4Preview').textContent='';});
-      this.on('input','#p4ReviewValue',()=>{UI._p4Preview=null;UI.el('p4Preview').textContent='';});
+      this.on('input','#p4ReviewValue',()=>{UI._p4Preview=null;UI.el('p4Preview').textContent='';UI.paintReviewTimeFace(UI.el('p4ReviewValue'));});
     }
     if (FLEX_OPT_IN) {
       this.on('change','[data-flex-mode]',function(){const h=Habits.getById(this.dataset.habitId);if (h && Flex.setMode(h,this.value)) UI.render();});
