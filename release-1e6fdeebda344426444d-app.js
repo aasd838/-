@@ -1459,6 +1459,7 @@ const Storage = {
   // يقبل ملفاً أو عدة ملفات (Habits.csv مع Checkmarks.csv يعطيان النوع والتكرار والأرقام والتاريخ)
   // يحلّل ملفات Loop ويحسب النتيجة بدون أي كتابة: يستخدمه «الميزان» قبل الحفظ
   parseLoopDB(files, cb) {
+    this._loopDupDays = 0;
     files = Array.from(files);
     const read = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res({ name: f.name, text: String(r.result) }); r.onerror = rej; r.readAsText(f); });
     Promise.all(files.map(read)).then(list => {
@@ -1481,7 +1482,7 @@ const Storage = {
         const fresh = mapped.filter(m => { const k = this._nameKey(m.name); if (seen.has(k)) return false; seen.add(k); return true; });
         const skipped = mapped.length - fresh.length;
         if (!fresh.length) { cb(false, 0, 'dup'); return; }
-        cb(true, fresh.length, skipped, loopDropped || 0, fresh, list.map(f => f.name));
+        cb(true, fresh.length, skipped, loopDropped || 0, fresh, list.map(f => f.name), this._loopDupDays || 0);
         return;
       } catch (err) { cb(false, 0, 'bad'); }
     }).catch(() => cb(false, 0));
@@ -1607,7 +1608,7 @@ const Storage = {
     for (let li = 1; li < lines.length; li++) {
       const r = this._splitCsv(lines[li]); const d = (r[0] || '').trim(); if (!dateRe.test(d)) continue;
       const p = d.split('-'); const key = p[0] + '-' + p[1].padStart(2, '0') + '-' + p[2].padStart(2, '0');
-      cols.forEach(c => { const v = this._loopCell(r[c.i], !!(meta[c.name] && meta[c.name].numeric)); if (v !== null) byName[c.name][key] = v; });
+      cols.forEach(c => { const v = this._loopCell(r[c.i], !!(meta[c.name] && meta[c.name].numeric)); if (v !== null) { if (Object.prototype.hasOwnProperty.call(byName[c.name], key)) this._loopDupDays = (this._loopDupDays || 0) + 1; byName[c.name][key] = v; } });
     }
     return byName;
   },
@@ -1633,6 +1634,7 @@ const Storage = {
         if (!dateRe.test(d)) return;
         const name = (cols[1] || '').trim(); if (!name) return;
         byName[name] = byName[name] || {};
+        if (Object.prototype.hasOwnProperty.call(byName[name], pad(d))) this._loopDupDays = (this._loopDupDays || 0) + 1;
         byName[name][pad(d)] = 'completed';
       });
     }
@@ -3623,7 +3625,7 @@ const ReleaseData = {
   },
   message(t) {UI.toast(t,'error');},
   // «الميزان» لمسار Loop: نفس الجدول والزرين، والأرقام محسوبة قبل أي كتابة
-  previewLoop(fresh, skipped, dropped, sourceLabel) {
+  previewLoop(fresh, skipped, dropped, sourceLabel, mergedDays) {
     if (!this.dialog) return;
     const before = this.snapshot();
     const next = structuredClone(before);
@@ -3634,9 +3636,10 @@ const ReleaseData = {
       ['عادات', cur.habits, aft.habits],
       ['تواريخ تسجيل', cur.days, aft.days],
       ['عادات موجودة مسبقاً بتتخطى', '—', String(skipped || 0)],
+      ['أيام مكررة بتتدمج', '—', String(mergedDays || 0)],
       ['صفوف ما اتعرفش', '—', String(dropped || 0)]
     ];
-    this.staged = {mode:'loop', before, candidate:next, conflicts:[], fresh, skipped, dropped, loop:true};
+    this.staged = {mode:'loop', before, candidate:next, conflicts:[], fresh, skipped, dropped, loop:true, localOpener:document.getElementById('importLoopRow')};
     const table = rows.map(([label, a, b]) => `<tr><th scope="row">${label}</th><td class="mz-now"><bdi>${a}</bdi></td><td class="mz-after"><bdi>${b}</bdi>${mzDelta(a, b)}</td></tr>`).join('');
     this.dialog.innerHTML = `<h2 id="p6DataTitle">معاينة الاستيراد</h2>`
       + `<div class="mz-source-card"><span class="mz-source-ico" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span><span class="mz-source-copy"><b>${escapeHtml(sourceLabel || 'Loop')}</b><span>الاستيراد من Loop بيضيف بس، ما بيحذف شي. بنحفظ نسخة كاملة من بياناتك الحالية قبل الإضافة.</span></span></div>`
@@ -7066,7 +7069,7 @@ const UI = {
     if (!this.el('dataStatusCard')) return;
     const set = (id, txt) => { const el = this.el(id); if (el) el.textContent = txt; };
     let syncOn = false;
-    try { syncOn = !!(typeof Sync !== 'undefined' && Sync.get && Sync.get().key); } catch (_) {}
+    try { syncOn = !!(window.HabitsSync?.get?.().key || window.HabitsReleaseSync?.value?.().key); } catch (_) {}
     const last = Number(Settings.data.lastExport || 0);
     const age = last ? Math.floor((Date.now() - last) / 864e5) : null;
     const stale = last ? age > 14 : false;
@@ -10014,9 +10017,9 @@ const Events = {
     this.on('change', '#importLoopFile', (e) => {
       const file = e.target.files; if (!file || !file.length) return;
       const names = [...file].map(f => f.name).join(' + ');
-      Storage.parseLoopDB(file, (ok, count, extra, dropped, fresh) => {
+      Storage.parseLoopDB(file, (ok, count, extra, dropped, fresh, fileNames, mergedDays) => {
         e.target.value = '';
-        if (ok) { ReleaseData.previewLoop(fresh, extra || 0, dropped || 0, names); return; }
+        if (ok) { ReleaseData.previewLoop(fresh, extra || 0, dropped || 0, names, mergedDays || 0); return; }
         if (extra === 'own') { UI.toast('هذا ملف تصدير «عاداتي برو» نفسه. استخدم «استيراد JSON» لاسترجاعه', 'error'); }
         else if (extra === 'dup') { UI.toast('جميع عادات الملف موجودة بالأسماء نفسها. لم تُضف أي عادة.', 'info'); }
         else if (extra === 'loop-backup') { UI.toast('تعذّر حفظ نسخة تراجع كاملة. لم نضف أي عادة.', 'error'); }
