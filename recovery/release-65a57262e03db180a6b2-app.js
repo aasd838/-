@@ -6637,7 +6637,8 @@ const UI = {
     const row = this.el('installRow'); if (!row) return;
     row.style.display = Install.standalone() ? 'none' : '';
     const hint = this.el('installRowHint');
-    if (hint) hint.textContent = Install._evt ? 'اضغط لتثبيت التطبيق على جهازك' : Install.steps();
+    if (hint) hint.textContent = Install.ios() ? 'التطبيق مش مثبت على iPhone — تذكيرات ما بتشتغلش قبل التثبيت' : 'التطبيق مش مثبت — تذكيرات الخلفية ما بتشتغلش قبل التثبيت';
+    row.setAttribute('aria-label', Install.steps());
   },
   openDetail(habitId, trigger) {
     const h = Habits.getById(habitId); if (!h) return;
@@ -7018,8 +7019,8 @@ const UI = {
       const ok = !!last && !stale;
       chip.textContent = ok ? 'بياناتك محفوظة' : (last ? 'النسخة قديمة' : 'لا نسخة خارج الجهاز');
       chip.classList.toggle('warn', !ok);
+      const dot = this.el('dscDot'); if (dot) dot.hidden = ok;
     }
-    const btn = this.el('dscBackupBtn'); if (btn) btn.textContent = last ? 'اعمل نسخة جديدة' : 'اعمل نسخة احتياطية الآن';
     const w = this.el('dscInstallWrap'); if (w) w.hidden = Install.standalone();
     const instLine = this.el('dscInstall')?.closest('.dsc-line'); if (instLine) instLine.hidden = !Install.standalone();
     set('entryHint-data', !last ? 'لا توجد نسخة خارج الجهاز' : (stale ? 'آخر نسخة ' + ago + ' — قديمة' : 'آخر نسخة ' + ago));

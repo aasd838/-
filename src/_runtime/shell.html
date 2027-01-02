@@ -173,18 +173,16 @@
     </div>
     <div class="settings-page" data-settings-page="index">
       <section class="data-status-card" id="dataStatusCard" role="status" aria-live="polite">
-        <div class="dsc-head"><span class="dsc-title">حالة بياناتك</span><span class="dsc-chip" id="dscChip">…</span></div>
+        <div class="dsc-head"><span class="dsc-dot" id="dscDot" aria-hidden="true" hidden></span><span class="dsc-title">حالة بياناتك</span><span class="dsc-chip" id="dscChip">…</span></div>
         <div class="dsc-line"><span class="dsc-key">نسخة خارج الجهاز</span><span class="dsc-val" id="dscBackup">…</span></div>
         <div class="dsc-line"><span class="dsc-key">المزامنة</span><span class="dsc-val" id="dscSync">…</span></div>
         <div class="dsc-line"><span class="dsc-key">التثبيت</span><span class="dsc-val" id="dscInstall">…</span></div>
-        <div class="dsc-action-wrap" id="dscInstallWrap" hidden>    <button type="button" class="settings-row" id="installRow">
-      <span class="settings-row-left">
-        <span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v11m-4-4 4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span>
-        <span><span class="settings-row-label">تثبيت التطبيق</span><span class="field-hint" id="installRowHint"></span></span>
-      </span>
+        <div class="dsc-action-wrap" id="dscInstallWrap" hidden>    <button type="button" class="dsc-install-line" id="installRow">
+      <span class="dsc-install-text" id="installRowHint"></span>
+      <span class="dsc-install-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
     </button>
 </div>
-        <button type="button" class="dsc-action" id="dscBackupBtn">اعمل نسخة احتياطية الآن</button>
+        <button type="button" class="dsc-action" id="dscBackupBtn">اعمل نسخة خارج الجهاز</button>
       </section>
       <nav class="settings-index" aria-label="أقسام الإعدادات">
         <button type="button" class="settings-entry" data-settings-page="appearance">
