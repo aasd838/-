@@ -2381,3 +2381,8 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .p6-data-dialog .mz-source-copy { display: grid; gap: 2px; min-width: 0; font-size: 12.5px; line-height: 1.45; }
 .p6-data-dialog .mz-source-copy b { font-size: 13px; color: var(--vi-ink); }
 .p6-data-dialog .mz-source-copy span { color: var(--vi-muted); }
+/* الميزان: أزرار واضحة في الوضع الداكن */
+.p6-data-dialog .chip { color: var(--vi-ink); border: 1px solid var(--vi-line); background: var(--vi-surf); }
+.p6-data-dialog .chip:hover { border-color: var(--vi-primary); }
+.p6-data-dialog #p6Apply { background: var(--vi-primary); color: var(--vi-sheet); border-color: var(--vi-primary); }
+.p6-data-dialog .mz-source-copy b bdi { font-weight: 700; }

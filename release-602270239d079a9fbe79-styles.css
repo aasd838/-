@@ -748,12 +748,12 @@ body:has(.modal-overlay.active) #phase1Suggestion { visibility: hidden; }
 #settingsOverlay [hidden] { display:none !important; }
 
 /* Habits Pro: local RTL presentation layer. */
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-1e6fdeebda344426444d-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-1e6fdeebda344426444d-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-1e6fdeebda344426444d-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-602270239d079a9fbe79-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-602270239d079a9fbe79-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-602270239d079a9fbe79-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
 /* عنوان «ورق» أميري ويُشحن مع التطبيق، فيُرسم على كل هاتف بدل الاعتماد على خط النظام */
-@font-face{font-family:'Amiri';src:url('./release-1e6fdeebda344426444d-amiri-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
-@font-face{font-family:'Amiri';src:url('./release-1e6fdeebda344426444d-amiri-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Amiri';src:url('./release-602270239d079a9fbe79-amiri-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Amiri';src:url('./release-602270239d079a9fbe79-amiri-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
 :root{
   --font:'IBM Plex Sans Arabic',system-ui,sans-serif;
   --ui-paper:#f3f5fa;--ui-ink:#14233e;--ui-muted:#405370;--ui-line:#dce3ee;
@@ -2381,3 +2381,8 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .p6-data-dialog .mz-source-copy { display: grid; gap: 2px; min-width: 0; font-size: 12.5px; line-height: 1.45; }
 .p6-data-dialog .mz-source-copy b { font-size: 13px; color: var(--vi-ink); }
 .p6-data-dialog .mz-source-copy span { color: var(--vi-muted); }
+/* الميزان: أزرار واضحة في الوضع الداكن */
+.p6-data-dialog .chip { color: var(--vi-ink); border: 1px solid var(--vi-line); background: var(--vi-surf); }
+.p6-data-dialog .chip:hover { border-color: var(--vi-primary); }
+.p6-data-dialog #p6Apply { background: var(--vi-primary); color: var(--vi-sheet); border-color: var(--vi-primary); }
+.p6-data-dialog .mz-source-copy b bdi { font-weight: 700; }
