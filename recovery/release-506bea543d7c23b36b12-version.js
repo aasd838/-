@@ -1,4 +1,4 @@
-self.APP_BUILD = "release-1b0f524cf0c29ee01408";
+self.APP_BUILD = "release-506bea543d7c23b36b12";
 self.APP_VERSION = "1.0.36";
 if (typeof document !== 'undefined') {
   const aboutBuild = document.getElementById('aboutBuild');

@@ -732,6 +732,34 @@ const Flex = {
       periods.push({id:generateId(),kind,start,effective,end,scope,habits});return true;
     });
   },
+  // التمديد يوم واحد، والحد ١٤ يوم للسقف نفسه
+  extendVacation(id,now=new Date()) {
+    const today=DateUtils.format(now);
+    return this.write(root=>{
+      const p=root.periods?.find(x=>x.id===id);
+      if (!p || p.ended || p.end<today) return false;
+      if (this.daysBetween(p.effective,p.end)+1>14) return false;
+      p.end=this.shift(p.end,1);return true;
+    });
+  },
+  daysBetween(a,b) { return Math.round((DateUtils.parse(b)-DateUtils.parse(a))/864e5)+1; },
+  // تعديل فترة شغالة: نفس الحقول، ونفس القواعد
+  updateVacation(id,{kind,start,length,scope,habits=[]},now=new Date()) {
+    const today=DateUtils.format(now);
+    if (!['vacation','sick'].includes(kind) || !this.validDay(start) || !Number.isInteger(length) || length<1 || length>14 || !['all','selected'].includes(scope)) return false;
+    const end=this.shift(start,length-1),effective=start<today?today:start;
+    if (end<effective || (scope==='selected' && (!habits.length || habits.some(id=>!Habits.getById(id))))) return false;
+    habits=scope==='all'?[]:[...new Set(habits)].sort();
+    return this.write(root=>{
+      const p=root.periods?.find(x=>x.id===id);
+      if (!p || p.ended) return false;
+      const clash=root.periods.some(x=>x.id!==id && !x.ended && x.kind===kind && x.start===start && x.end===end && x.scope===scope && JSON.stringify(x.habits)===JSON.stringify(habits));
+      if (clash) return false;
+      p.kind=kind;p.start=start;p.effective=effective;p.end=end;p.scope=scope;p.habits=habits;return true;
+    });
+  },
+  morningEnabled() { return this.read()?.morning!==false; },
+  setMorning(on) { return this.write(r=>{r.morning=!!on;return true;}); },
   endVacation(id,now=new Date()) {
     const today=DateUtils.format(now);
     return this.write(root=>{
@@ -5892,6 +5920,10 @@ const UI = {
     if (!panel) { panel=document.createElement('section');panel.id='flexHome';panel.className='flex-home';this.el('moodCard').before(panel); }
     const day=DateUtils.todayStr(),prior=Flex.shift(day,-1),hits=State.habits.filter(h=>Flex.canRecover(h,prior)).length;
     this.el('homeHabitActions').hidden=State.habits.length===0;
+    const chip=this.el('homeHabitActions')?.querySelector('[data-flex="open-vacation"] span');
+    const act=this.flexActivePeriod();
+    if (chip) chip.textContent=act?`في راحة · يوم ${arDigits(this.flexPeriodDay(act))} من ${arDigits(this.flexPeriodTotal(act))}`:'إجازة أو مرض';
+    this.el('homeHabitActions')?.querySelector('[data-flex="open-vacation"]')?.classList.toggle('is-resting',!!act);
     panel.innerHTML=hits?this.flexButton('open-morning',`راجع أمس (${hits})`):'';
   },
   openFlex(kind,opener) {
@@ -5928,27 +5960,154 @@ const UI = {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==='n') {e.preventDefault();return true;}
     return false;
   },
-  flexVacationPeriodHtml(p,today) {
-    const cancelled=!!p.ended && p.ended<p.effective;
-    const status=cancelled?'<span class="flex-period-cancelled">ملغاة</span>':'';
-    const end=cancelled?p.end:p.ended || p.end;
-    const action=!p.ended && today<p.end?this.flexButton('end-vacation',today<p.effective?'إلغاء الفترة القادمة':'أنهِ بعد اليوم',`data-period="${escapeAttr(p.id)}"`):'';
-    return `<div class="flex-saved-period" data-ui-period="${p.kind==='sick'?'sick':'vacation'}"><b>${p.kind==='sick'?'مرض':'إجازة'}</b> ${status} <bdi dir="ltr">${p.effective} – ${end}</bdi> • ${p.scope==='all'?'الكل':uiCount(p.habits.length,'habit')} ${action}</div>`;
+  // ---- «إجازة أو مرض»: الحالة أولاً، ثم ضغطة سريعة، ثم فترة مخططة، ثم فتراتك ----
+  flexIsActive(p, today = DateUtils.todayStr()) { return today >= p.effective && today <= (p.ended || p.end); },
+  flexPeriodTotal(p) { return Math.max(1, this.flexDaysCount(p.effective, p.ended || p.end)); },
+  flexPeriodDay(p, today = DateUtils.todayStr()) { return Math.max(1, Math.round((DateUtils.parse(today) - DateUtils.parse(p.effective)) / 864e5) + 1); },
+  flexDaysCount(a, b) { return Math.max(0, Math.round((DateUtils.parse(b) - DateUtils.parse(a)) / 864e5) + 1); },
+  flexActivePeriod() {
+    const today = DateUtils.todayStr();
+    return Flex.vacationPeriods().filter(p => p && p.effective && p.end && this.flexIsActive(p, today))
+      .sort((a, b) => String(a.ended || a.end).localeCompare(String(b.ended || b.end)))[0] || null;
+  },
+  flexSortedPeriods() {
+    const today = DateUtils.todayStr();
+    return Flex.vacationPeriods().filter(p => p && p.effective && p.end).slice().sort((a, b) => {
+      const aa = this.flexIsActive(a, today), bb = this.flexIsActive(b, today);
+      if (aa !== bb) return aa ? -1 : 1;
+      return aa ? String(a.ended || a.end).localeCompare(String(b.ended || b.end)) : String(b.end).localeCompare(String(a.end));
+    });
+  },
+  flexDayLabel(d) { const dt = DateUtils.parse(d); return `${WEEKDAY_FULL[dt.getDay()]} ${arDigits(dt.getDate())} ${MONTHS[dt.getMonth()]}`; },
+  flexShortDay(d) { const dt = DateUtils.parse(d); return `${arDigits(dt.getDate())} ${MONTHS[dt.getMonth()]}`; },
+  flexDaysLabel(n) { return n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? `${arDigits(n)} أيام` : `${arDigits(n)} يومًا`; },
+  flexNeutralLabel(n) { return n === 1 ? 'يوم واحد محايد' : n === 2 ? 'يومان محايدان' : n <= 10 ? `${arDigits(n)} أيام محايدة` : `${arDigits(n)} يومًا محايدًا`; },
+  flexSavedLabel(n) { return n === 0 ? 'ما في سلاسل هتتأثر' : n === 1 ? 'سلسلة واحدة محفوظة' : n === 2 ? 'سلسلتان محفوظتان' : n <= 10 ? `${arDigits(n)} سلاسل محفوظة` : `${arDigits(n)} سلسلة محفوظة`; },
+  // العدّاد من البداية السارية: البداية اللي فاتت بتتزحزح للنهاردة
+  flexImpact(start, end, scope, habits) {
+    const today = DateUtils.todayStr();
+    const effective = start < today ? today : start;
+    const inScope = scope === 'all' ? State.habits : State.habits.filter(h => (habits || []).includes(h.id));
+    const saved = inScope.filter(h => { try { const st = Habits.calculateStreak(h); return (st && typeof st === 'object' ? st.current : st) > 0; } catch (_) { return false; } }).length;
+    return { effective, days: this.flexDaysCount(effective, end), saved };
+  },
+  flexImpactLine(impact) {
+    return `${this.flexNeutralLabel(impact.days)} · ${this.flexSavedLabel(impact.saved)} · التذكيرات بتتوقف · الأرقام الطويلة ما بتتغيّرش`;
+  },
+  flexForm() {
+    if (!this._flexForm) {
+      const today = DateUtils.todayStr();
+      this._flexForm = { kind: 'sick', start: today, end: today, scope: 'all', habits: [], picker: '', month: today.slice(0, 7), edit: '' };
+    }
+    return this._flexForm;
+  },
+  flexStatusHtml(p) {
+    const total = this.flexPeriodTotal(p), day = this.flexPeriodDay(p);
+    const impact = this.flexImpact(p.start, p.end, p.scope, p.habits);
+    const next = Flex.shift(p.ended || p.end, 1);
+    const canExtend = !p.ended && total < 14;
+    return `<section class="flex-status" data-flex-status="active" aria-label="الراحة الشغالة">
+      <span class="flex-status-flag">شغالة الآن</span>
+      <h3 class="flex-status-title">في راحة — ${p.kind === 'sick' ? 'مرض' : 'إجازة'}</h3>
+      <p class="flex-status-meta">يوم <bdi>${arDigits(day)}</bdi> من <bdi>${arDigits(total)}</bdi> · لحد ${this.flexDayLabel(p.ended || p.end)}</p>
+      <p class="flex-status-impact"><bdi>${arDigits(impact.saved)}</bdi> ${impact.saved === 1 ? 'سلسلة محفوظة' : 'سلاسل محفوظة'}، والتذكيرات واقفة. الأرقام الطويلة ما بتتغيّرش.</p>
+      <div class="flex-status-actions${p.ended ? ' single' : ''}">
+        ${p.ended
+          ? '<p class="flex-status-done">الراحة خلصت من بكرة، والنهاردة آخر يوم محايد.</p>'
+          : `<button type="button" class="flex-act dark" data-flex="end-vacation" data-period="${escapeAttr(p.id)}">أنهِ الراحة بعد النهاردة</button>${canExtend ? `<button type="button" class="flex-act" data-flex="extend-vacation" data-period="${escapeAttr(p.id)}">مدّد يوم · لحد ${this.flexShortDay(next)}</button>` : ''}`}
+      </div>
+    </section>`;
+  },
+  flexPickerHtml() {
+    const f = this.flexForm();
+    const [y, m] = f.month.split('-').map(Number);
+    const first = new Date(y, m - 1, 1);
+    const total = new Date(y, m, 0).getDate();
+    const lead = WEEK_ORDER.indexOf(first.getDay());
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<span class="flex-day blank" aria-hidden="true"></span>');
+    for (let d = 1; d <= total; d++) {
+      const key = DateUtils.format(new Date(y, m - 1, d));
+      const inRange = key >= f.start && key <= f.end;
+      const edge = key === f.start || key === f.end;
+      cells.push(`<button type="button" class="flex-day${inRange ? ' in' : ''}${edge ? ' edge' : ''}" data-flex-day="${key}" aria-label="${this.flexDayLabel(key)}" aria-pressed="${edge}"><bdi>${arDigits(d)}</bdi></button>`);
+    }
+    return `<div class="flex-picker">
+      <div class="flex-picker-head">
+        <button type="button" class="flex-month" data-flex-month="-1" aria-label="الشهر السابق">›</button>
+        <b>${MONTHS[m - 1]} — اختَر الأيام</b>
+        <button type="button" class="flex-month" data-flex-month="1" aria-label="الشهر التالي">‹</button>
+      </div>
+      <div class="flex-picker-week" aria-hidden="true">${WEEK_ORDER.map(i => `<span>${WEEKDAY_LABELS[i]}</span>`).join('')}</div>
+      <div class="flex-picker-grid">${cells.join('')}</div>
+      <p class="flex-picker-note">لمسة على البداية ولمسة على النهاية. الحد <bdi>${arDigits(14)}</bdi> يوم، ولو زوّدت الشاشة بتقول.</p>
+    </div>`;
+  },
+  flexFormHtml() {
+    const f = this.flexForm();
+    const today = DateUtils.todayStr();
+    const days = this.flexDaysCount(f.start < today ? today : f.start, f.end);
+    const impact = this.flexImpact(f.start, f.end, f.scope, f.habits);
+    const chips = [`<button type="button" class="flex-chip${f.scope === 'all' ? ' on' : ''}" data-flex-scope-all aria-pressed="${f.scope === 'all'}">الكل</button>`,
+      ...State.habits.map(h => `<button type="button" class="flex-chip${f.scope === 'selected' && f.habits.includes(h.id) ? ' on' : ''}" data-flex-habit="${escapeAttr(h.id)}" aria-pressed="${f.scope === 'selected' && f.habits.includes(h.id)}">${escapeHtml(h.name)}</button>`)].join('');
+    return `<form class="flex-form" id="flexVacationForm" novalidate>
+      <div class="flex-kind" role="group" aria-label="نوع الراحة">
+        <button type="button" data-flex-kind="sick" aria-pressed="${f.kind === 'sick'}" class="${f.kind === 'sick' ? 'on' : ''}">مرض</button>
+        <button type="button" data-flex-kind="vacation" aria-pressed="${f.kind === 'vacation'}" class="${f.kind === 'vacation' ? 'on' : ''}">إجازة</button>
+      </div>
+      <button type="button" class="flex-field" data-flex-picker="start" aria-expanded="${f.picker === 'start'}"><span>من</span><b>${this.flexDayLabel(f.start)}</b></button>
+      <button type="button" class="flex-field" data-flex-picker="end" aria-expanded="${f.picker === 'end'}"><span>إلى</span><b>${this.flexDayLabel(f.end)}</b></button>
+      <div class="flex-field static"><span>المدة</span><b>${this.flexDaysLabel(days)} — بتتغيّر من أي طرف</b></div>
+      ${f.picker ? this.flexPickerHtml() : ''}
+      <div class="flex-habits-title">العادات</div>
+      <div class="flex-habit-chips">${chips}</div>
+      <p class="flex-impact" id="flexImpact">${this.flexImpactLine(impact)}</p>
+      <button type="submit" class="flex-save">${f.edit ? 'احفظ التعديل' : 'احفظ الفترة'}</button>
+      <p class="flex-foot">لو البداية قبل النهاردة، بتسري من النهاردة وما بتغيّرش أيام فاتت. الإنهاء بيوقف من بكرة.</p>
+      <output id="flexVacationFeedback" role="status">${escapeHtml(this._flexMsg || '')}</output>
+    </form>`;
+  },
+  flexPeriodRow(p) {
+    const today = DateUtils.todayStr();
+    const active = this.flexIsActive(p, today);
+    const cancelled = !!p.ended && p.ended < p.effective;
+    const state = cancelled ? 'ملغاة' : active ? 'شغالة' : (p.start > today ? 'قادمة' : 'خلصت');
+    // الملغاة تحتفظ بمداها المخطط؛ الإنهاء المبكر وحده هو ما يعرض تاريخ التوقف
+    const shownStart = cancelled ? p.start : p.effective;
+    const end = cancelled ? p.end : (p.ended || p.end);
+    const n = (p.habits || []).length;
+    const scope = p.scope === 'all' ? 'الكل' : `${arDigits(n)} ${n === 1 ? 'عادة' : n === 2 ? 'عادتان' : 'عادات'}`;
+    return `<div class="flex-period-row" data-period-row="${escapeAttr(p.id)}" data-state="${state}">
+      <span class="flex-kind-badge ${p.kind === 'sick' ? 'sick' : 'vacation'}">${p.kind === 'sick' ? 'مرض' : 'إجازة'}</span>
+      <span class="flex-period-dates"><bdi>${arDigits(DateUtils.parse(shownStart).getDate())}</bdi> – <bdi>${this.flexShortDay(end)}</bdi> · ${scope}</span>
+      <span class="flex-period-state">${state}</span>
+      ${active && !p.ended ? `<button type="button" class="flex-link" data-flex="edit-vacation" data-period="${escapeAttr(p.id)}">تعديل</button>`
+        : (!p.ended && p.start > today ? `<button type="button" class="flex-link" data-flex="end-vacation" data-period="${escapeAttr(p.id)}">إلغاء</button>` : '')}
+    </div>`;
   },
   paintFlexVacation() {
-    const today=DateUtils.todayStr(),list=Flex.vacationPeriods().filter(p=>p.end>=today && (!p.ended || p.ended>=today));
-    this.el('responseBody').innerHTML=`<form class="flex-vacation-form" id="flexVacationForm">
-      <label>نوع الراحة<select id="flexKind" class="text-input"><option value="vacation">إجازة</option><option value="sick">مرض</option></select></label>
-      <label>تاريخ البداية<input id="flexStart" class="text-input" type="date" value="${today}" required></label>
-      <label>المدة بالأيام (1–14)<input id="flexDays" class="text-input" type="number" value="1" min="1" max="14" required></label>
-      <label>العادات<select id="flexScope" class="text-input"><option value="all">الكل</option><option value="selected">عادات محددة</option></select></label>
-      <fieldset id="flexTargets" hidden><legend>اختَر العادات</legend>${State.habits.map(h=>`<label><input type="checkbox" value="${escapeAttr(h.id)}"> ${escapeHtml(h.name)}</label>`).join('')}</fieldset>
-      <p>إذا كانت بداية الفترة قبل اليوم، تسري من اليوم ولا تغيّر الأيام الماضية. عند إنهاء الإجازة، تتوقف ابتداءً من الغد.</p>
-      <button type="submit" class="chip plan-chip">احفظ الفترة</button>
-      <output id="flexVacationFeedback" role="status"></output>
-    </form>${list.map(p=>this.flexVacationPeriodHtml(p,today)).join('')}
-    <label class="flex-morning-pref"><input type="checkbox" id="flexMorningSetting" ${Flex.read()?.morning!==false?'checked':''}> أظهر المراجعة الصباحية لأمس</label>`;
+    const active = this.flexActivePeriod();
+    const list = this.flexSortedPeriods();
+    this.el('responseBody').innerHTML = `<div class="flex-screen">
+      ${active ? this.flexStatusHtml(active) : ''}
+      <section class="flex-quick">
+        <h3 class="flex-card-title">محتاج راحة النهاردة؟</h3>
+        <div class="flex-quick-row">
+          <button type="button" class="flex-chip accent" data-flex-quick="sick-today">مريض النهاردة</button>
+          <button type="button" class="flex-chip" data-flex-quick="vacation-tomorrow">إجازة من بكرة</button>
+          <button type="button" class="flex-chip" data-flex-quick="longer">فترة أطول…</button>
+        </div>
+        <p class="flex-foot">الضغطة الواحدة بتحمي السلاسل النهاردة، وما بتغيّرش أي يوم فات.</p>
+      </section>
+      ${this.flexFormHtml()}
+      <section class="flex-periods">
+        <h3 class="flex-card-title">فتراتك</h3>
+        ${list.length ? list.map(p => this.flexPeriodRow(p)).join('') : '<p class="flex-empty">ما في فترات محفوظة بعد.</p>'}
+      </section>
+    </div>`;
   },
+  flexSetFeedback(text) { this._flexMsg = text || ''; const out = this.el('flexVacationFeedback'); if (out) out.textContent = this._flexMsg; },
+  flexRepaint() { if (this._response && this._response.kind === 'flex-vacation') this.paintFlexVacation(); },
   onFlexAction(btn) {
     const h=Habits.getById(btn.dataset.habitId),d=btn.dataset.day;
     switch(btn.dataset.flex) {
@@ -5973,7 +6132,18 @@ const UI = {
         if (!Flex.recover(h,d,input?.valueAsNumber)) {this.toast('لم يُسجّل. تأكد من الكمية ومن أن مراجعة أمس لا تزال مفتوحة.','info');return;}
         this.render();this.paintFlexMorning();this.el('responseClose').focus();return;
       }
-      case 'end-vacation': if (Flex.endVacation(btn.dataset.period)) {Notifications.scheduleAll();this.render();this.paintFlexVacation();this.el('responseClose').focus();} return;
+      case 'end-vacation': {
+        const before=Flex.vacationPeriods().find(x=>x.id===btn.dataset.period);
+        const future=!!before && !before.ended && before.start>DateUtils.todayStr();
+        if (Flex.endVacation(btn.dataset.period)) {Notifications.scheduleAll();this.render();this.paintFlexVacation();this.flexSetFeedback(future?'أُلغيت الفترة.':'خلصت من بكرة.');}
+        return;
+      }
+      case 'extend-vacation': if (Flex.extendVacation(btn.dataset.period)) {Notifications.scheduleAll();this.render();this.paintFlexVacation();this.flexSetFeedback('اتمدّدت يوم.');} else this.flexSetFeedback(`ما اتمدّدتش: الحد ${arDigits(14)} يوم، أو الفترة خلصت.`); return;
+      case 'edit-vacation': {
+        const p=Flex.vacationPeriods().find(x=>x.id===btn.dataset.period); if(!p) return;
+        const f=this.flexForm(); f.kind=p.kind; f.start=p.start; f.end=p.end; f.scope=p.scope; f.habits=[...(p.habits||[])]; f.edit=p.id; f.picker='';
+        this.paintFlexVacation(); this.el('flexVacationForm')?.scrollIntoView({block:'center'}); return;
+      }
     }
   },
   rescueLowMood() { const mood=State.moods[DateUtils.todayStr()];return RESCUE_OPT_IN && (mood===1 || mood===2); },
@@ -7454,6 +7624,8 @@ const UI = {
     this.el('soundToggle').classList.toggle('on', Settings.data.sound);
     this.el('hapticToggle').classList.toggle('on', Settings.data.haptic);
     this.el('riskToggle').classList.toggle('on', Settings.data.riskAlert);
+    const morning=this.el('flexMorningSetting');
+    if (morning) { const on=FLEX_OPT_IN && Flex.morningEnabled(); morning.classList.toggle('on',on); morning.setAttribute('aria-checked',String(on)); }
     this.el('hideList').querySelectorAll('[data-hide]').forEach(el=>{const on=!!Settings.data[el.dataset.hide];el.classList.toggle('on',on);el.setAttribute('aria-checked',String(on));});
   },
   openSettings() {
@@ -10499,12 +10671,42 @@ const Events = {
     if (FLEX_OPT_IN) {
       this.on('change','[data-flex-mode]',function(){const h=Habits.getById(this.dataset.habitId);if (h && Flex.setMode(h,this.value)) UI.render();});
       this.on('change','#flexScope',function(){UI.el('flexTargets').hidden=this.value!=='selected';});
-      this.on('change','#flexMorningSetting',function(){const enabled=this.checked;if(Flex.write(r=>{r.morning=enabled;return true;})) UI.render();});
+      this.on('click','#flexMorningSetting',function(){const on=!Flex.morningEnabled();if(Flex.setMorning(on)){UI.paintPreferenceControls();UI.render();}});
+      this.on('click','[data-flex-kind]',function(){UI.flexForm().kind=this.dataset.flexKind;UI.flexRepaint();});
+      this.on('click','[data-flex-picker]',function(){const f=UI.flexForm();f.picker=f.picker===this.dataset.flexPicker?'':this.dataset.flexPicker;f.month=(f.picker==='end'?f.end:f.start).slice(0,7);UI.flexRepaint();});
+      this.on('click','[data-flex-month]',function(){const f=UI.flexForm();const [y,m]=f.month.split('-').map(Number);const d=new Date(y,m-1+Number(this.dataset.flexMonth),1);f.month=DateUtils.format(d).slice(0,7);UI.flexRepaint();});
+      this.on('click','[data-flex-day]',function(){
+        const f=UI.flexForm(),day=this.dataset.flexDay;
+        if (!f.start || f.start===f.end) { if (day<f.start) { f.start=day; f.end=f.start; } else { f.end=day; } }
+        else if (day<f.start) { f.start=day; }
+        else { f.end=day; }
+        const span=UI.flexDaysCount(f.start<DateUtils.todayStr()?DateUtils.todayStr():f.start,f.end);
+        if (span>14) { UI.flexSetFeedback(`الحد ${arDigits(14)} يوم. الفترة اللي اخترتها ${arDigits(span)} يوم، فاختَر نهاية أقرب.`); f.end=f.start; }
+        else UI.flexSetFeedback('');
+        UI.flexRepaint();
+      });
+      this.on('click','[data-flex-habit]',function(){const f=UI.flexForm(),id=this.dataset.flexHabit;f.scope='selected';f.habits=f.habits.includes(id)?f.habits.filter(x=>x!==id):[...f.habits,id];if(!f.habits.length)f.scope='all';UI.flexRepaint();});
+      this.on('click','[data-flex-scope-all]',function(){const f=UI.flexForm();f.scope='all';f.habits=[];UI.flexRepaint();});
+      this.on('click','[data-flex-quick]',function(){
+        const f=UI.flexForm(),today=DateUtils.todayStr(),what=this.dataset.flexQuick;
+        if (what==='sick-today') {
+          if (Flex.createVacation({kind:'sick',start:today,length:1,scope:'all',habits:[]})) {Notifications.scheduleAll();UI.render();UI.paintFlexVacation();UI.flexSetFeedback('اتسجّلت راحة النهاردة. السلاسل محفوظة والتذكيرات واقفة.');}
+          else UI.flexSetFeedback('ما اتسجّلتش: فيه فترة زي دي بالفعل، أو اليوم مغطّى.');
+          return;
+        }
+        if (what==='vacation-tomorrow') { f.kind='vacation'; f.start=Flex.shift(today,1); f.end=f.start; f.edit=''; }
+        if (what==='longer') { f.edit=''; }
+        f.picker='start'; f.month=f.start.slice(0,7); UI.flexRepaint(); UI.el('flexVacationForm')?.scrollIntoView({block:'center'});
+      });
       this.on('submit','#flexVacationForm',function(e){
         e.preventDefault();
-        const ok=Flex.createVacation({kind:UI.el('flexKind').value,start:UI.el('flexStart').value,length:UI.el('flexDays').valueAsNumber,scope:UI.el('flexScope').value,habits:[...UI.el('flexTargets').querySelectorAll(':checked')].map(i=>i.value)});
-        if (!ok) {UI.el('flexVacationFeedback').textContent='لم تُضف الفترة. راجع التواريخ والعادات، أو تأكّد أنها غير مكررة.';return;}
-        Notifications.scheduleAll();UI.render();UI.paintFlexVacation();UI.el('flexVacationFeedback').textContent='تم حفظ الفترة.';UI.el('responseClose').focus();
+        const f=UI.flexForm(),days=UI.flexDaysCount(f.start,f.end);
+        if (days<1||days>14) {UI.flexSetFeedback(`الحد ${arDigits(14)} يوم، والمدة المختارة ${arDigits(days)} يوم.`);return;}
+        const payload={kind:f.kind,start:f.start,length:days,scope:f.scope,habits:f.habits};
+        const ok=f.edit?Flex.updateVacation(f.edit,payload):Flex.createVacation(payload);
+        if (!ok) {UI.flexSetFeedback(f.edit?'ما اتعدّلتش: فيه فترة بنفس التواريخ والنوع والعادات بالفعل، أو التاريخ غير صالح.':'ما اتضافتش: فيه فترة بنفس التواريخ والنوع والعادات بالفعل، أو التاريخ غير صالح.');return;}
+        f.edit='';f.picker='';
+        Notifications.scheduleAll();UI.render();UI.paintFlexVacation();UI.flexSetFeedback('اتحفظت الفترة.');
       });
     }
     this.on('click','#responseClose', () => RESCUE_OPT_IN?UI.dismissResponse():UI._response?.kind==='slip'?UI.saveRelapse():UI.closeResponse());
