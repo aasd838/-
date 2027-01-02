@@ -2375,3 +2375,9 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .p6-data-dialog h2 { font-size: 1.05rem; font-weight: 700; }
 .p6-data-dialog .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .p6-data-dialog #p6Apply { background: var(--vi-primary); color: var(--vi-sheet); border-color: var(--vi-primary); font-weight: 700; }
+/* الميزان: كارت المصدر */
+.p6-data-dialog .mz-source-card { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border: 1px solid var(--vi-line); border-radius: 13px; background: var(--vi-surf); margin: 6px 0 2px; }
+.p6-data-dialog .mz-source-ico { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; background: var(--vi-sheet); color: var(--vi-primary); border: 1px solid var(--vi-line); }
+.p6-data-dialog .mz-source-copy { display: grid; gap: 2px; min-width: 0; font-size: 12.5px; line-height: 1.45; }
+.p6-data-dialog .mz-source-copy b { font-size: 13px; color: var(--vi-ink); }
+.p6-data-dialog .mz-source-copy span { color: var(--vi-muted); }
