@@ -6979,7 +6979,7 @@ const UI = {
   },
   // فهرس الإعدادات: صفحة واحدة ظاهرة في كل مرة، والعنوان يتغيّر معها
   settingsPage: 'index',
-  SETTINGS_PAGES: {index:'الإعدادات', appearance:'المظهر والأصوات', reminders:'التذكيرات', data:'النسخ الاحتياطي', sync:'المزامنة', packs:'الباقات', privacy:'القفل والخصوصية', stats:'إحصائياتك', about:'حول التطبيق'},
+  SETTINGS_PAGES: {index:'الإعدادات', appearance:'المظهر والصوت', data:'البيانات والنسخ', sync:'المزامنة', reminders:'التذكيرات', packs:'حزم عادات جاهزة', privacy:'القفل والخصوصية', stats:'إحصائيات', about:'حول التطبيق'},
   openSettingsPage(name, focus = true) {
     const overlay = this.el('settingsOverlay'); if (!overlay) return;
     const key = Object.prototype.hasOwnProperty.call(this.SETTINGS_PAGES, name) ? name : 'index';
