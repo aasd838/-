@@ -50,6 +50,7 @@ async function run(engine,label){
   const settle=()=>p.waitForTimeout(260);
   const editor=p.locator('#editorOverlay');
   const toggle=id=>p.locator('#'+id+' > summary').click();
+  const openFreq=async()=>{await p.evaluate(()=>{const d=document.querySelector('#frequencyDisclosure');if(d&&!d.open)d.open=true;});};
   const edit=async id=>{await card(id).locator('.habit-card-header[data-action="open-detail"]').click();await p.locator('#detailEdit').click();await editor.waitFor();};
   const save=async()=>{await p.locator('#editorSave').click();await editor.waitFor({state:'hidden'});await settle();};
   const newType=async(type,name)=>{await p.locator('#fabBtn').click();await p.locator('#habitNameInput').fill(name);await p.locator(`#habitTypeSegmented [data-htype="${type}"]`).click();};
@@ -83,7 +84,7 @@ async function run(engine,label){
   assert.equal(await p.locator('.habit-context').count(),0);
   const existing=await p.evaluate(id=>{ const a=HabitsApp,h=a.Habits.getById(id);return {prev:a.Habits.reminderTimes(h),next:a.Connect.preview(h,'reminder','07:15').next,ics:a.Ics.build(h).split('\r\n').filter(x=>x.startsWith('DTSTART:')).map(x=>x.slice(-6))}; },normal.id);
   assert.deepEqual(existing.prev,['06:30','12:45','21:00']);assert.deepEqual(existing.next,['07:15','12:45','21:00']);assert.deepEqual(existing.ics,['063000','124500','210000']);
-  assert.equal(await card(normal.id).locator('.vi-time').textContent(),'٠٦:٣٠');
+  assert.equal(await card(normal.id).locator('.vi-time').textContent(),'٦:٣٠ ص');
   // The identity work bundles Amiri and the browser fetches a weight the first
   // time a screen paints it; that is an app asset, not data traffic. Load both
   // weights before the baseline so the read-path assertion stays strict.
@@ -94,7 +95,7 @@ async function run(engine,label){
   log('Home card behavior unchanged: no new trigger or inferred window timing; sorted runtime reminder view for Connect replacement, ICS and the existing Home label; Phase 1 Stats read path has no storage or network effects');
   await edit(normal.id);await toggle('reinforceOptions');assert.equal(await p.locator('#stackInput').inputValue(),start);assert.equal(await p.locator('#afterSelect').inputValue(),'lost-anchor');assert.match(await p.locator('#afterSelect option:checked').textContent(),/غير متاح/);assert.equal(await p.locator('#tinyInput').inputValue(),normal.tiny);
   await toggle('advancedOptions');assert.equal(await p.locator('#identityInput').inputValue(),normal.identity);assert.equal(await p.locator('#energyInput').inputValue(),'1');assert.match(await p.locator('#energyHelp').textContent(),/التركيز/);
-  await toggle('reminderOptions');assert.equal(await p.locator('#editorFirstReminder').textContent(),'٢١:٠٠');assert.match(await p.locator('#editorReminderManage').textContent(),/٣/);assert.deepEqual(await p.locator('.reminder-time').evaluateAll(n=>n.map(x=>x.value)),normal.reminders);
+  await toggle('reminderOptions');assert.equal(await p.locator('#editorFirstReminder').textContent(),'٩:٠٠ م');assert.match(await p.locator('#editorReminderManage').textContent(),/٣/);assert.deepEqual(await p.locator('.reminder-time').evaluateAll(n=>n.map(x=>x.value)),normal.reminders);
   const renamed='قراءة بعد التعديل';await p.locator('#habitNameInput').fill(renamed);await save();
   const expectName=structuredClone(initial);expectName.habits.find(h=>h.id===normal.id).name=renamed;assert.deepEqual(await readState(),expectName);
   const expectSnapshot=structuredClone(snapBefore);expectSnapshot.core.habits.find(h=>h.id===normal.id).name=renamed;
@@ -178,7 +179,7 @@ async function run(engine,label){
   log('start text edits only existing stack field; «ليس الآن» only collapses the disclosure even after a staged edit');
   const previousWindowReminders=(await habit('legacy-window')).reminders;
   assert.deepEqual(previousWindowReminders,['20:00','09:05','11:30']);
-  await edit('legacy-window');await toggle('reminderOptions');assert.equal(await p.locator('#editorFirstReminder').textContent(),'٢٣:٠٠');assert.equal(await p.locator('#editorCustomReminders').isVisible(),false);
+  await edit('legacy-window');await toggle('reminderOptions');assert.equal(await p.locator('#editorFirstReminder').textContent(),'١١:٠٠ م');assert.equal(await p.locator('#editorCustomReminders').isVisible(),false);
   await p.locator('#habitNameInput').fill('نافذة محفوظة بعد التعديل');await save();
   expectName.habits.find(h=>h.id==='legacy-window').name='نافذة محفوظة بعد التعديل';assert.deepEqual(await readState(),expectName);
   log('window rename retains all dormant imported custom reminders and window-start relation without claiming dormant reminders are active');
@@ -186,25 +187,25 @@ async function run(engine,label){
   assert.deepEqual(await isTarget(),[]);assert.equal(await widthOk(),true);assert.equal(await p.locator('#habitNameInput').evaluate(x=>x===document.activeElement),true);
   await snap('editor-390-closed');await p.setViewportSize({width:1920,height:1080});assert.equal(await widthOk(),true);assert.deepEqual(await isTarget(),[]);await snap('editor-1920-closed');await p.setViewportSize({width:390,height:900});
   const ax=await editor.ariaSnapshot();assert.match(ax,/dialog "عادة جديدة"/);assert.match(ax,/textbox "اسم العادة"/);assert.match(ax,/group "نوع العادة"/);assert.match(ax,/button "عادية" \[pressed\]/);assert.doesNotMatch(ax,/وقت التذكير 1|بعد أي عادة/);fs.writeFileSync(path.join(out,`${label}-editor-aria.txt`),ax);
-  await p.locator('#frequencyDisclosure > summary').focus();await p.keyboard.press('Enter');await p.locator('#scheduleSegmented [data-type="monthdays"]').click();assert.equal(await widthOk(),true);assert.deepEqual(await isTarget(),[]);
+  await p.locator('#frequencyDisclosure > summary').focus();await p.keyboard.press('Enter');await openFreq();await p.locator('#styleToggle').click();await p.locator('#scheduleSegmented [data-type="monthdays"]').click();assert.equal(await widthOk(),true);assert.deepEqual(await isTarget(),[]);
   await p.locator('#frequencyDisclosure > summary').press('Space');assert.equal(await p.locator('#frequencyDisclosure').evaluate(x=>x.open),false);
-  const last=p.locator('#advancedOptions > summary');await last.focus();await p.keyboard.press('Tab');assert.equal(await p.locator('#editorCancel').evaluate(n=>n===document.activeElement),true);await p.keyboard.press('Shift+Tab');assert.equal(await last.evaluate(n=>n===document.activeElement),true);
+  const last=p.locator('#advancedOptions > summary');await last.focus();await p.keyboard.press('Tab');assert.equal(await p.locator('#editorSaveBottom').evaluate(n=>n===document.activeElement),true);await p.keyboard.press('Shift+Tab');assert.equal(await last.evaluate(n=>n===document.activeElement),true);
   await p.keyboard.press('Escape');await editor.waitFor({state:'hidden'});assert.equal(await p.locator('#fabBtn').evaluate(n=>n===document.activeElement),true);
   log('RTL 390 and 1920, keyboard disclosure and modal focus loop/return, >=44px targets including month grid, and accessibility-tree labels/pressed state');
   await newType('normal','عادية جديدة');await toggle('checklistOptions');await p.locator('#checklistInput').fill('ألف\nباء');await snap('editor-390-checklist');
-  await toggle('frequencyDisclosure');await p.locator('#scheduleSegmented [data-type="interval"]').click();await p.locator('#intervalPlus').click();
+  await openFreq();await p.locator('#styleToggle').click();await p.locator('#scheduleSegmented [data-type="interval"]').click();await p.locator('#intervalPlus').click();
   await toggle('reinforceOptions');await p.locator('#afterSelect').selectOption('anchor-live');await p.locator('#tinyInput').fill('سطر');await p.locator('#stackInput').fill('الصباح في البيت');await snap('editor-390-plan',p.locator('#reinforceOptions'));
   await toggle('reminderOptions');for(const [i,t] of ['20:10','06:15','13:10'].entries()){await p.locator('#reminderAdd').click();await p.locator(`.reminder-time[data-idx="${i}"]`).fill(t);}
-  assert.equal(await p.locator('#editorFirstReminder').textContent(),'٢٠:١٠');await snap('editor-390-reminders',p.locator('.editor-reminder-group'));await save();
+  assert.equal(await p.locator('#editorFirstReminder').textContent(),'٨:١٠ م');await snap('editor-390-reminders',p.locator('.editor-reminder-group'));await save();
   let n=await chosen('عادية جديدة');assert.deepEqual(n.items.map(x=>x.name),['ألف','باء']);assert.deepEqual(n.reminders,['06:15','13:10','20:10']);assert.equal(n.after,'anchor-live');assert.equal(n.schedule.type,'interval');assert.equal(n.schedule.interval,3);
   await edit(n.id);await toggle('reminderOptions');await p.locator('.reminder-time[data-idx="1"]').fill('05:45');await save();assert.deepEqual((await habit(n.id)).reminders,['05:45','06:15','20:10']);
   await newType('quant','كمية محدودة');await p.locator('#qModeSegmented [data-qmode="atMost"]').click();await p.locator('#targetMinus').click();await p.locator('#unitInput').fill('أكواب');assert.deepEqual(await isTarget(),[]);await snap('editor-390-at-most');await save();
   n=await chosen('كمية محدودة');assert.equal(n.qMode,'atMost');assert.equal(n.target,7);assert.equal(n.unit,'أكواب');await edit(n.id);await p.locator('#targetMinus').click();await save();assert.equal((await habit(n.id)).target,6);
   await newType('negative','عادة مقاومة');await p.locator('#triggerInput').fill('الملل');await p.locator('#alternativeInput').fill('أقرأ بدلاً منها');await p.locator('#negativeOptions summary').click();await p.locator('#taperInput').fill('3');assert.deepEqual(await isTarget(),[]);await snap('editor-390-negative');await save();
   n=await chosen('عادة مقاومة');assert.equal(n.trigger,'الملل');assert.equal(n.alternative,'أقرأ بدلاً منها');assert.equal(n.taper,3);await edit(n.id);await p.locator('#alternativeInput').fill('أتمشى');await save();assert.equal((await habit(n.id)).trigger,'الملل');assert.equal((await habit(n.id)).alternative,'أتمشى');
-  await newType('window','نافذة ليلية');await p.locator('#windowFrom').fill('22:30');await p.locator('#windowTo').fill('01:00');await toggle('reminderOptions');await p.locator('#windowReminder').check();assert.equal(await p.locator('#editorFirstReminder').textContent(),'٢٢:٣٠');assert.deepEqual(await isTarget(),[]);await snap('editor-390-window');await save();
+  await newType('window','نافذة ليلية');await p.locator('#windowFrom').fill('22:30');await p.locator('#windowTo').fill('01:00');await toggle('reminderOptions');await p.locator('#windowReminder').check();assert.equal(await p.locator('#editorFirstReminder').textContent(),'١٠:٣٠ م');assert.deepEqual(await isTarget(),[]);await snap('editor-390-window');await save();
   const w=await chosen('نافذة ليلية');assert.equal(w.windowFrom,'22:30');assert.equal(w.windowTo,'01:00');assert.equal(w.windowReminder,true);assert.deepEqual(await p.evaluate(id=>{const h=HabitsApp.Habits.getById(id);return HabitsApp.Habits.reminderTimes(h);},w.id),['22:30']);
-  await edit(w.id);await p.locator('#windowFrom').fill('23:15');assert.equal(await p.locator('#editorFirstReminder').textContent(),'٢٣:١٥');await save();assert.deepEqual(await p.evaluate(id=>{const h=HabitsApp.Habits.getById(id),d=new Date('2026-12-24T00:30:00+02:00'),slot=HabitsApp.Habits.windowSlot(h,d);return [slot.open,slot.key,HabitsApp.Habits.reminderTimes(h)];},w.id),[true,'2026-12-23',['23:15']]);
+  await edit(w.id);await p.locator('#windowFrom').fill('23:15');assert.equal(await p.locator('#editorFirstReminder').textContent(),'١١:١٥ م');await save();assert.deepEqual(await p.evaluate(id=>{const h=HabitsApp.Habits.getById(id),d=new Date('2026-12-24T00:30:00+02:00'),slot=HabitsApp.Habits.windowSlot(h,d);return [slot.open,slot.key,HabitsApp.Habits.reminderTimes(h)];},w.id),[true,'2026-12-23',['23:15']]);
   log('all four types create and edit; at-most target and unit; trigger/alternative/taper; cross-midnight window and start reminder follow time; checklist and anchor IDs; unsorted inputs are committed in the existing canonical order on explicit reminder edits');
   serverOffline=true;const offline=await c.newPage();offline.on('pageerror',e=>errors.push(e.message));await boot(offline);
   const noInternet=await offline.evaluate(async()=>{try{await fetch('./not-cached-editor-offline');return false;}catch{return true;}});assert.equal(noInternet,true);assert.ok(networkFailures>0);

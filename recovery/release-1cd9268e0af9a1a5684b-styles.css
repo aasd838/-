@@ -748,12 +748,12 @@ body:has(.modal-overlay.active) #phase1Suggestion { visibility: hidden; }
 #settingsOverlay [hidden] { display:none !important; }
 
 /* Habits Pro: local RTL presentation layer. */
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-0c1beb28754165c11ba4-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-0c1beb28754165c11ba4-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-0c1beb28754165c11ba4-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-1cd9268e0af9a1a5684b-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-1cd9268e0af9a1a5684b-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-1cd9268e0af9a1a5684b-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
 /* عنوان «ورق» أميري ويُشحن مع التطبيق، فيُرسم على كل هاتف بدل الاعتماد على خط النظام */
-@font-face{font-family:'Amiri';src:url('./release-0c1beb28754165c11ba4-amiri-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
-@font-face{font-family:'Amiri';src:url('./release-0c1beb28754165c11ba4-amiri-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Amiri';src:url('./release-1cd9268e0af9a1a5684b-amiri-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Amiri';src:url('./release-1cd9268e0af9a1a5684b-amiri-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
 :root{
   --font:'IBM Plex Sans Arabic',system-ui,sans-serif;
   --ui-paper:#f3f5fa;--ui-ink:#14233e;--ui-muted:#405370;--ui-line:#dce3ee;
@@ -2220,6 +2220,49 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .stat-habit-month-grid .decision-cell i { display: none; }
 .decision-cell-mini { background: #A9B89B; border: 1px solid #A9B89B; }
 .decision-cell-fail { background: #E3C8B9; border: 1px solid #D3AE9B; }
+
+/* ===== ورقة إضافة/تعديل العادة ===== */
+#editorOverlay .editor-preview-label{font-size:11px;color:var(--paper-ink-3);padding:10px 18px 4px;text-align:start}
+#editorOverlay .editor-preview{display:flex;align-items:center;gap:12px;margin:0 18px 6px;padding:14px;border:1px solid var(--paper-line);border-radius:12px;background:var(--paper-bg-2)}
+#editorOverlay .editor-preview-dot{width:12px;height:12px;border-radius:50%;background:var(--paper-clay);flex:none}
+#editorOverlay .editor-preview-main{flex:1;min-width:0}
+#editorOverlay .editor-preview-name{font-family:'Amiri',serif;font-size:20px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#editorOverlay .editor-preview-meta{font-size:11.5px;color:var(--paper-ink-3);margin-top:3px}
+#editorOverlay .editor-preview-ring{width:34px;height:34px;border-radius:50%;border:1px solid var(--paper-line);flex:none}
+#editorOverlay .editor-two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#editorOverlay .editor-col{min-width:0}
+#editorOverlay .editor-bottom-save{padding:14px 18px 4px}
+#editorOverlay .editor-save-wide{width:100%;padding:14px;border-radius:10px;border:0;background:var(--paper-ink);color:var(--paper-bg);font-family:var(--font);font-size:15px;font-weight:700}
+#editorOverlay .editor-next-dates{font-size:11.5px;color:var(--paper-ink-3);padding:6px 18px 0}
+
+/* «ورق»: مطابقة صورة المفهوم — بطاقة المعاينة، صف الأسبوع الواحد، صفوف الورقة */
+#editorOverlay .editor-preview{display:flex;align-items:center;gap:12px;direction:rtl}
+#editorOverlay .editor-preview-ring{order:1;flex:none;width:30px;height:30px;border:2px solid var(--paper-line);border-radius:50%;background:transparent}
+#editorOverlay .editor-preview-main{order:2;flex:1;min-width:0;text-align:start}
+#editorOverlay .editor-preview-dot{order:3;flex:none;width:12px;height:12px;border-radius:50%;background:var(--paper-clay)}
+#editorOverlay .editor-preview-name{font-size:21px}
+#editorOverlay .editor-preview-meta{font-size:11.5px;color:var(--paper-ink-3)}
+#editorOverlay #weekdayGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;direction:rtl;justify-items:center}
+#editorOverlay #weekdayGrid .weekday-btn{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:0;aspect-ratio:auto;padding:0;border:0;background:transparent;border-radius:0;box-shadow:none;color:var(--paper-ink-3)}
+#editorOverlay #weekdayGrid .weekday-btn .weekday-dot{width:30px;height:30px;border-radius:50%;border:1px solid var(--paper-line);background:transparent}
+#editorOverlay #weekdayGrid .weekday-btn.selected{background:transparent;color:var(--paper-ink)}
+#editorOverlay #weekdayGrid .weekday-btn.selected .weekday-dot{background:var(--paper-ink);border-color:var(--paper-ink)}
+#editorOverlay #weekdayGrid .weekday-btn .weekday-name{font-size:10.5px;line-height:1;white-space:nowrap}
+#editorOverlay #weekdayGrid .weekday-btn.selected .weekday-name{font-weight:700;color:var(--paper-ink)}
+#editorOverlay #editorSave{background:transparent;color:var(--paper-clay);box-shadow:none;font-weight:700}
+#editorOverlay .editor-primary-row > summary > .editor-row-value{margin-inline-start:auto}
+#editorOverlay .editor-primary-row > summary::after{content:'›';order:1;flex:0 0 auto;inline-size:auto;block-size:auto;margin-inline-start:0;background:none;color:var(--paper-ink-3);font-size:17px;line-height:1}
+#editorOverlay .editor-reminder-head #editorFirstReminder{margin-inline-start:auto;color:var(--paper-ink-3);font-weight:500;font-size:var(--fs-xs)}
+#editorOverlay .editor-reminder-head::after{content:'›';flex:none;margin-inline-start:0;color:var(--paper-ink-3);font-size:17px;line-height:1}
+
+/* «ورق»: نمط التكرار داخل القسم، أسفل الدوائر، وليس فوقها */
+#editorOverlay .editor-style-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-block:2px 6px}
+#editorOverlay .editor-style-toggle{border:1px solid var(--paper-line);border-radius:999px;background:transparent;color:var(--paper-ink-2);font-family:var(--font);font-size:12px;font-weight:600;padding:7px 14px;min-height:44px;display:inline-flex;align-items:center}
+#editorOverlay .editor-style-toggle[aria-expanded="true"]{background:var(--paper-ink);color:var(--paper-bg);border-color:var(--paper-ink)}
+#editorOverlay #stylePicker{display:flex;flex-wrap:wrap;gap:6px;border:0;background:transparent;padding:0;width:100%}
+#editorOverlay #stylePicker[hidden]{display:none}
+#editorOverlay #stylePicker .segmented-btn{flex:1 1 auto;padding:8px 10px;font-size:12px;border:1px solid var(--paper-line);border-radius:999px;background:transparent;color:var(--paper-ink-2);min-height:44px}
+#editorOverlay #stylePicker .segmented-btn.active{background:var(--paper-ink);color:var(--paper-bg);border-color:var(--paper-ink);font-weight:700}
 
 /* ===== ورقة تفاصيل العادة: الدفتر + الشريط ===== */
 #detailOverlay .detail-head-actions{display:flex;align-items:center;gap:10px}
