@@ -4955,6 +4955,28 @@ const UI = {
     return { key: DateUtils.format(DateUtils.addDays(d, -back)), open: back <= 2 };
   },
   // الحصيلة: كل الأرقام من weeklyInsights() نفسها، ما في حساب مكرر
+  // أمثلة «من أرقامك» تحت السؤال الأول: نفس أسبوع weeklyInsights ونفس حسابه
+  reviewHabitExamples() {
+    const w = Analytics.weeklyInsights();
+    if (!w || !w.from) return '';
+    const rows = [];
+    State.habits.forEach(h => {
+      let done = 0, scheduled = 0;
+      for (let i = 0; i < 7; i++) {
+        const day = DateUtils.addDays(DateUtils.parse(w.from), i);
+        const iso = DateUtils.format(day);
+        if (iso > w.at) break;
+        if (!Habits.countsOn(h, day)) continue;
+        scheduled++;
+        if (Habits.isDoneOn(h, iso)) done++;
+      }
+      if (scheduled) rows.push({ name: h.name, done, scheduled });
+    });
+    if (!rows.length) return '';
+    rows.sort((a, b) => (b.done / b.scheduled) - (a.done / a.scheduled));
+    const top = rows.slice(0, 3).map(r => `<bdi>${escapeHtml(r.name)}</bdi> <bdi>${r.done} من ${r.scheduled}</bdi>`).join(' · ');
+    return `<p class="hs-examples">من أرقامك: ${top}</p>`;
+  },
   reviewInsightHtml() {
     const w = Analytics.weeklyInsights();
     if (!w || !w.days.length) return '';
@@ -4966,14 +4988,15 @@ const UI = {
     const best = w.peakDay ? `<div class="hs-best">أحسن يوم: <b>${w.peakDay.label}</b></div>` : '';
     const strip = w.days.map(d => {
       const neutral = d.future || d.value === null;
-      const lvl = neutral ? 'none' : d.value >= 80 ? 'full' : d.value >= 40 ? 'mid' : d.value > 0 ? 'low' : 'zero';
-      const height = neutral ? 8 : Math.max(10, Math.round(d.value));
+      const height = neutral ? 0 : Math.max(6, Math.round(d.value));
       const title = d.future ? `${d.label}: لسه` : d.scheduled ? `${d.label}: ${d.done} من ${d.scheduled}` : `${d.label}: ما في جدول`;
-      return `<div class="hs-day hs-${lvl}${d.isToday ? ' today' : ''}" title="${title}"><span class="hs-day-col"><span class="hs-day-bar" style="--hs:${height}"></span></span><span class="hs-day-label">${d.label}</span></div>`;
+      const state = neutral ? 'none' : d.value >= 100 ? 'full' : 'part';
+      return `<div class="hs-day hs-${state}${d.isToday ? ' today' : ''}${d.future ? ' future' : ''}" title="${title}" aria-label="${title}"><span class="hs-day-tile"><span class="hs-fill" style="--hs:${height}"></span></span><span class="hs-day-label">${d.label}</span></div>`;
     }).join('');
     return `<section class="hasila-card" id="hasilaCard" aria-label="حصيلة الأسبوع">
       <div class="hs-range">أسبوع السبت <bdi>${ar(w.from)}</bdi> – الجمعة <bdi>${ar(w.through)}</bdi></div>
-      <div class="hs-figure"><span class="hs-pct"><bdi>${pct}</bdi></span><span class="hs-count"><bdi>${w.thisWeekDone}</bdi> من <bdi>${w.thisWeekTotal}</bdi></span></div>
+      <div class="hs-figure"><span class="hs-pct"><bdi>${pct}</bdi></span></div>
+      <div class="hs-count"><bdi>${w.thisWeekDone}</bdi> من <bdi>${w.thisWeekTotal}</bdi> عادة مجدولة</div>
       ${compare || `<div class="hs-compare">الأسبوع اللي فات <bdi>${lastPct}</bdi></div>`}${best}
       <div class="hs-strip" role="img" aria-label="أيام الأسبوع">${strip}</div>
     </section>`;
@@ -4986,10 +5009,11 @@ const UI = {
     const qs = [['a', 'ما العادة الأسهل عليك هذا الأسبوع؟'], ['b', 'ما الذي عطّلك؟'], ['c', 'ما الذي تغيّره الأسبوع القادم؟']];
     const form = (open || r) ? qs.map(([k, q]) => `<label class="review-q">${q}<textarea class="review-input" data-rk="${k}" data-review-key="${key}" rows="2" maxlength="600">${escapeHtml((r && r[k]) || '')}</textarea></label>`).join('') : '<div class="insight-note">المراجعة تفتح الجمعة.</div>';
     const hist = past.map(k => { const x = State.reviews[k]; const day = String(DateUtils.formatArabic(DateUtils.parse(k))).replace(/^[^،]*،\s*/, ''); return `<div class="review-past"><b>${day}</b><div>${escapeHtml([x.a, x.b, x.c].filter(Boolean).join(' • '))}</div></div>`; }).join('');
+    const examples = this.reviewHabitExamples();
     const stepTrigger = (CONNECT_OPT_IN && (open || r) && State.habits.length)
       ? `<div class="connected-panel review-step-trigger">${this.connectedButton('open-review-actions','غيّر خطوة للأسبوع القادم')}</div>`
       : '';
-    return `<div class="weekly-review-form">${this.reviewInsightHtml()}${form}${stepTrigger}<div id="reviewStepSlot" class="review-step-slot" hidden></div>${this.connectedCounts('review')}${this.connectedReasons('review')}${hist ? '<div class="modal-label" style="margin-top:12px">الأسابيع اللي فاتت</div>' + hist : ''}</div>`;
+    return `<div class="weekly-review-form">${this.reviewInsightHtml()}${form}${examples}${stepTrigger}<div id="reviewStepSlot" class="review-step-slot" hidden></div>${this.connectedReasons('review')}${hist ? '<div class="modal-label" style="margin-top:12px">الأسابيع اللي فاتت</div>' + hist : ''}</div>`;
   },
   openWeeklyReview(opener, fromAction = false) {
     if (State.currentView!=='home') return;
