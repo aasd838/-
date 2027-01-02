@@ -5195,14 +5195,9 @@ const UI = {
     const prominentMini=habit.hType==='normal' && Boolean(mini);
     const miniAdvice=CONNECT_OPT_IN && mini && Connect.lowMood() && !this.flexRisk(habit) && !Habits.isDoneOn(habit,DateUtils.todayStr()) ? '<p class="connected-advice">مزاجك منخفض اليوم. جرّب نسخة الدقيقتين إذا كانت تناسبك.</p>' : '';
     const completedToday = Habits.isCompletedToday(habit);
-<<<<<<<< HEAD:release-ce3095056bd4822b2c67-app.js
     const savedReminder = Habits.orderedSavedReminders(habit)[0];
     const firstReminder = savedReminder ? (arabicTimeLabel(savedReminder) || savedReminder) : '';
-    const typeIcon=VI_ICONS[({normal:'book',quant:'drop',negative:'wave',window:'clock'})[habit.hType]] || VI_ICONS.leaf;
-========
-    const firstReminder = Habits.orderedSavedReminders(habit)[0];
     const typeIcon=habitTypeIcon(habit);
->>>>>>>> origin/main:release-0c1beb28754165c11ba4-app.js
     const todayKey=DateUtils.todayStr();
     const todayState=Habits.dayState(habit,todayKey);
     // كل نوع له علامة في الخانة نفسها: العادي دائرة إنجاز، والكمي حلقة تقدّم
@@ -10122,9 +10117,7 @@ const Events = {
     this.on('click', '#openWeeklyReview', function () { UI.openWeeklyReview(this); });
     this.on('input', '#responseBody .review-input', function () { UI.saveReview(this); });
     this.on('click', '#detailPause', () => { if (State.detailHabitId) UI.togglePause(State.detailHabitId); });
-<<<<<<<< HEAD:release-ce3095056bd4822b2c67-app.js
     this.on('click', '#editorSaveBottom', () => { if (UI.el('editorSave')) UI.el('editorSave').click(); });
-========
     this.on('click', '#detailMore', () => {
       const m = UI.el('detailMoreMenu'); if (!m) return;
       const open = m.hidden; m.hidden = !open;
@@ -10175,7 +10168,6 @@ const Events = {
       const h = Habits.getById(State.detailHabitId); if (!h) return;
       if (ItemHistory.canOpen(h)) { UI.saveJournal(); ItemHistory.open(h); }
     });
->>>>>>>> origin/main:release-0c1beb28754165c11ba4-app.js
     this.on('click', '#actionCancel', () => UI.hideActionSheet());
     this.on('click', '.filter-chip', (e) => {
       State.activeFilter = e.target.closest('.filter-chip').dataset.filter;
