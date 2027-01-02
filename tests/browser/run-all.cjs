@@ -13,6 +13,7 @@ const suites = [
   'habits-mood-screen-tests.cjs',
   'habits-note-archive-tests.cjs',
   'habits-note-import-tests.cjs',
+  'habits-vacation-screen-tests.cjs',
   'habits-user-text-digits-tests.cjs',
   'habits-stats-phase1-tests.cjs',
   'habits-stats-proven-tests.cjs',
