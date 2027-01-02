@@ -886,9 +886,14 @@ const Connect = {
       const prev=Habits.reminderTimes(h);before=prev.join('، ');value=String(value || '');
       if (h.hType==='window' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) || value===prev[0] || prev.slice(1).includes(value)) return null;
       next=[value,...prev.slice(1)].sort();
-    } else {before='حسب الجدول العادي';value='راحة لمدة 7 أيام';}
+    } else {
+      const weeks=Number(value);
+      if (!Number.isInteger(weeks) || weeks<1 || weeks>8) return null;
+      before='حسب الجدول العادي';value=weeks;
+      var label=`راحة لمدة ${weeks===1?'أسبوع':weeks===2?'أسبوعين':`${weeks} أسابيع`}`;
+    }
     const start=type==='goal'||type==='week'?tomorrow:today;
-    return {type,habit:h.id,before,value,start,...(next?{next}:{}),...(type==='week'?{end:Flex.shift(start,6)}:{})};
+    return {type,habit:h.id,before,value,start,...(next?{next}:{}),...(type==='week'?{end:Flex.shift(start,value*7-1),weeks:value,label}:{})};
   },
   commit(p,now=new Date()) {
     if (!p || !UI.reviewKey().open) return false;
@@ -3847,8 +3852,8 @@ const Analytics = {
     const avg = (arr) => arr.length ? Math.round(arr.reduce((s, x) => s + x, 0) / arr.length * 100) : null;
     return { total: Object.keys(State.moods).length, good: { n: groups.good.length, pct: avg(groups.good) }, mid: { n: groups.mid.length, pct: avg(groups.mid) }, low: { n: groups.low.length, pct: avg(groups.low) } };
   },
-  weeklyInsights() {
-    const today = new Date();
+  weeklyInsights(reference) {
+    const today = reference instanceof Date && !isNaN(reference) ? reference : new Date();
     const days = [];
     const weekStart = Habits._weekStart(today);
     const todayIndex = (today.getDay() + 1) % 7;
@@ -5019,15 +5024,96 @@ const UI = {
     const back = (d.getDay() + 2) % 7; // الجمعة = 5: عدد الأيام منذ آخر جمعة
     return { key: DateUtils.format(DateUtils.addDays(d, -back)), open: back <= 2 };
   },
+  // الحصيلة: كل الأرقام من weeklyInsights() نفسها، ما في حساب مكرر
+  // أمثلة «من أرقامك» تحت السؤال الأول: نفس أسبوع weeklyInsights ونفس حسابه
+  reviewHabitExamples() {
+    const w = Analytics.weeklyInsights(DateUtils.parse(this.reviewKey().key));
+    if (!w || !w.from) return '';
+    const rows = [];
+    State.habits.forEach(h => {
+      let done = 0, scheduled = 0;
+      for (let i = 0; i < 7; i++) {
+        const day = DateUtils.addDays(DateUtils.parse(w.from), i);
+        const iso = DateUtils.format(day);
+        if (iso > w.at) break;
+        if (!Habits.countsOn(h, day)) continue;
+        scheduled++;
+        if (Habits.isDoneOn(h, iso)) done++;
+      }
+      if (scheduled) rows.push({ name: h.name, done, scheduled });
+    });
+    if (!rows.length) return '';
+    rows.sort((a, b) => (b.done / b.scheduled) - (a.done / a.scheduled));
+    const top = rows.slice(0, 3).map(r => `<bdi>${escapeHtml(r.name)}</bdi> <bdi>${r.done} من ${r.scheduled}</bdi>`).join(' · ');
+    return `<p class="hs-examples">من أرقامك: ${top}</p>`;
+  },
+  paintReviewTimeFace(input) {
+    if (!input) return;
+    const label = this.el('p4ValueLabel');
+    if (!label) return;
+    const existing = input.closest('.review-time');
+    if (input.type !== 'time') {
+      if (existing && existing.parentNode) { existing.parentNode.insertBefore(input, existing); existing.remove(); }
+      return;
+    }
+    let face = existing && existing.querySelector('.review-time-face');
+    if (!existing) {
+      const wrap = document.createElement('span');
+      wrap.className = 'review-time';
+      input.parentNode.insertBefore(wrap, input);
+      wrap.appendChild(input);
+      face = document.createElement('span');
+      face.className = 'review-time-face';
+      face.setAttribute('aria-hidden', 'true');
+      wrap.appendChild(face);
+    }
+    const shown = arabicTimeLabel(input.value);
+    face.textContent = shown || 'اختر وقت';
+    face.classList.toggle('is-empty', !shown);
+  },
+  reviewInsightHtml() {
+    const w = Analytics.weeklyInsights(DateUtils.parse(this.reviewKey().key));
+    if (!w || !w.days.length) return '';
+    // «اليوم» يعني اليوم الحقيقي، ما تاريخ الأسبوع المرجعي: أسبوع المراجعة عادةً مكتمل
+    const realToday = DateUtils.format(new Date());
+    w.days.forEach(d => { d.isToday = d.date === realToday; });
+    const ar = iso => String(DateUtils.formatArabic(DateUtils.parse(iso))).replace(/^[^،]*،\s*/, '');
+    const pct = w.thisPct === null ? '—' : w.thisPct + '٪';
+    const lastPct = w.lastPct === null ? '—' : w.lastPct + '٪';
+    const trend = !w.trend ? '' : (w.trend > 0 ? '+' : '−') + Math.abs(w.trend);
+    const compare = w.trend === null ? '' : `<div class="hs-compare"><span class="hs-prev-label">الأسبوع اللي فات</span><span class="hs-prev${w.lastPct === 0 ? ' is-zero' : ''}"${w.lastPct === 0 ? ' title="صفر بالمئة"' : ''}><bdi>${w.lastPct === 0 ? 'صفر بالمئة' : lastPct}</bdi></span><span class="hs-arrow" aria-hidden="true" dir="ltr">←</span><span class="hs-now"><bdi>${pct}</bdi></span><span class="hs-trend${w.trend > 0 ? ' up' : w.trend < 0 ? ' down' : ''}"><bdi>${trend}</bdi></span></div>`;
+    const best = w.peakDay ? `<div class="hs-best">أحسن يوم: <b>${w.peakDay.label}</b></div>` : '';
+    const strip = w.days.map(d => {
+      const neutral = d.future || d.value === null;
+      const height = neutral ? 0 : Math.max(6, Math.round(d.value));
+      const title = d.future ? `${d.label}: لسه` : d.scheduled ? `${d.label}: ${d.done} من ${d.scheduled}` : `${d.label}: ما في جدول`;
+      const state = neutral ? 'none' : d.value >= 100 ? 'full' : 'part';
+      return `<div class="hs-day hs-${state}${d.future ? ' future' : ''}" title="${title}" aria-label="${title}"><span class="hs-day-tile"><span class="hs-fill" style="--hs:${height}"></span></span><span class="hs-day-label">${d.label}</span></div>`;
+    }).join('');
+    return `<section class="hasila-card" id="hasilaCard" aria-label="حصيلة الأسبوع">
+      <div class="hs-range">أسبوع السبت <bdi>${ar(w.from)}</bdi> – الجمعة <bdi>${ar(w.through)}</bdi></div>
+      <div class="hs-figure"><span class="hs-pct"><bdi>${pct}</bdi></span></div>
+      <div class="hs-count"><bdi>${w.thisWeekDone}</bdi> من <bdi>${w.thisWeekTotal}</bdi> عادة مجدولة</div>
+      ${compare}${best}
+      <div class="hs-strip" role="img" aria-label="أيام الأسبوع">${strip}</div>
+    </section>`;
+  },
   reviewCardHtml() {
     const { key, open } = this.reviewKey();
     const r = State.reviews[key];
-    const past = Object.keys(State.reviews).filter(k => k !== key).sort().reverse().slice(0, 3);
+    const past = Object.keys(State.reviews).filter(k => k < key).sort().reverse().slice(0, 3);
     if (!open && !r && !past.length) return `<p class="insight-note">تفتح كل جمعة: ثلاثة أسئلة قصيرة تحوّل أرقام الأسبوع إلى قرار.</p>`;
     const qs = [['a', 'ما العادة الأسهل عليك هذا الأسبوع؟'], ['b', 'ما الذي عطّلك؟'], ['c', 'ما الذي تغيّره الأسبوع القادم؟']];
-    const form = (open || r) ? qs.map(([k, q]) => `<label class="review-q">${q}<textarea class="review-input" data-rk="${k}" data-review-key="${key}" rows="2" maxlength="600">${escapeHtml((r && r[k]) || '')}</textarea></label>`).join('') : '<div class="insight-note">المراجعة تفتح الجمعة.</div>';
-    const hist = past.map(k => { const x = State.reviews[k]; return `<div class="review-past"><b>${DateUtils.formatArabic(DateUtils.parse(k))}</b><div>${escapeHtml([x.a, x.b, x.c].filter(Boolean).join(' • '))}</div></div>`; }).join('');
-    return `<div class="weekly-review-form">${open || r ? `<p class="insight-note" data-review-date>أسبوع الجمعة <bdi dir="ltr">${key}</bdi></p>` : ''}${form}${this.connectedReview()}${hist ? '<div class="modal-label" style="margin-top:12px">السابقة</div>' + hist : ''}</div>`;
+    const qField = ([k, q]) => `<label class="review-q">${q}<textarea class="review-input" data-rk="${k}" data-review-key="${key}" rows="2" maxlength="600">${escapeHtml((r && r[k]) || '')}</textarea></label>`;
+    const examplesHtml = (open || r) ? this.reviewHabitExamples() : '';
+    const form = (open || r)
+      ? qField(qs[0]) + examplesHtml + qField(qs[1]) + qField(qs[2])
+      : '<div class="insight-note">المراجعة تفتح الجمعة.</div>';
+    const hist = past.map(k => { const x = State.reviews[k]; const day = String(DateUtils.formatArabic(DateUtils.parse(k))).replace(/^[^،]*،\s*/, ''); return `<div class="review-past"><b>${day}</b><div>${escapeHtml([x.a, x.b, x.c].filter(Boolean).join(' • '))}</div></div>`; }).join('');
+    const stepTrigger = (CONNECT_OPT_IN && (open || r) && State.habits.length)
+      ? `<div class="connected-panel review-step-trigger">${this.connectedButton('open-review-actions','غيّر خطوة للأسبوع القادم')}</div>`
+      : '';
+    return `<div class="weekly-review-form">${this.reviewInsightHtml()}${form}${stepTrigger}<div id="reviewStepSlot" class="review-step-slot" hidden></div>${this.connectedReasons('review')}${hist ? '<div class="modal-label" style="margin-top:12px">الأسابيع اللي فاتت</div>' + hist : ''}</div>`;
   },
   openWeeklyReview(opener, fromAction = false) {
     if (State.currentView!=='home') return;
@@ -5225,13 +5311,14 @@ const UI = {
     if (!CONNECT_OPT_IN || !this.reviewKey().open) return '';
     return `${this.connectedCounts('review')}${this.connectedReasons('review')}${State.habits.length?`<div class="connected-panel">${this.connectedButton('open-review-actions','غيّر خطوة للأسبوع القادم')}</div>`:''}`;
   },
-  paintConnectedReview() {
+  paintConnectedReview(target) {
+    const host = target || this.el('responseBody');
     const rows=Connect.actions().filter(a=>!a.reverted&&(a.type!=='week' || a.end>DateUtils.todayStr()));
     const titles={goal:'خفّف الهدف الكمي',mini:'اضبط المصغّرة',reminder:'عدّل التذكير',week:'جمّد أسبوعاً'};
-    this.el('responseBody').innerHTML=`<div class="connected-panel p4-review-fields">
+    host.innerHTML=`<div class="connected-panel p4-review-fields">
       <label>العادة<select id="p4ReviewHabit" class="text-input">${State.habits.map(h=>`<option value="${escapeAttr(h.id)}">${escapeHtml(h.name)}</option>`).join('')}</select></label>
-      <label>التغيير<select id="p4ReviewType" class="text-input">${Object.entries(titles).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>
-      <label id="p4ValueLabel">الهدف الجديد<input id="p4ReviewValue" class="text-input" type="number" min="0" step="any"></label>
+      <label>التغيير<select id="p4ReviewType" class="text-input" data-p4-change="change-type">${Object.entries(titles).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>
+      <label id="p4ValueLabel">الهدف الجديد<input id="p4ReviewValue" class="text-input" type="number" min="0" step="any" inputmode="decimal"></label>
       ${this.connectedButton('preview-review','معاينة الأثر قبل الحفظ')}<div id="p4Preview" role="status"></div>
     </div>${rows.map(a=>`<div class="connected-panel">${escapeHtml(Habits.getById(a.habit)?.name || 'عادة غير معروضة')}: ${titles[a.type]} ${this.connectedButton('undo-review','تراجع عن التغيير',`data-review-id="${escapeAttr(a.id)}"`)}</div>`).join('')}`;
     this._p4Preview=null;
@@ -5241,20 +5328,35 @@ const UI = {
   },
   formatConnectedPreview(p) {
     const h=Habits.getById(p.habit), v=x=>escapeHtml(String(x || 'بدون'));
-    const timing=p.end?`<bdi>${p.start} – ${p.end}</bdi>`:p.start===DateUtils.todayStr()?'من اليوم':`من <bdi>${p.start}</bdi>`;
-    return `<p><b>${escapeHtml(h.name)} فقط</b></p><p>قبل: ${v(p.before)}<br>بعد: ${v(p.next?p.next.join('، '):p.value)}</p><p>${timing} • السجل السابق لا يتغيّر.</p>${this.connectedButton('commit-review','احفظ هذا التغيير')}${this.connectedButton('cancel-review','ألغ المعاينة')}`;
+    const arDay=iso=>String(DateUtils.formatArabic(DateUtils.parse(iso))).replace(/^[^،]*،\s*/, '');
+    const timing=p.end?`<bdi>${arDay(p.start)} – ${arDay(p.end)}</bdi>`:p.start===DateUtils.todayStr()?'من اليوم':`من <bdi>${arDay(p.start)}</bdi>`;
+    return `<p><b>${escapeHtml(h.name)} فقط</b></p><p>قبل: ${v(p.before)}<br>بعد: ${v(p.label || (p.next?p.next.join('، '):p.value))}</p><p>${timing} • السجل السابق لا يتغيّر.</p>${this.connectedButton('commit-review','احفظ هذا التغيير')}${this.connectedButton('cancel-review','ألغ المعاينة')}`;
   },
   onConnected(btn) {
-    const action=btn.dataset.p4;
+    const action=btn.dataset.p4 || btn.dataset.p4Change;
     if (['preview-review','cancel-review','commit-review','undo-review'].includes(action) &&
-        (State.currentView!=='home' || this._response?.kind!=='connected-review' || !this.el('responseBody').contains(btn))) return;
+        (State.currentView!=='home' || !['connected-review','weekly-review'].includes(this._response?.kind) || !this.el('responseBody').contains(btn))) return;
     switch(action) {
       case 'mood-order': {
         if (Connect.setMoodOrder(!Connect.moodOrder())) {this.renderFocusView();this.el('otherView').querySelector('[data-p4="mood-order"]')?.focus();}return;
       }
       case 'open-review-actions': {
         if (State.currentView!=='home' || this._response?.kind!=='weekly-review' || !this.reviewKey().open || !this.el('responseBody').contains(btn)) return;
-        this._response={kind:'connected-review'};this.el('responseTitle').textContent='غيّر عادة واحدة';this.el('responseOverlay').classList.add('active');this.paintConnectedReview();this.el('responseClose').focus();return;
+        this.paintConnectedReview(this.el('reviewStepSlot'));
+        const slot=this.el('reviewStepSlot');
+        if (slot) { slot.hidden=false; slot.scrollIntoView({block:'nearest'}); slot.querySelector('select, input, button')?.focus(); }
+        return;
+      }
+      case 'change-type': {
+        const t=this.el('p4ReviewType')?.value, v=this.el('p4ReviewValue'), l=this.el('p4ValueLabel');
+        if (!v) return;
+        if (l) l.hidden=false;
+        if (t==='reminder') { v.type='time'; v.removeAttribute('min'); v.removeAttribute('max'); v.removeAttribute('step'); v.removeAttribute('inputmode'); if(l&&l.firstChild) l.firstChild.textContent='وقت التذكير'; }
+        else if (t==='week') { v.type='number'; v.min='1'; v.max='8'; v.step='1'; v.setAttribute('inputmode','numeric'); if(l&&l.firstChild) l.firstChild.textContent='عدد الأسابيع (١–٨)'; }
+        else { v.type='number'; v.min='0'; v.removeAttribute('max'); v.step='any'; v.setAttribute('inputmode','decimal'); if(l&&l.firstChild) l.firstChild.textContent=t==='goal'?'الهدف الجديد':t==='mini'?'المصغّرة الجديدة':'القيمة'; }
+        v.value=''; UI.paintReviewTimeFace(v); this._p4Preview=null; const pv=this.el('p4Preview'); if(pv) pv.textContent='';
+        v.focus();
+        return;
       }
       case 'preview-review': {
         const h=Habits.getById(this.el('p4ReviewHabit').value), t=this.el('p4ReviewType').value;
@@ -5264,10 +5366,10 @@ const UI = {
       case 'cancel-review': this._p4Preview=null;this.el('p4Preview').textContent='أُلغيت المعاينة. لم يتغيّر شيء.';this.focusReviewPreview();return;
       case 'commit-review': {
         if (!Connect.commit(this._p4Preview)) {this.el('p4Preview').textContent='لم يُحفظ. أعد المعاينة وتأكد أن المراجعة مفتوحة.';this.focusReviewPreview();return;}
-        Notifications.scheduleAll();this.render();this.paintConnectedReview();this.el('p4Preview').textContent='حُفظ التغيير للعادة المحددة فقط.';this.focusReviewPreview();return;
+        Notifications.scheduleAll();this.render();this.paintConnectedReview(this.el('reviewStepSlot'));const pv=this.el('p4Preview');if(pv)pv.textContent='حُفظ التغيير للعادة المحددة فقط.';this.focusReviewPreview();return;
       }
       case 'undo-review': {
-        if (Connect.undo(btn.dataset.reviewId)) {Notifications.scheduleAll();this.render();this.paintConnectedReview();this.el('p4Preview').textContent='تم التراجع مع حفظ الأيام السابقة.';this.focusReviewPreview();}return;
+        if (Connect.undo(btn.dataset.reviewId)) {Notifications.scheduleAll();this.render();this.paintConnectedReview(this.el('reviewStepSlot'));const pv2=this.el('p4Preview');if(pv2)pv2.textContent='تم التراجع مع حفظ الأيام السابقة.';this.focusReviewPreview();}return;
       }
       case 'edit-slip': {
         const h=Habits.getById(btn.dataset.habitId);if (!h || !Rescue.events(h).some(e=>e.id===btn.dataset.eventId)) return;
@@ -7625,9 +7727,8 @@ const Events = {
     });
     this.on('click','#riskToggle',()=>{if(setting('riskAlert',!Settings.data.riskAlert))Notifications.syncRisk();});
     if (CONNECT_OPT_IN) {
-      this.on('change','#p4ReviewType',function(){const input=UI.el('p4ReviewValue'),label=UI.el('p4ValueLabel');label.hidden=this.value==='week';label.firstChild.textContent=({goal:'الهدف الجديد',mini:'نص النسخة المصغّرة',reminder:'وقت أول تذكير',week:'المدة'})[this.value];input.type=({goal:'number',mini:'text',reminder:'time',week:'text'})[this.value];input.value='';UI._p4Preview=null;UI.el('p4Preview').textContent='';});
       this.on('change','#p4ReviewHabit',()=>{UI._p4Preview=null;UI.el('p4Preview').textContent='';});
-      this.on('input','#p4ReviewValue',()=>{UI._p4Preview=null;UI.el('p4Preview').textContent='';});
+      this.on('input','#p4ReviewValue',()=>{UI._p4Preview=null;UI.el('p4Preview').textContent='';UI.paintReviewTimeFace(UI.el('p4ReviewValue'));});
     }
     if (FLEX_OPT_IN) {
       this.on('change','[data-flex-mode]',function(){const h=Habits.getById(this.dataset.habitId);if (h && Flex.setMode(h,this.value)) UI.render();});
@@ -7932,6 +8033,10 @@ const Events = {
       if (sheet.classList.contains('active') && !sheet.contains(e.target) && !e.target.closest('[data-action="toggle-day"]')) UI.hideActionSheet();
     }, true);
     // تفويض النقر الرئيسي
+    document.addEventListener('change', (e) => {
+      const t=e.target.closest('[data-p4-change]');
+      if (t && CONNECT_OPT_IN) UI.onConnected(t);
+    });
     document.addEventListener('click', (e) => {
       const connected=CONNECT_OPT_IN && e.target.closest('[data-p4]');
       if (connected) {UI.onConnected(connected);return;}
