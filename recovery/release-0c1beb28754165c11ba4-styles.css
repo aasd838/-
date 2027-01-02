@@ -748,12 +748,12 @@ body:has(.modal-overlay.active) #phase1Suggestion { visibility: hidden; }
 #settingsOverlay [hidden] { display:none !important; }
 
 /* Habits Pro: local RTL presentation layer. */
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-ce3095056bd4822b2c67-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-ce3095056bd4822b2c67-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-ce3095056bd4822b2c67-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-0c1beb28754165c11ba4-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-0c1beb28754165c11ba4-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-0c1beb28754165c11ba4-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
 /* عنوان «ورق» أميري ويُشحن مع التطبيق، فيُرسم على كل هاتف بدل الاعتماد على خط النظام */
-@font-face{font-family:'Amiri';src:url('./release-ce3095056bd4822b2c67-amiri-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
-@font-face{font-family:'Amiri';src:url('./release-ce3095056bd4822b2c67-amiri-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Amiri';src:url('./release-0c1beb28754165c11ba4-amiri-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Amiri';src:url('./release-0c1beb28754165c11ba4-amiri-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
 :root{
   --font:'IBM Plex Sans Arabic',system-ui,sans-serif;
   --ui-paper:#f3f5fa;--ui-ink:#14233e;--ui-muted:#405370;--ui-line:#dce3ee;
@@ -2221,50 +2221,49 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .decision-cell-mini { background: #A9B89B; border: 1px solid #A9B89B; }
 .decision-cell-fail { background: #E3C8B9; border: 1px solid #D3AE9B; }
 
-/* ===== ورقة إضافة/تعديل العادة ===== */
-#editorOverlay .editor-preview-label{font-size:11px;color:var(--paper-ink-3);padding:10px 18px 4px;text-align:start}
-#editorOverlay .editor-preview{display:flex;align-items:center;gap:12px;margin:0 18px 6px;padding:14px;border:1px solid var(--paper-line);border-radius:12px;background:var(--paper-bg-2)}
-#editorOverlay .editor-preview-dot{width:12px;height:12px;border-radius:50%;background:var(--paper-clay);flex:none}
-#editorOverlay .editor-preview-main{flex:1;min-width:0}
-#editorOverlay .editor-preview-name{font-family:'Amiri',serif;font-size:20px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#editorOverlay .editor-preview-meta{font-size:11.5px;color:var(--paper-ink-3);margin-top:3px}
-#editorOverlay .editor-preview-ring{width:34px;height:34px;border-radius:50%;border:1px solid var(--paper-line);flex:none}
-#editorOverlay .editor-two-col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#editorOverlay .editor-col{min-width:0}
-#editorOverlay .editor-bottom-save{padding:14px 18px 4px}
-#editorOverlay .editor-save-wide{width:100%;padding:14px;border-radius:10px;border:0;background:var(--paper-ink);color:var(--paper-bg);font-family:var(--font);font-size:15px;font-weight:700}
-#editorOverlay .editor-next-dates{font-size:11.5px;color:var(--paper-ink-3);padding:6px 18px 0}
-
-/* «ورق»: مطابقة صورة المفهوم — بطاقة المعاينة، صف الأسبوع الواحد، صفوف الورقة */
-#editorOverlay .editor-preview{display:flex;align-items:center;gap:12px;direction:rtl}
-#editorOverlay .editor-preview-ring{order:1;flex:none;width:30px;height:30px;border:2px solid var(--paper-line);border-radius:50%;background:transparent}
-#editorOverlay .editor-preview-main{order:2;flex:1;min-width:0;text-align:start}
-#editorOverlay .editor-preview-dot{order:3;flex:none;width:12px;height:12px;border-radius:50%;background:var(--paper-clay)}
-#editorOverlay .editor-preview-name{font-size:21px}
-#editorOverlay .editor-preview-meta{font-size:11.5px;color:var(--paper-ink-3)}
-#editorOverlay #weekdayGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;direction:rtl;justify-items:center}
-#editorOverlay #weekdayGrid .weekday-btn{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:0;aspect-ratio:auto;padding:0;border:0;background:transparent;border-radius:0;box-shadow:none;color:var(--paper-ink-3)}
-#editorOverlay #weekdayGrid .weekday-btn .weekday-dot{width:30px;height:30px;border-radius:50%;border:1px solid var(--paper-line);background:transparent}
-#editorOverlay #weekdayGrid .weekday-btn.selected{background:transparent;color:var(--paper-ink)}
-#editorOverlay #weekdayGrid .weekday-btn.selected .weekday-dot{background:var(--paper-ink);border-color:var(--paper-ink)}
-#editorOverlay #weekdayGrid .weekday-btn .weekday-name{font-size:10.5px;line-height:1;white-space:nowrap}
-#editorOverlay #weekdayGrid .weekday-btn.selected .weekday-name{font-weight:700;color:var(--paper-ink)}
-#editorOverlay #editorSave{background:transparent;color:var(--paper-clay);box-shadow:none;font-weight:700}
-#editorOverlay .editor-primary-row > summary > .editor-row-value{margin-inline-start:auto}
-#editorOverlay .editor-primary-row > summary::after{content:'›';order:1;flex:0 0 auto;inline-size:auto;block-size:auto;margin-inline-start:0;background:none;color:var(--paper-ink-3);font-size:17px;line-height:1}
-#editorOverlay .editor-reminder-head #editorFirstReminder{margin-inline-start:auto;color:var(--paper-ink-3);font-weight:500;font-size:var(--fs-xs)}
-#editorOverlay .editor-reminder-head::after{content:'›';flex:none;margin-inline-start:0;color:var(--paper-ink-3);font-size:17px;line-height:1}
-
-/* «ورق»: نمط التكرار داخل القسم، أسفل الدوائر، وليس فوقها */
-#editorOverlay .editor-style-picker{margin-top:4px;padding-top:12px;border-top:1px solid var(--paper-line-soft);display:grid;gap:8px}
-#editorOverlay .editor-style-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#editorOverlay .editor-style-picker .segmented{display:flex;flex-wrap:wrap;gap:6px;border:0;background:transparent;padding:0}
-#editorOverlay .editor-style-picker .segmented-btn{flex:1 1 auto;min-width:0;padding:8px 10px;font-size:12px;border:1px solid var(--paper-line);border-radius:999px;background:transparent;color:var(--paper-ink-2);box-shadow:none}
-#editorOverlay .editor-style-picker .segmented-btn.active{background:var(--paper-ink);color:var(--paper-bg);border-color:var(--paper-ink);font-weight:700}
-#editorOverlay .editor-style-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-block:2px 6px}
-#editorOverlay .editor-style-toggle{border:1px solid var(--paper-line);border-radius:999px;background:transparent;color:var(--paper-ink-2);font-family:var(--font);font-size:12px;font-weight:600;padding:7px 14px;min-height:44px;display:inline-flex;align-items:center}
-#editorOverlay .editor-style-toggle[aria-expanded="true"]{background:var(--paper-ink);color:var(--paper-bg);border-color:var(--paper-ink)}
-#editorOverlay #stylePicker{display:flex;flex-wrap:wrap;gap:6px;border:0;background:transparent;padding:0;width:100%}
-#editorOverlay #stylePicker[hidden]{display:none}
-#editorOverlay #stylePicker .segmented-btn{flex:1 1 auto;padding:8px 10px;font-size:12px;border:1px solid var(--paper-line);border-radius:999px;background:transparent;color:var(--paper-ink-2);min-height:44px}
-#editorOverlay #stylePicker .segmented-btn.active{background:var(--paper-ink);color:var(--paper-bg);border-color:var(--paper-ink);font-weight:700}
+/* ===== ورقة تفاصيل العادة: الدفتر + الشريط ===== */
+#detailOverlay .detail-head-actions{display:flex;align-items:center;gap:10px}
+#detailOverlay .detail-more-btn{width:28px;height:28px;border-radius:50%;border:1px solid var(--paper-line);background:transparent;color:var(--paper-ink);font-size:15px;line-height:1;display:grid;place-items:center}
+#detailOverlay .detail-more-menu{position:absolute;inset-inline-end:16px;top:52px;z-index:5;min-width:210px;background:var(--paper-bg-2);border:1px solid var(--paper-line);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:2px}
+#detailOverlay .detail-more-menu[hidden]{display:none}
+#detailOverlay .detail-more-menu button{border:0;background:transparent;text-align:start;padding:10px 12px;border-radius:8px;font-family:var(--font);font-size:13px;color:var(--paper-ink)}
+#detailOverlay .detail-more-menu button.danger{color:var(--paper-clay)}
+#detailOverlay .detail-figures{display:flex;align-items:flex-end;gap:14px;padding:10px 18px 2px}
+#detailOverlay .fig-main b{font-family:'Amiri',serif;font-size:46px;font-weight:700;line-height:.9;display:block}
+#detailOverlay .fig-main span{font-size:11px;color:var(--paper-ink-3);display:block;margin-top:5px}
+#detailOverlay .fig-side{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--paper-ink-2);padding-bottom:4px}
+#detailOverlay .fig-side b{font-family:'Amiri',serif;font-size:15px;color:var(--paper-ink)}
+#detailOverlay .fig-strip{margin-inline-start:auto;display:flex;align-items:flex-end;gap:2px;height:34px}
+#detailOverlay .fig-strip i{width:3px;height:40%;background:rgba(30,42,34,.12);border-radius:1px}
+#detailOverlay .fig-strip i.on{height:100%;background:var(--paper-ink)}
+#detailOverlay .detail-card{margin:14px 18px 0;border:1px solid var(--paper-line);border-radius:12px;padding:14px;background:var(--paper-bg-2)}
+#detailOverlay .detail-card-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#detailOverlay .detail-card-day{font-family:'Amiri',serif;font-size:16px;font-weight:700}
+#detailOverlay .detail-card-state{font-size:11.5px;color:var(--paper-ink-3)}
+#detailOverlay .detail-today-btn{margin-inline-start:auto;border:1px solid var(--paper-line);background:transparent;border-radius:999px;padding:4px 10px;font-size:11px;color:var(--paper-clay)}
+#detailOverlay .detail-items[hidden]{display:none}
+#detailOverlay .detail-items .checklist-row{display:flex;flex-wrap:wrap;gap:8px}
+#detailOverlay .detail-note-read{font-size:13px;color:var(--paper-ink-2);padding-top:10px;border-top:1px solid var(--paper-line-soft);margin-top:10px}
+#detailOverlay .detail-note-read[hidden]{display:none}
+#detailOverlay .detail-history,#detailOverlay .detail-map{padding:16px 18px 0}
+#detailOverlay .detail-row-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+#detailOverlay .detail-row-head span{font-family:'Amiri',serif;font-size:15px;font-weight:700}
+#detailOverlay .detail-link{border:0;background:transparent;color:var(--paper-clay);font-size:11.5px;font-weight:600;font-family:var(--font)}
+#detailOverlay .recent-day-dots{display:flex;gap:3px;flex:none}
+#detailOverlay .recent-day-dots i{width:6px;height:6px;border-radius:50%;border:1px solid var(--paper-line);display:block}
+#detailOverlay .recent-day-dots i.on{background:var(--paper-ink);border-color:var(--paper-ink)}
+#detailOverlay .recent-day-row.selected{background:rgba(180,85,58,.07);border-radius:8px}
+#detailOverlay .detail-strip-map{display:grid;grid-template-columns:repeat(30,1fr);gap:2px;margin-bottom:6px}
+#detailOverlay .detail-strip-map .sm{aspect-ratio:1;border-radius:1px;background:#EFE7D4}
+#detailOverlay .detail-strip-map .sm.done{background:var(--paper-ink)}
+#detailOverlay .detail-strip-map .sm.skip{background:rgba(30,42,34,.25)}
+#detailOverlay .detail-strip-map .sm.blank{background:transparent}
+#detailOverlay .detail-rows{margin-top:14px}
+#detailOverlay .detail-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid var(--paper-line-soft);background:transparent;padding:13px 18px;font-family:var(--font);font-size:13.5px;font-weight:600;color:var(--paper-ink);text-align:start}
+#detailOverlay .detail-row[hidden]{display:none}
+#detailOverlay .detail-row-hint{flex:1;font-weight:400;font-size:11.5px;color:var(--paper-ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#detailOverlay .detail-row .ch{color:var(--paper-ink-3)}
+#detailOverlay .detail-wide{width:100%;padding:13px;border:1px solid var(--paper-line);border-radius:10px;background:transparent;font-weight:600;margin-bottom:8px;font-family:var(--font);color:var(--paper-ink)}
+#detailOverlay .detail-hero-icon{width:48px;height:48px;border-radius:50%;background:transparent !important;border:1px solid var(--paper-line);color:var(--paper-ink);display:grid;place-items:center}
+#detailOverlay .detail-hero-icon::after{display:none}
+#detailOverlay .detail-hero-icon .vi-icon{width:22px;height:22px}

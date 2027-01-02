@@ -31,8 +31,6 @@ const COLORS = [
 const WEEKDAY_LABELS = ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'];
 // ترتيب العرض: الأسبوع عندك يبدأ السبت (القيم هي getDay: الأحد 0 إلى السبت 6)
 const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5];
-const arabicDigits = v => String(v).replace(/[0-9]/g, x => '٠١٢٣٤٥٦٧٨٩'[x]);
-const arabicTimeLabel = t => { const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(t || ''); if (!m) return ''; const h = Number(m[1]); return `${arabicDigits((h % 12) || 12)}:${arabicDigits(m[2])} ${h < 12 ? 'ص' : 'م'}`; };
 // UI-only count forms. Read-only display, not used by scheduling or analytics.
 const UI_COUNTS = {
   day:['يوم','يومان','يومين','أيام','يوماً'], week:['أسبوع','أسبوعان','أسبوعين','أسابيع','أسبوعاً'], habit:['عادة','عادتان','عادتين','عادات','عادةً'],
@@ -56,7 +54,9 @@ function trackGoalUnit(total, unit) {
   return trackGoalUnits[unit]?.[tail >= 3 && tail <= 10 ? 1 : tail >= 11 ? 2 : 0] || unit;
 }
 const VI_ICONS={'leaf': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4c-9 0-15 5-15 11 0 3 2 5 5 5 6 0 11-6 10-16ZM4 21l11-11"/></svg>', 'shield': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-5-3-8-6-8-12V5l8-3 8 3v5c0 6-3 9-8 12Z"/><path d="M12 7v9m-4-7 8 5m0-5-8 5"/></svg>', 'strength': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 15 6-5 4 3 8-8m-5 0h5v5M3 20h18"/></svg>', 'book': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1m0-14c3-2 6-2 9-1v14c-3-1-6-1-9 1Zm0 0v14"/></svg>', 'drop': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z"/><path d="M9 16a3 3 0 0 0 3 3"/></svg>', 'wave': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13c3 0 3-4 6-4s3 4 6 4 3-4 6-4h2M2 18c3 0 3-4 6-4s3 4 6 4 3-4 6-4h2"/></svg>', 'clock': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>', 'steps': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h5v-5h5v-5h5V5h2M4 15h1m4-5h1m4-5h1"/></svg>', 'check': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>', 'medal': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="15" r="6"/><path d="m7 10-3-6h5l3 5m5 1 3-6h-5l-3 5m-2 6 1 1 3-3"/></svg>', 'diamond': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8l4 5-8 10-8-10Zm-4 5h16m-11 0 3 10 3-10m-7-5 1 5m7-5-1 5"/></svg>', 'flame': '<svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/><path d="M12 22c-2 0-3-1.5-3-3s1-2.5 3-4c2 1.5 3 2.5 3 4s-1 3-3 3Z"/></svg>'};
-const viHabitCount=n=>[null,null,null,'ثلاث عادات','أربع عادات','خمس عادات','ست عادات','سبع عادات','ثماني عادات','تسع عادات','عشر عادات'][n] || uiCount(n,'habit');
+
+const HABIT_TYPE_ICON={normal:'book',quant:'drop',negative:'wave',window:'clock'};
+const habitTypeIcon=habit=>VI_ICONS[HABIT_TYPE_ICON[habit&&habit.hType]]||VI_ICONS.leaf;const viHabitCount=n=>[null,null,null,'ثلاث عادات','أربع عادات','خمس عادات','ست عادات','سبع عادات','ثماني عادات','تسع عادات','عشر عادات'][n] || uiCount(n,'habit');
 const WEEKDAY_FULL = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const MONTHS_SHORT = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
 const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
@@ -65,6 +65,7 @@ const State = {
   habits: [],
   editingHabitId: null,
   detailHabitId: null,
+  detailDay: null,
   pendingDayAction: null,
   activeFilter: 'all',
   sortMode: 'streak',
@@ -5192,9 +5193,8 @@ const UI = {
     const prominentMini=habit.hType==='normal' && Boolean(mini);
     const miniAdvice=CONNECT_OPT_IN && mini && Connect.lowMood() && !this.flexRisk(habit) && !Habits.isDoneOn(habit,DateUtils.todayStr()) ? '<p class="connected-advice">مزاجك منخفض اليوم. جرّب نسخة الدقيقتين إذا كانت تناسبك.</p>' : '';
     const completedToday = Habits.isCompletedToday(habit);
-    const savedReminder = Habits.orderedSavedReminders(habit)[0];
-    const firstReminder = savedReminder ? (arabicTimeLabel(savedReminder) || savedReminder) : '';
-    const typeIcon=VI_ICONS[({normal:'book',quant:'drop',negative:'wave',window:'clock'})[habit.hType]] || VI_ICONS.leaf;
+    const firstReminder = Habits.orderedSavedReminders(habit)[0];
+    const typeIcon=habitTypeIcon(habit);
     const todayKey=DateUtils.todayStr();
     const todayState=Habits.dayState(habit,todayKey);
     // كل نوع له علامة في الخانة نفسها: العادي دائرة إنجاز، والكمي حلقة تقدّم
@@ -5717,10 +5717,10 @@ const UI = {
     return new Date(ts).toLocaleTimeString('ar', { hour: 'numeric', minute: '2-digit' });
   },
   // صف التسجيلات في بطاقة العادة المتعددة: تسجيلات اليوم + زر تسجيل + زر تراجع
-  checklistHtml(habit) {
+  checklistHtml(habit, dateStr = DateUtils.todayStr()) {
     if (!Habits.isChecklist(habit)) return '';
-    const on = Habits.checkedIds(habit, DateUtils.todayStr());
-    return `<div class="checklist-row">${habit.items.map(i => `<button type="button" class="chip check-item ${on.includes(i.id) ? 'on' : ''}" data-action="check-item" data-habit-id="${habit.id}" data-item-id="${i.id}" aria-pressed="${on.includes(i.id)}">${on.includes(i.id) ? '✓ ' : ''}${escapeHtml(i.name)}</button>`).join('')}</div>`;
+    const on = Habits.checkedIds(habit, dateStr);
+    return `<div class="checklist-row">${habit.items.map(i => `<button type="button" class="chip check-item ${on.includes(i.id) ? 'on' : ''}" data-action="check-item" data-habit-id="${habit.id}" data-item-id="${i.id}" data-date="${dateStr}" aria-pressed="${on.includes(i.id)}">${on.includes(i.id) ? '✓ ' : ''}${escapeHtml(i.name)}</button>`).join('')}</div>`;
   },
   multiRowHtml(habit) {
     if (!Habits.isMulti(habit)) return '';
@@ -6138,7 +6138,7 @@ const UI = {
     });
     this.el('weeklyOptions').style.display = State.formDraft.scheduleType === 'weekly' ? 'block' : 'none';
     this.el('frequencyOptions').style.display = State.formDraft.scheduleType === 'frequency' ? 'block' : 'none';
-    this.el('weekdayGrid').innerHTML = [0,1,2,3,4,5,6].map(idx => { const on = State.formDraft.weeklyDays.includes(idx); return `<button type="button" class="weekday-btn ${on ? 'selected' : ''}" data-day="${idx}" aria-pressed="${on}"><span class="weekday-dot" aria-hidden="true"></span><span class="weekday-name">${WEEKDAY_FULL[idx].replace(/^ال/, '')}</span></button>`; }).join('');
+    this.el('weekdayGrid').innerHTML = WEEK_ORDER.map(idx => `<button type="button" class="weekday-btn ${State.formDraft.weeklyDays.includes(idx) ? 'selected' : ''}" data-day="${idx}">${WEEKDAY_FULL[idx].replace(/^ال/, '')}</button>`).join('');
     this.el('freqValue').textContent = State.formDraft.frequency;
     this.el('targetMinus').disabled = State.formDraft.target <= 1;
     const dr = State.formDraft;
@@ -6183,60 +6183,19 @@ const UI = {
     syncAria();
   },
   paintEditorSummaries() {
-    { const fd = this.el('frequencyDisclosure'); if (fd) fd.open = true; }
     const d=State.formDraft, valid=[...new Set(d.reminders.filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)))];
     const windowed=d.hType==='window', times=windowed?(d.windowReminder && d.windowFrom?[d.windowFrom]:[]):valid;
     const dayList=d.weeklyDays;
     const schedule={daily:'كل يوم',weekly:dayList.length===7?'كل يوم':dayList.length?`${dayList.length} أيام في الأسبوع`:'لم تُحدّد الأيام',
       frequency:`${uiCount(d.frequency,'time')} أسبوعياً`,interval:`كل ${uiCount(d.intervalDays,'day',true)}`,
       monthdays:d.monthDays.length?`${d.monthDays.length} من أيام الشهر`:'لم تُحدّد الأيام'};
-    const styleName={daily:'يومية',weekly:'أيام محددة',frequency:'مرات بالأسبوع',interval:'كل عدة أيام',monthdays:'أيام الشهر'};
-    this.el('editorFrequencySummary').textContent=styleName[d.scheduleType] || '';
-    { const det=this.el('editorFrequencyDetail'); if(det) det.textContent=schedule[d.scheduleType] || ''; }
+    this.el('editorFrequencySummary').textContent=schedule[d.scheduleType] || '';
     const items=String(d.itemsText || '').split('\n').filter(v=>v.trim()).length;
-    this.el('editorItemsSummary').textContent=items?`${arabicDigits(items)} بنود`:'لا بنود';
-    const afterHabit=d.after?Habits.getById(d.after):null;
-    const stackFirst=String(d.stack||'').split('\n').map(v=>v.trim()).filter(Boolean)[0]||'';
-    const startParts=[afterHabit?afterHabit.name:'',stackFirst].filter(Boolean);
-    const startEl=this.el('editorStartSummary');
-    if(startEl) startEl.textContent=startParts.length?startParts.join(' · '):'اختياري';
+    this.el('editorItemsSummary').textContent=items?`البنود (${items})`:'أضف بنوداً';
     const note=this.el('editorFirstReminderNote');
-    note.hidden=true; note.textContent=windowed?'أول النافذة':'أول وقت محفوظ';
-    this.el('editorFirstReminder').textContent=times[0] ? (arabicTimeLabel(times[0])||times[0]) : 'بدون تذكير';
+    note.hidden=!times.length; note.textContent=windowed?'أول النافذة':'أول وقت محفوظ';
+    this.el('editorFirstReminder').textContent=times[0] || 'بدون تذكير';
     this.el('editorReminderManage').textContent=`إدارة التذكيرات (${times.length})`;
-    this.paintEditorPreview(schedule[d.scheduleType] || '');
-  },
-  paintEditorPreview(scheduleText) {
-    const d = State.formDraft || {};
-    const name = this.el('editorPreviewName'), meta = this.el('editorPreviewMeta'), dot = this.el('editorPreviewDot');
-    if (!name || !meta) return;
-    const days = (Array.isArray(d.weeklyDays) ? [...d.weeklyDays] : []).filter(i => Number.isInteger(i) && i >= 0 && i <= 6).sort((a, b) => a - b);
-    const dayText = days.map(i => WEEKDAY_FULL[i].replace(/^ال/, '')).join('، ');
-    const parts = [];
-    const line = (d.scheduleType === 'weekly' && dayText) ? dayText : scheduleText;
-    if (line) parts.push(line);
-    const windowed = d.hType === 'window' && d.windowReminder && d.windowFrom;
-    const times = (windowed ? [d.windowFrom] : (Array.isArray(d.reminders) ? [...d.reminders] : [])).filter(t => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)).sort();
-    const firstTime = times.length ? arabicTimeLabel(times[0]) : '';
-    if (firstTime) parts.push(firstTime);
-    name.textContent = String(d.name || '').trim() || 'عادة جديدة';
-    meta.textContent = parts.join(' · ');
-    if (dot) dot.style.background = d.color || 'var(--paper-clay)';
-    const nextEl = this.el('editorNextDates');
-    if (nextEl) {
-      const probe = { hType: d.hType, createdAt: Date.parse((d.startDate || DateUtils.todayStr()) + 'T00:00:00'),
-        schedule: { type: d.scheduleType, days: [...(d.weeklyDays || [])], frequency: d.frequency, interval: d.intervalDays || 2, monthDays: [...(d.monthDays || [])], anchor: d.startDate || DateUtils.todayStr() } };
-      const out = []; const base = new Date();
-      for (let i = 0; i < 60 && out.length < 3; i++) {
-        const day = DateUtils.addDays(base, i);
-        let ok = false;
-        try { ok = Habits.isScheduled(probe, day); } catch (_) { ok = false; }
-        if (ok) out.push(day);
-      }
-      const labels = out.map((day, i) => `${WEEKDAY_FULL[day.getDay()]} ${arabicDigits(day.getDate())}${i === 0 ? ' ' + MONTHS[day.getMonth()] : ''}`);
-      nextEl.textContent = labels.length ? `المواعيد الجاية: ${labels.join(' · ')}` : '';
-      nextEl.hidden = !labels.length;
-    }
   },
   updateBridgePreview() {
     const h=Habits.getById(State.editingHabitId), m=QuantitySlice.marker(h);
@@ -6640,8 +6599,10 @@ const UI = {
     const h = Habits.getById(habitId); if (!h) return;
     const detail=this.el('detailOverlay');
     State.detailHabitId = habitId;
+    State.detailDay = null;
     this.el('detailName').textContent = h.name;
     this.el('detailHeroIcon').style.background = h.color;
+    this.el('detailHeroIcon').innerHTML = habitTypeIcon(h);
     this.el('detailSchedule').textContent = 'التكرار: ' + Habits.scheduleLabel(h) + ' • ' + Habits.typeLabel(h);
     this.renderPauseBtn(h);
     this.renderPlan(h);
@@ -6654,8 +6615,12 @@ const UI = {
     const historyButton = this.el('itemHistoryFromDetail');
     historyButton.hidden = !ItemHistory.canOpen(h);
     historyButton.dataset.itemHistory = historyButton.hidden ? '' : habitId;
+    this.renderFigures(h);
     this.renderHeatmap(h);
+    this.renderStripMap(h);
+    this.renderDetailDay(h);
     this.renderRecentDays(h);
+    this.renderPlanRow(h);
     this.renderJournal(h);
     detail.classList.add('active');
   },
@@ -6669,7 +6634,8 @@ const UI = {
     if (h.tiny) rows.push(`<div class="plan-row"><b>نسخة الدقيقتين:</b> <bdi data-user-text>${escapeHtml(h.tiny)}</bdi></div>`);
     if (deps.length) rows.push(`<div class="plan-row"><b>تليها:</b> ${deps.map(d => escapeHtml(d.name)).join('، ')}</div>`);
     el.innerHTML = rows.join('');
-    el.style.display = rows.length ? '' : 'none';
+    el.style.display = 'none';
+    const row = this.el('detailPlanRow'); if (row) { row.hidden = !rows.length; row.setAttribute('aria-expanded','false'); }
   },
   renderPauseBtn(h) {
     const b = this.el('detailPause'); if (!b) return;
@@ -6710,7 +6676,7 @@ const UI = {
     this.render();
   },
   closeDetail() {
-    this.el('detailOverlay').classList.remove('active'); State.detailHabitId = null; this.render();
+    this.el('detailOverlay').classList.remove('active'); State.detailHabitId = null; State.detailDay = null; this.render();
   },
   renderHeatmap(habit) {
     const WEEKS = 13;
@@ -6764,6 +6730,79 @@ const UI = {
     if (legend) {
       legend.querySelectorAll('.legend-mid').forEach(cell => { cell.style.background = habit.color; });
     }
+  },
+  renderFigures(h) {
+    const strip = this.el('detailStrip'); if (!strip) return;
+    const today = new Date(); const cells = [];
+    for (let i = 20; i >= 0; i--) {
+      const ds = DateUtils.format(DateUtils.addDays(today, -i));
+      const cls = Habits.dayState(h, ds) === 'before' ? '' : (Habits.isDoneOn(h, ds) ? 'on' : 'off');
+      cells.push(`<i class="${cls}"></i>`);
+    }
+    strip.innerHTML = cells.join('');
+  },
+  renderStripMap(h) {
+    const box = this.el('detailStripMap'); if (!box) return;
+    const today = new Date(); let cells = '';
+    for (let i = 89; i >= 0; i--) {
+      const ds = DateUtils.format(DateUtils.addDays(today, -i));
+      let cls = 'sm';
+      if (Habits.dayState(h, ds) === 'before') cls += ' blank';
+      else if (Habits.isDoneOn(h, ds)) cls += ' done';
+      else if (Habits.getCompletion(h, ds) === 'skipped') cls += ' skip';
+      cells += `<i class="${cls}"></i>`;
+    }
+    box.innerHTML = cells;
+  },
+  detailDayState(h, day) {
+    if (Habits.dayState(h, day) === 'before') return 'قبل إنشاء العادة';
+    const st = Habits.getCompletion(h, day);
+    if (Habits.isPausedOn(h, day)) return Habits.isFrozen(h) ? 'مجمّدة' : 'موقوفة';
+    if (st === 'skipped') return 'راحة';
+    if (Habits.isDoneOn(h, day)) return 'مكتمل';
+    if (Habits.dayState(h, day) === 'mini') return 'نسخة الدقيقتين';
+    if (day === DateUtils.todayStr()) return 'بانتظار الإكمال';
+    return 'غير مكتمل';
+  },
+  renderDetailDay(h) {
+    const day = State.detailDay || DateUtils.todayStr();
+    const isToday = day === DateUtils.todayStr();
+    const label = this.el('detailDayLabel'); if (!label) return;
+    label.textContent = isToday ? 'اليوم' : DateUtils.formatArabic(DateUtils.parse(day));
+    const back = this.el('detailBackToday'); if (back) back.hidden = isToday;
+    const state = this.el('detailDayState'); if (state) state.textContent = this.detailDayState(h, day);
+    const items = this.el('detailItems');
+    if (items) {
+      const has = Habits.isChecklist(h);
+      items.hidden = !has;
+      items.innerHTML = has ? `<div class="checklist-row">${h.items.map(i => {
+        const on = Habits.checkedIds(h, day).includes(i.id);
+        return `<button type="button" class="chip check-item ${on ? 'on' : ''}" data-action="check-item" data-habit-id="${h.id}" data-item-id="${i.id}" data-date="${day}" aria-pressed="${on}">${on ? '✓ ' : ''}<bdi data-user-text>${escapeHtml(i.name)}</bdi></button>`;
+      }).join('')}</div>` : '';
+    }
+    const ta = this.el('journalInput'), ro = this.el('detailNoteRead');
+    const note = (State.dayNotes && State.dayNotes[day]) || '';
+    if (ta) { ta.hidden = !isToday; if (isToday) ta.value = note; }
+    if (ro) { ro.hidden = isToday; ro.textContent = note || 'لا ملاحظة لهذا اليوم'; }
+  },
+  renderPlanRow(h) {
+    const hint = this.el('detailPlanHint'); if (!hint) return;
+    const row = this.el('detailPlanRow'); if (!row) return;
+    const an = Habits.anchorOf(h);
+    const parts = [];
+    if (h.identity) parts.push(h.identity);
+    if (h.stack || an) parts.push(h.stack || '');
+    if (h.tiny) parts.push(h.tiny);
+    const text = parts.filter(Boolean).join(' · ');
+    hint.textContent = text;
+    row.hidden = !text;
+  },
+  selectDetailDay(day) {
+    const h = Habits.getById(State.detailHabitId); if (!h) return;
+    State.detailDay = day;
+    this.renderDetailDay(h);
+    this.renderRecentDays(h);
+    const card = this.el('detailDayCard'); if (card && card.scrollIntoView) card.scrollIntoView({ block: 'start', behavior: 'smooth' });
   },
   renderRecentDays(habit) {
     const today = new Date();
@@ -6824,8 +6863,8 @@ const UI = {
       // إصلاح: تفعيل زر ✓ للعادات الكمية أيضًا
       const completeActive = (status !== 'skipped' && Habits.isDoneOn(habit, dateStr)) ? 'active complete' : '';
       const skipActive = status === 'skipped' ? 'active skip' : '';
-      html += `<div class="recent-day-row${isBefore ? ' before' : ''}">
-        <div class="recent-day-info">
+      const dots = Habits.isChecklist(habit) ? `<div class="recent-day-dots" aria-hidden="true">${habit.items.map(it => `<i class="${Habits.checkedIds(habit, dateStr).includes(it.id) ? 'on' : ''}"></i>`).join('')}</div>` : '';
+      html += `<div class="recent-day-row${isBefore ? ' before' : ''}${State.detailDay === dateStr ? ' selected' : ''}" data-detail-day="${dateStr}"${isBefore ? '' : ' role="button" tabindex="-1"'}>\n        ${dots}\n        <div class="recent-day-info">
           <div class="recent-day-date">${dateLabel}</div>
           <div class="recent-day-status ${statusClass}">${statusLabel}</div>
         </div>
@@ -6840,7 +6879,7 @@ const UI = {
       </div>`;
     }
     if (habit.hType === 'negative') html = '<div class="neg-note">عادة سلبية: ✓ = صمدت، ✗ = زلّة. اليوم بلا تسجيل لا يُحسب نجاحاً: السلسلة من الأيام التي اخترت فيها «صمدت» فقط. الضغط مرة ثانية على اليوم يلغي التسجيل.</div>' + html;
-    this.el('recentDaysList').innerHTML = html;
+    const box = this.el('detailHistoryRows'); if (box) box.innerHTML = html;
   },
   renderJournal(habit) {
     const todayStr = DateUtils.todayStr();
@@ -9949,7 +9988,7 @@ const Events = {
     // ملاحظة اليوم: حفظ تلقائي أثناء الكتابة
     this.on('input', '#journalInput', () => { clearTimeout(UI._journalTimer); UI._journalTimer = setTimeout(() => UI.saveJournal(), 400); });
     this.on('input', '#dayNoteInput', function () { clearTimeout(UI._dayNoteTimer); const v=this.value; UI._dayNoteTimer=setTimeout(() => UI.setDayNote(v), 400); });
-    this.on('input', '#habitNameInput', (e) => { State.formDraft.name = e.target.value; UI.paintEditorPreview(UI.el('editorFrequencySummary')?.textContent || ''); });
+    this.on('input', '#habitNameInput', (e) => { State.formDraft.name = e.target.value; });
     this.on('input', '#unitInput', (e) => { State.formDraft.unit = e.target.value; });
     this.on('input', '#stackInput', (e) => { State.formDraft.stack = e.target.value; });
     this.on('input', '#tinyInput', (e) => { State.formDraft.tiny = e.target.value; });
@@ -9987,15 +10026,9 @@ const Events = {
     this.on('click', '#colorGrid .color-swatch', (e) => { State.formDraft.color = e.target.dataset.color; UI.renderEditor(); });
     this.on('input', '#energyInput,#triggerInput,#alternativeInput,#taperInput,#rampInput,#windowFrom,#windowTo,#checklistInput,#windowReminder', () => UI.collectEditorFields());
     this.on('click', '#habitTypeSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.hType = e.target.dataset.htype; UI.renderEditor(); });
-    this.on('click', '#styleToggle', () => {
-      const picker=UI.el('stylePicker'), btn=UI.el('styleToggle'); if(!picker||!btn) return;
-      const open=picker.hidden; picker.hidden=!open; btn.setAttribute('aria-expanded', String(open));
-      if (open) { const active=picker.querySelector('.segmented-btn.active'); if(active) active.focus({preventScroll:true}); }
-    });
-    this.on('click', '#scheduleSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.scheduleType = e.target.dataset.type; const picker=UI.el('stylePicker'); if(picker){picker.hidden=true; const t=UI.el('styleToggle'); if(t) t.setAttribute('aria-expanded','false');} UI.renderEditor(); });
+    this.on('click', '#scheduleSegmented .segmented-btn', (e) => { UI.collectEditorFields(); State.formDraft.scheduleType = e.target.dataset.type; UI.renderEditor(); });
     this.on('click', '#weekdayGrid .weekday-btn', (e) => {
-      const btn = e.target.closest('.weekday-btn'); if (!btn) return;
-      const day = parseInt(btn.dataset.day, 10); if (!Number.isInteger(day)) return;
+      const day = parseInt(e.target.dataset.day, 10);
       const arr = State.formDraft.weeklyDays;
       const idx = arr.indexOf(day);
       if (idx >= 0) arr.splice(idx, 1); else arr.push(day);
@@ -10034,7 +10067,56 @@ const Events = {
     this.on('click', '#openWeeklyReview', function () { UI.openWeeklyReview(this); });
     this.on('input', '#responseBody .review-input', function () { UI.saveReview(this); });
     this.on('click', '#detailPause', () => { if (State.detailHabitId) UI.togglePause(State.detailHabitId); });
-    this.on('click', '#editorSaveBottom', () => { if (UI.el('editorSave')) UI.el('editorSave').click(); });
+    this.on('click', '#detailMore', () => {
+      const m = UI.el('detailMoreMenu'); if (!m) return;
+      const open = m.hidden; m.hidden = !open;
+      UI.el('detailMore').setAttribute('aria-expanded', String(open));
+    });
+    this.on('click', '[data-detail-action]', (e) => {
+      const btn = e.target.closest('[data-detail-action]'); if (!btn) return;
+      const act = btn.dataset.detailAction;
+      const menu = UI.el('detailMoreMenu'); if (menu) menu.hidden = true;
+      const id = State.detailHabitId; const h = id && Habits.getById(id);
+      if (act === 'pause') { if (id) UI.togglePause(id); return; }
+      if (act === 'share') { if (h) { UI.saveJournal(); ShareImage.share(h); } return; }
+      if (act === 'ics') { if (h && Ics.download(h)) UI.toast('حمّلنا ملف التقويم. افتحه لتضيف التذكير للتقويم', 'success'); return; }
+      if (act === 'archive' && h) {
+        if (!confirm('أرشفة هذه العادة؟\n\nتخرج من القائمة والتذكيرات، وتتوقف سلاسلها الحالية وأنماطها وبطاقتها وتقدّم إنجازاتها عن الحساب.\n\nيبقى سجل أيامها في أرقام المدى الطويل، وتقدر ترجعها من «تراجع» بعد الأرشفة.')) return;
+        const deletedHabit = Habits.getById(id);
+        if (!Habits.delete(id)) { UI.toast('تعذّر حفظ سجل العادة قبل إخفائها. لم نحذف شيئاً.', 'error'); return; }
+        Notifications.scheduleAll(); UI.closeDetail(); UI.render();
+        UI.toastWithAction('تمت أرشفة العادة', 'تراجع', () => {
+          if (!deletedHabit) return;
+          HabitArchive.remove(deletedHabit.id); State.habits.push(deletedHabit);
+          Habits._invalidateCache(); Storage.save(); Notifications.scheduleAll(); UI.render();
+          UI.toast('تم استرجاع العادة ✓', 'success');
+        });
+        return;
+      }
+    });
+    this.on('click', '#detailPlanRow', () => {
+      const row = UI.el('detailPlanRow'), plan = UI.el('detailPlan'); if (!row || !plan) return;
+      const open = plan.style.display === 'none' || !plan.style.display;
+      plan.style.display = open ? '' : 'none';
+      row.setAttribute('aria-expanded', String(open));
+    });
+    this.on('click', '#detailOpenMap', () => {
+      const btn = UI.el('detailOpenMap'), full = UI.el('detailMapFull'); if (!btn || !full) return;
+      const open = full.hidden; full.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = open ? 'اطوِ الخريطة ‹' : 'افتح الخريطة ‹';
+    });
+    this.on('click', '#detailBackToday', () => UI.selectDetailDay(null));
+    this.on('click', '#detailHistoryRows .recent-day-row', (e) => {
+      if (e.target.closest('button')) return;
+      const row = e.target.closest('[data-detail-day]'); if (!row) return;
+      if (row.classList.contains('before')) return;
+      UI.selectDetailDay(row.dataset.detailDay === DateUtils.todayStr() ? null : row.dataset.detailDay);
+    });
+    this.on('click', '#detailAllHistory', () => {
+      const h = Habits.getById(State.detailHabitId); if (!h) return;
+      if (ItemHistory.canOpen(h)) { UI.saveJournal(); ItemHistory.open(h); }
+    });
     this.on('click', '#actionCancel', () => UI.hideActionSheet());
     this.on('click', '.filter-chip', (e) => {
       State.activeFilter = e.target.closest('.filter-chip').dataset.filter;
@@ -10151,7 +10233,9 @@ const Events = {
       const chk = e.target.closest('[data-action="check-item"]');
       if (chk) {
         const habit = Habits.getById(chk.dataset.habitId);
-        const r = habit && Habits.toggleItem(habit, DateUtils.todayStr(), chk.dataset.itemId);
+        const inSheet = chk.closest('#detailOverlay');
+        const day = (inSheet && State.detailDay) || DateUtils.todayStr();
+        const r = habit && Habits.toggleItem(habit, day, chk.dataset.itemId);
         if (r) {
           if (r.justDone) { Feedback.haptic(15); Feedback.playSound('complete'); Feedback.celebrate(); } else Feedback.haptic(8);
           UI.renderView(); UI.renderHeader();

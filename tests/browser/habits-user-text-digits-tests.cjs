@@ -68,7 +68,7 @@ const ok=(name,cond,detail='')=>{ if(cond) console.log('PASS',name); else { fail
   ok('plan rows keep the user text literal',/Z1/.test(plan)&&/نسخة 2/.test(plan),plan.replace(/\s+/g,' ').slice(0,120));
   const journal=await p.locator('.journal-entry').first().innerText().catch(()=>'');
   ok('journal entry keeps its digits',/2027/.test(journal),journal.replace(/\s+/g,' ').slice(0,80));
-  const itemChips=await p.locator('.checklist-row').innerText().catch(()=>'');
+  const itemChips=await p.locator('#detailOverlay .checklist-row').innerText().catch(()=>'');
   ok('item name keeps its digit',/بند 5/.test(itemChips),itemChips.replace(/\s+/g,' ').slice(0,80));
 
   // Today's note lives in a textarea, which the numeral sweep never touches.
