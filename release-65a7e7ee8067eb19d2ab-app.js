@@ -5105,7 +5105,7 @@ const UI = {
     const pct = w.thisPct === null ? '—' : w.thisPct + '٪';
     const lastPct = w.lastPct === null ? '—' : w.lastPct + '٪';
     const trend = !w.trend ? '' : (w.trend > 0 ? '+' : '−') + Math.abs(w.trend);
-    const compare = w.trend === null ? '' : `<div class="hs-compare"><bdi>${lastPct}</bdi> <span class="hs-arrow" aria-hidden="true">←</span> <bdi class="hs-now">${pct}</bdi><span class="hs-trend${w.trend > 0 ? ' up' : w.trend < 0 ? ' down' : ''}">${trend}</span></div>`;
+    const compare = w.trend === null ? '' : `<div class="hs-compare"><span class="hs-prev-label">الأسبوع اللي فات</span><span class="hs-prev"><bdi>${lastPct}</bdi></span><span class="hs-arrow" aria-hidden="true" dir="ltr">←</span><span class="hs-now"><bdi>${pct}</bdi></span><span class="hs-trend${w.trend > 0 ? ' up' : w.trend < 0 ? ' down' : ''}"><bdi>${trend}</bdi></span></div>`;
     const best = w.peakDay ? `<div class="hs-best">أحسن يوم: <b>${w.peakDay.label}</b></div>` : '';
     const strip = w.days.map(d => {
       const neutral = d.future || d.value === null;
@@ -5118,14 +5118,14 @@ const UI = {
       <div class="hs-range">أسبوع السبت <bdi>${ar(w.from)}</bdi> – الجمعة <bdi>${ar(w.through)}</bdi></div>
       <div class="hs-figure"><span class="hs-pct"><bdi>${pct}</bdi></span></div>
       <div class="hs-count"><bdi>${w.thisWeekDone}</bdi> من <bdi>${w.thisWeekTotal}</bdi> عادة مجدولة</div>
-      ${compare || `<div class="hs-compare">الأسبوع اللي فات <bdi>${lastPct}</bdi></div>`}${best}
+      ${compare}${best}
       <div class="hs-strip" role="img" aria-label="أيام الأسبوع">${strip}</div>
     </section>`;
   },
   reviewCardHtml() {
     const { key, open } = this.reviewKey();
     const r = State.reviews[key];
-    const past = Object.keys(State.reviews).filter(k => k !== key).sort().reverse().slice(0, 3);
+    const past = Object.keys(State.reviews).filter(k => k < key).sort().reverse().slice(0, 3);
     if (!open && !r && !past.length) return `<p class="insight-note">تفتح كل جمعة: ثلاثة أسئلة قصيرة تحوّل أرقام الأسبوع إلى قرار.</p>`;
     const qs = [['a', 'ما العادة الأسهل عليك هذا الأسبوع؟'], ['b', 'ما الذي عطّلك؟'], ['c', 'ما الذي تغيّره الأسبوع القادم؟']];
     const qField = ([k, q]) => `<label class="review-q">${q}<textarea class="review-input" data-rk="${k}" data-review-key="${key}" rows="2" maxlength="600">${escapeHtml((r && r[k]) || '')}</textarea></label>`;
