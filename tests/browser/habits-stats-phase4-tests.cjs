@@ -6,6 +6,7 @@
 // in this directory work; the fixture-only bridge is used for the merge cases,
 // which otherwise need a live sync key.
 const {chromium, firefox} = require('playwright');
+const openFor=async(p,sel)=>{await p.evaluate(s=>{const el=document.querySelector(s);if(!el)return;const pg=el.closest('.settings-page');if(pg){if(pg.hidden&&window.HabitsApp.UI.openSettingsPage)window.HabitsApp.UI.openSettingsPage(pg.dataset.settingsPage,false);return;}const d=el.closest('details');if(d&&!d.open)d.open=true;},sel);};
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const {execFileSync} = require('child_process');
 
@@ -84,7 +85,7 @@ async function exportText(page) {
   await page.waitForTimeout(150);
   await page.evaluate(() => {const d = document.getElementById('settingsBackup'); if (d) d.open = true;});
   await page.waitForTimeout(100);
-  const [dl] = await Promise.all([page.waitForEvent('download', {timeout:15000}), page.locator('#exportRow').click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download', {timeout:15000}), (await openFor(page,'#exportRow'),page.locator('#exportRow')).click()]);
   const p = await dl.path();
   const text = fs.readFileSync(p, 'utf8');
   await page.locator('#settingsClose').click();
@@ -100,7 +101,7 @@ async function importText(page, text) {
   await page.locator('#settingsBtn').click();
   await page.waitForTimeout(150);
   await page.evaluate(() => {const d = document.getElementById('settingsBackup'); if (d) d.open = true;});
-  await page.locator('#importFile').setInputFiles(f);
+  await (await openFor(page,'#importFile'),page.locator('#importFile')).setInputFiles(f);
   try {
     await page.waitForSelector('#p6Apply', {timeout:12000});
   } catch (e) {
@@ -281,7 +282,7 @@ function fullV6() {
       fs.writeFileSync(file, JSON.stringify({format:'habits-pro-isolated-backup-1', core:{schemaVersion:7, habits:[], unlockedAchievements:[], moods:{}, reviews:{}, dayNotes:{}, archive:[], domains:[], deleted:[]}, journals:{rescue:{}, flex:{}, connected:{}, achievements:{}}}));
       const beforeFile = await page.evaluate(() => localStorage.getItem('habitsProductionV2.v3'));
       await page.locator('#settingsBtn').click();
-      await page.locator('#importFile').setInputFiles(file);
+      await (await openFor(page,'#importFile'),page.locator('#importFile')).setInputFiles(file);
       await page.waitForTimeout(700);
       const refused = await page.locator('#p6Apply').count();
       const afterFile = await page.evaluate(() => localStorage.getItem('habitsProductionV2.v3'));

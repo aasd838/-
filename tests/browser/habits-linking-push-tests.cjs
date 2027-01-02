@@ -1,6 +1,7 @@
 // Usage: npm install playwright@1.66.1 jsqr pngjs; HABITS_REPO=/path/to/repo node focused.cjs
 // All requests are intercepted. The production origin is simulated using reviewed local bytes.
 const {chromium,firefox}=require('playwright');
+const openFor=async(p,sel)=>{await p.evaluate(s=>{const el=document.querySelector(s);if(!el)return;const pg=el.closest('.settings-page');if(pg){if(pg.hidden&&window.HabitsApp.UI.openSettingsPage)window.HabitsApp.UI.openSettingsPage(pg.dataset.settingsPage,false);return;}const d=el.closest('details');if(d&&!d.open)d.open=true;},sel);};
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -78,11 +79,11 @@ const setUp=async(browser,opts={})=>{
  await page.waitForFunction(b=>window.__booted&&window.APP_BUILD===b,build);
  return {ctx,page,requests,rejects,errors,failures};
 };
-const picker=async(p)=>{await p.locator('#settingsBtn').click();await p.locator('#settingsBackup summary').click();await p.locator('#releaseKey').click();await p.locator('#releaseKeyDialog[open]').waitFor();};
-const advanced=async(p)=>{await p.locator('#settingsBtn').click();await p.locator('#settingsAdvanced summary').click();};
+const picker=async(p)=>{await p.locator('#settingsBtn').click();await openFor(p,'#settingsBackup');await (await openFor(p,'#releaseKey'),p.locator('#releaseKey')).click();await p.locator('#releaseKeyDialog[open]').waitFor();};
+const advanced=async(p)=>{await p.locator('#settingsBtn').click();await openFor(p,'#settingsAdvanced');};
 const saved=p=>p.evaluate(local=>JSON.parse(localStorage.getItem(local))?.key||null,local);
 const pushFlag=p=>p.evaluate(flag=>localStorage.getItem(flag),flag);
-const labels=p=>p.locator('#pushState').textContent();
+const labels=async p=>{await openFor(p,'#pushState');return p.locator('#pushState').textContent();};
 
 async function checks(engine,name){
  const browser=await engine.launch();let n=0;
@@ -117,7 +118,7 @@ async function checks(engine,name){
   assert.equal(await p.locator('#releaseKeyValue').getAttribute('type'),'password');assert.equal(await p.locator('#releaseKeyValue').inputValue(),key);
   await p.locator('#releaseKeyClose').click();assert.equal(await saved(p),null);assert.deepEqual(requests,[]);
   await p.locator('#releaseIncomingHome button').click();await p.locator('#releaseKeySave').click();assert.equal(await saved(p),key);assert.deepEqual(requests,[]);
-  await p.locator('#p6Relay').click();await p.locator('#p6DataPreview[open]').waitFor();assert.equal(requests.length,1);assert.equal(requests[0].route,'/sync/v2/snapshot');assert.equal(requests[0].method,'GET');assert.equal(requests[0].headers.authorization,'Bearer '+key);assert.equal(requests[0].headers['x-habits-generation'],'2');assert.equal(requests[0].headers['x-habits-protocol'],'habits-snapshot-v1');await p.locator('#p6Cancel').click();
+  await (await openFor(p,'#p6Relay'),p.locator('#p6Relay')).click();await p.locator('#p6DataPreview[open]').waitFor();assert.equal(requests.length,1);assert.equal(requests[0].route,'/sync/v2/snapshot');assert.equal(requests[0].method,'GET');assert.equal(requests[0].headers.authorization,'Bearer '+key);assert.equal(requests[0].headers['x-habits-generation'],'2');assert.equal(requests[0].headers['x-habits-protocol'],'habits-snapshot-v1');await p.locator('#p6Cancel').click();
  });
  await use('different bound key cannot be displaced by incoming link, pasted link, or automatic traffic',{url:link,seed:true,bound:true},async({page:p,requests})=>{
    assert.equal(p.url(),base);await p.locator('#releaseIncomingHome button').click();assert.equal(await p.locator('#releaseKeySave').isDisabled(),true);assert.equal(await saved(p),other);
@@ -132,26 +133,26 @@ async function checks(engine,name){
  await use('Push controls are real buttons; standalone iPhone-shaped mock permission, subscribe/save, test, delete and unsubscribe',{ios:true,installed:true,mockPush:true,seed:true,habit:true},async({page:p,requests})=>{
    await advanced(p);assert.equal(await labels(p),'غير مفعّلة');
    for(const id of ['pushEnableRow','pushTestRow','pushDisableRow']){const b=p.locator('#'+id);assert.equal(await b.isVisible(),true);assert.equal(await b.evaluate(el=>el.tagName),'BUTTON');}
-   if(name==='Chrome'){await p.locator('.toast').first().waitFor({state:'hidden'});await p.locator('#pushEnableRow').scrollIntoViewIfNeeded();await p.screenshot({path:path.join(output,'habits-1.0.20-push.png'),animations:'disabled'});}
-   await p.locator('#pushEnableRow').click();await p.waitForFunction(()=>document.querySelector('#pushState').textContent==='مفعّلة');assert.equal(await pushFlag(p),'1');
+   if(name==='Chrome'){await p.locator('.toast').first().waitFor({state:'hidden'});await (await openFor(p,'#pushEnableRow'),p.locator('#pushEnableRow')).scrollIntoViewIfNeeded();await p.screenshot({path:path.join(output,'habits-1.0.20-push.png'),animations:'disabled'});}
+   await (await openFor(p,'#pushEnableRow'),p.locator('#pushEnableRow')).click();await p.waitForFunction(()=>document.querySelector('#pushState').textContent==='مفعّلة');assert.equal(await pushFlag(p),'1');
    assert.deepEqual(requests.map(q=>[q.method,q.route]),[['POST','/push/save']]);assert.equal(requests[0].headers['x-habits-key'],key);assert.equal(requests[0].payload.tz,'Africa/Khartoum');assert.deepEqual(requests[0].payload.reminders.map(q=>[q.name,q.time]),[[habit.name,'08:30']]);assert.equal(requests[0].payload.subscription.endpoint,'https://push.invalid/subscription-fixture');
-   await p.locator('#pushTestRow').click();await p.getByText('أُرسل تنبيه تجريبي. انتظر بضع ثوانٍ.').waitFor();
-   await p.locator('#pushDisableRow').click();await p.getByText('تم إيقاف التذكيرات الخلفية').waitFor();assert.equal(await pushFlag(p),null);assert.equal(await labels(p),'غير مفعّلة');
+   await (await openFor(p,'#pushTestRow'),p.locator('#pushTestRow')).click();await p.getByText('أُرسل تنبيه تجريبي. انتظر بضع ثوانٍ.').waitFor();
+   await (await openFor(p,'#pushDisableRow'),p.locator('#pushDisableRow')).click();await p.getByText('تم إيقاف التذكيرات الخلفية').waitFor();assert.equal(await pushFlag(p),null);assert.equal(await labels(p),'غير مفعّلة');
    assert.deepEqual(requests.map(q=>[q.method,q.route]),[['POST','/push/save'],['POST','/push/save'],['POST','/push/test'],['DELETE','/push']]);
    assert.deepEqual(await p.evaluate(()=>[fixture.permission,fixture.subscribe,fixture.unsubscribe]),[1,1,1]);
-   await p.locator('#pushTestRow').click();await p.getByText('فعّل التذكيرات أولاً').waitFor();assert.equal(requests.length,4);
+   await (await openFor(p,'#pushTestRow'),p.locator('#pushTestRow')).click();await p.getByText('فعّل التذكيرات أولاً').waitFor();assert.equal(requests.length,4);
  });
  await use('iPhone outside Home Screen answers with install instructions and makes no permission, subscribe or server call',{ios:true,mockPush:true},async({page:p,requests})=>{
-   await advanced(p);assert.equal(await labels(p),'تحتاج الشاشة الرئيسية');await p.locator('#pushEnableRow').click();await p.getByText(/افتح التطبيق من أيقونته في الشاشة الرئيسية.*فعّل التذكيرات/).waitFor();assert.equal(await p.evaluate(()=>fixture.permission),0);assert.deepEqual(requests,[]);
+   await advanced(p);assert.equal(await labels(p),'تحتاج الشاشة الرئيسية');await (await openFor(p,'#pushEnableRow'),p.locator('#pushEnableRow')).click();await p.getByText(/افتح التطبيق من أيقونته في الشاشة الرئيسية.*فعّل التذكيرات/).waitFor();assert.equal(await p.evaluate(()=>fixture.permission),0);assert.deepEqual(requests,[]);
  });
  await use('denied permission leaves reminders inactive and sends nothing',{mockPush:true,deny:true},async({page:p,requests})=>{
-   await advanced(p);await p.locator('#pushEnableRow').click();await p.getByText('لم يتم السماح بالإشعارات').waitFor();assert.equal(await pushFlag(p),null);assert.equal(await p.evaluate(()=>fixture.subscribe),0);assert.deepEqual(requests,[]);
+   await advanced(p);await (await openFor(p,'#pushEnableRow'),p.locator('#pushEnableRow')).click();await p.getByText('لم يتم السماح بالإشعارات').waitFor();assert.equal(await pushFlag(p),null);assert.equal(await p.evaluate(()=>fixture.subscribe),0);assert.deepEqual(requests,[]);
  });
  await use('legacy data pending blocks Push enable before any permission or transmission',{mockPush:true,legacy:true},async({page:p,requests})=>{
-   await advanced(p);await p.locator('#pushEnableRow').click();await p.getByText('راجع بيانات النسخة القديمة أولاً. لم تتغيّر إعدادات التذكيرات.').waitFor();assert.equal(await p.evaluate(()=>fixture.permission),0);assert.deepEqual(requests,[]);
+   await advanced(p);await (await openFor(p,'#pushEnableRow'),p.locator('#pushEnableRow')).click();await p.getByText('راجع بيانات النسخة القديمة أولاً. لم تتغيّر إعدادات التذكيرات.').waitFor();assert.equal(await p.evaluate(()=>fixture.permission),0);assert.deepEqual(requests,[]);
  });
  await use('backend save rejection does not report push active',{mockPush:true,seed:true,rejectPush:true},async({page:p,requests})=>{
-   await advanced(p);await p.locator('#pushEnableRow').click();await p.getByText(/تم الاشتراك لكن تعذّر الحفظ على الخادم/).waitFor();assert.equal(await pushFlag(p),null);assert.equal(await labels(p),'غير مفعّلة');assert.equal(requests.length,1);
+   await advanced(p);await (await openFor(p,'#pushEnableRow'),p.locator('#pushEnableRow')).click();await p.getByText(/تم الاشتراك لكن تعذّر الحفظ على الخادم/).waitFor();assert.equal(await pushFlag(p),null);assert.equal(await labels(p),'غير مفعّلة');assert.equal(requests.length,1);
  });
  console.log(`${name}: ${n} focused cases passed (${browser.version()})`);
  }finally{await browser.close();}

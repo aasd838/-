@@ -3505,7 +3505,7 @@ const ReleaseData = {
        const key=prod.keyFrom(input.value);if(!key)throw Error('key');
        if(offered&&prod.value().key&&prod.value().key!==key)throw Error('account');
        prod.setKey(key);
-       if(offered){document.getElementById('releaseIncomingHome')?.remove();UI.openSettings();document.getElementById('settingsBackup').open=true;}
+       if(offered){document.getElementById('releaseIncomingHome')?.remove();UI.openSettings();UI.openSettingsPage('data', false);}
        pane.close();UI.toast('مفتاح المزامنة محفوظ على الجهاز. عاين بيانات السحابة قبل الدمج أو الاستعادة.','success');
       }catch(e){feedback.textContent=prod.message(e.message);}
      });
@@ -6794,7 +6794,63 @@ const UI = {
     this.el('hapticHint').style.display = ('vibrate' in navigator) ? 'none' : '';
     this.el('lockRowHint').textContent = Lock.enabled() ? 'مفعّل. اضغط لإلغائه' : 'يمنع الاطلاع العابر، لكنه لا يشفّر البيانات.';
     this.renderInstall();
+    this.openSettingsPage('index', false);
+    this.paintDataStatus();
     this.showSettings();
+  },
+  // فهرس الإعدادات: صفحة واحدة ظاهرة في كل مرة، والعنوان يتغيّر معها
+  settingsPage: 'index',
+  SETTINGS_PAGES: {index:'الإعدادات', appearance:'المظهر والأصوات', reminders:'التذكيرات', data:'النسخ الاحتياطي', sync:'المزامنة', packs:'الباقات', privacy:'القفل والخصوصية', stats:'إحصائياتك', about:'حول التطبيق'},
+  openSettingsPage(name, focus = true) {
+    const overlay = this.el('settingsOverlay'); if (!overlay) return;
+    const key = Object.prototype.hasOwnProperty.call(this.SETTINGS_PAGES, name) ? name : 'index';
+    overlay.querySelectorAll('.settings-page[data-settings-page]').forEach(sec => { sec.hidden = sec.dataset.settingsPage !== key; });
+    this.settingsPage = key;
+    const title = this.el('settingsTitle'); if (title) title.textContent = this.SETTINGS_PAGES[key];
+    const back = this.el('settingsBack'); if (back) back.hidden = key === 'index';
+    const modal = overlay.querySelector('.modal'); if (modal) modal.scrollTo({top:0, behavior:'instant'});
+    if (!focus) return;
+    if (key === 'index') { this.el('settingsClose').focus({preventScroll:true}); return; }
+    const page = overlay.querySelector('.settings-page[data-settings-page="'+key+'"]');
+    const first = page && [...page.querySelectorAll('button,input,select,textarea,a[href],[tabindex]')].find(el => el.tabIndex >= 0 && el.getClientRects().length);
+    (first || back || this.el('settingsClose')).focus({preventScroll:true});
+  },
+  closeSettingsPage() {
+    const from = this.settingsPage;
+    this.openSettingsPage('index', false);
+    const entry = this.el('settingsOverlay')?.querySelector('.settings-entry[data-settings-page="'+from+'"]');
+    (entry || this.el('settingsClose')).focus({preventScroll:true});
+  },
+  // حالة بياناتك: نفس مصادر الحالة الحقيقية (lastExport و مفتاح المزامنة والتثبيت)
+  paintDataStatus() {
+    if (!this.el('dataStatusCard')) return;
+    const set = (id, txt) => { const el = this.el(id); if (el) el.textContent = txt; };
+    let syncOn = false;
+    try { syncOn = !!(typeof Sync !== 'undefined' && Sync.get && Sync.get().key); } catch (_) {}
+    const last = Number(Settings.data.lastExport || 0);
+    const age = last ? Math.floor((Date.now() - last) / 864e5) : null;
+    const stale = last ? age > 14 : false;
+    const ago = !last ? '' : (age <= 0 ? 'اليوم' : age === 1 ? 'أمس' : 'قبل ' + age + ' يوم');
+    set('dscBackup', last ? ago : 'لا توجد نسخة بعد');
+    set('dscSync', syncOn ? 'مفعّلة' : 'مغلقة');
+    set('dscInstall', Install.standalone() ? 'مثبّت على جهازك' : 'يعمل في المتصفح');
+    const chip = this.el('dscChip');
+    if (chip) {
+      const ok = !!last && !stale;
+      chip.textContent = ok ? 'بياناتك محفوظة' : (last ? 'النسخة قديمة' : 'لا نسخة خارج الجهاز');
+      chip.classList.toggle('warn', !ok);
+    }
+    const btn = this.el('dscBackupBtn'); if (btn) btn.textContent = last ? 'اعمل نسخة جديدة' : 'اعمل نسخة احتياطية الآن';
+    const w = this.el('dscInstallWrap'); if (w) w.hidden = Install.standalone();
+    const instLine = this.el('dscInstall')?.closest('.dsc-line'); if (instLine) instLine.hidden = !Install.standalone();
+    set('entryHint-data', !last ? 'لا توجد نسخة خارج الجهاز' : (stale ? 'آخر نسخة ' + ago + ' — قديمة' : 'آخر نسخة ' + ago));
+    set('entryHint-sync', syncOn ? 'مفعّلة' : 'مغلقة');
+    set('entryHint-privacy', Lock.enabled() ? 'القفل مفعّل' : 'القفل مغلق');
+    set('entryHint-stats', State.habits.length + ' عادة · ' + Habits.totalCompletions().total + ' إنجاز');
+    set('entryHint-packs', STARTER_PACKS.length + ' باقات جاهزة');
+    let reminders = 'تنبيهات السلسلة فقط';
+    try { if (typeof Push !== 'undefined' && Push.active && Push.active()) reminders = 'التذكيرات الخلفية مفعّلة'; } catch (_) {}
+    set('entryHint-reminders', reminders);
   },
   showSettings(focus = true) {
     const overlay = this.el('settingsOverlay');
@@ -6823,7 +6879,7 @@ const UI = {
     if (!this.settingsInFront()) return;
     if (e.key==='Escape' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='n')) {
       e.preventDefault(); e.stopImmediatePropagation();
-      if (e.key==='Escape') this.closeSettings();
+      if (e.key==='Escape') { if (this.settingsPage && this.settingsPage !== 'index') this.closeSettingsPage(); else this.closeSettings(); }
       return;
     }
     if (e.key!=='Tab') return;
@@ -7394,6 +7450,9 @@ const Events = {
     this.on('click', '#editorOverlay .segmented-btn, #editorOverlay .weekday-btn', () => UI.editorError());
     this.on('click', '#settingsBtn', () => UI.openSettings());
     this.on('click', '#settingsClose', () => UI.closeSettings());
+    this.on('click', '.settings-entry', (e) => { const b = e.target.closest('.settings-entry'); if (b) UI.openSettingsPage(b.dataset.settingsPage); });
+    this.on('click', '#settingsBack', () => UI.closeSettingsPage());
+    this.on('click', '#dscBackupBtn', () => UI.el('exportRow')?.click());
     this.on('click', '#exportRow', () => {
       if(!Garden.allowData())return;
       if (Storage._locked) {UI.toast('بياناتك على هذا الجهاز من إصدار أحدث، فلا يمكن تصديرها من هنا. صدّرها من لوحة الاسترجاع في أعلى الشاشة، أو حدّث التطبيق. لم نغيّر بياناتك.','error');return;}

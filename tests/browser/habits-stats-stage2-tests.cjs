@@ -3,6 +3,7 @@
 // type figures and goals). Synthetic fixtures only, loopback server, no
 // network, no accounts, and every case asserts that nothing is written.
 const {chromium,firefox}=require('playwright');
+const openFor=async(p,sel)=>{await p.evaluate(s=>{const el=document.querySelector(s);if(!el)return;const pg=el.closest('.settings-page');if(pg){if(pg.hidden&&window.HabitsApp.UI.openSettingsPage)window.HabitsApp.UI.openSettingsPage(pg.dataset.settingsPage,false);return;}const d=el.closest('details');if(d&&!d.open)d.open=true;},sel);};
 const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'), out=process.env.HABITS_QA_OUTPUT||'/tmp';
 const {build}=require('../_pins/runtime-1.0.36-paper.json');
@@ -439,7 +440,7 @@ async function run(engine,label){
       file.habits=file.habits.map(x=>x.id==='impq'?{...x,completions:{[day(-3)]:-5,[day(-2)]:0,[day(-1)]:3}}:x);
       const filePath=path.join(out,'stage2-import-bad-reading.json');
       fs.writeFileSync(filePath,JSON.stringify(file));
-      await p.locator('#importFile').setInputFiles(filePath);
+      await (await openFor(p,'#importFile'),p.locator('#importFile')).setInputFiles(filePath);
       await p.waitForTimeout(1200);
       const note=p.locator('#p6DroppedReadings');
       assert.equal(await note.count(),1,'the preview must say how many readings were dropped');

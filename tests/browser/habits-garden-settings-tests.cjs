@@ -1,5 +1,7 @@
 'use strict';
 const {chromium,firefox}=require('playwright');
+const openFor=async(p,sel)=>{await p.evaluate(s=>{const el=document.querySelector(s);if(!el)return;const pg=el.closest('.settings-page');if(pg){if(pg.hidden&&window.HabitsApp.UI.openSettingsPage)window.HabitsApp.UI.openSettingsPage(pg.dataset.settingsPage,false);return;}const d=el.closest('details');if(d&&!d.open)d.open=true;},sel);};
+const closeSettingsSheet=async p=>{for(let i=0;i<3;i++){if(!await p.locator('#settingsOverlay.active').count())break;await p.keyboard.press('Escape');await p.waitForTimeout(120);}await p.locator('#settingsOverlay').waitFor({state:'hidden'});};
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..');
 const {build}=require(path.join(repo,'tests/_pins/runtime-1.0.36-paper.json'));
@@ -36,8 +38,8 @@ async function run(engine,label){
  const garden=p=>p.locator('.nav-item[data-view="garden"]').click();
  const settings=async p=>{const active=await p.locator('#settingsOverlay.active').count();if(!active)await p.locator('#settingsBtn').click();};
  const block=async p=>{await p.locator('#gardenReload').waitFor();assert.equal(await p.locator('#settingsOverlay.active, #packsOverlay.active, #p6DataPreview[open]').count(),0);};
- const backup=async p=>{await settings(p);if(!await p.locator('#settingsBackup').evaluate(n=>n.open))await p.locator('#settingsBackup > summary').click();};
- const packs=async p=>{await settings(p);if(!await p.locator('#settingsAdvanced').evaluate(n=>n.open))await p.locator('#settingsAdvanced > summary').click();await p.locator('#packsRow').click();};
+ const backup=async p=>{await settings(p);await openFor(p,'#exportRow');};
+ const packs=async p=>{await settings(p);await openFor(p,'#packsRow');await (await openFor(p,'#packsRow'),p.locator('#packsRow')).click();};
  async function restoreFresh(name,prefs={},journalMarker=null){
   await b.evaluate(async ({habit,prefs,journalMarker})=>{const r=HabitsApp.ReleaseData,record={format:r.format,core:{schemaVersion:6,habits:[habit],settings:{...HabitsApp.Storage.extras().settings,...prefs},moods:{},reviews:{},unlockedAchievements:[]},journals:Object.fromEntries(Object.keys(r.journalKeys()).map(k=>[k,journalMarker?{witness:journalMarker+'-'+k}:{}]))};await r.import(new File([JSON.stringify(record)],'replacement.json',{type:'application/json'}));},{habit:habit('new',name),prefs,journalMarker});
   await b.locator('#p6Apply').click();await b.locator('#p6DataPreview').waitFor({state:'hidden'});
@@ -46,11 +48,11 @@ async function run(engine,label){
   await b.goto(origin+'fixture');await b.evaluate(({K,seed,key})=>{localStorage.setItem(K,JSON.stringify(seed));localStorage.setItem(key,JSON.stringify({key:'fixture_key_no_live_access_01234567'}));},{K,seed,key});
   await boot(a);await garden(a);
   const reload=async p=>{await p.reload();await p.waitForFunction(v=>window.__booted&&window.APP_BUILD===v,build);};
-  const haptic=async(p,on)=>{await settings(p);assert.equal(await p.locator('#hapticToggle').evaluate(n=>n.classList.contains('on')),on);};
-  const closeSettings=async p=>{await p.keyboard.press('Escape');await p.locator('#settingsOverlay').waitFor({state:'hidden'});};
+  const haptic=async(p,on)=>{await settings(p);assert.equal(await (await openFor(p,'#hapticToggle'),p.locator('#hapticToggle')).evaluate(n=>n.classList.contains('on')),on);};
+  const closeSettings=async p=>{await closeSettingsSheet(p);};
   const initial=await exact(a);
   assert.equal(map(initial).get(P),undefined,'ordinary boot must not write core fallback preferences');
-  await haptic(a,true);await a.locator('#hapticToggle').click();
+  await haptic(a,true);await (await openFor(a,'#hapticToggle'),a.locator('#hapticToggle')).click();
   const voted=await exact(a);assert.equal(apartFrom(voted,choice('haptic')),initial);assert.equal(picked(voted,'haptic'),false);
   assert.equal(JSON.parse(map(voted).get(K)).settings.haptic,true,'a preference click does not modify the compatibility copy');
   assert.equal(await a.evaluate(()=>HabitsApp.Storage._savePending),false);
@@ -58,7 +60,7 @@ async function run(engine,label){
   console.log(`${label} PASS real Garden vibration edit stays off after normal reload, even though the compatibility copy is still on; only its dedicated field changed and no core save was scheduled`);
 
   // Real B Settings changes only the separate key; A's applied core still matches.
-  await boot(b);await garden(b);await haptic(b,false);await b.locator('#soundToggle').click();
+  await boot(b);await garden(b);await haptic(b,false);await (await openFor(b,'#soundToggle'),b.locator('#soundToggle')).click();
   const preferenceOnly=await exact(b);
   assert.equal(picked(preferenceOnly,'sound'),true);
   assert.equal(apartFrom(preferenceOnly,choice('sound')),voted);
@@ -68,13 +70,13 @@ async function run(engine,label){
   await a.evaluate(()=>{for(const type of ['visibilitychange','pagehide','beforeunload'])window.dispatchEvent(new Event(type));});
   assert.equal(await exact(b),preferenceOnly);
   await reload(a);assert.equal(await exact(a),preferenceOnly);await garden(a);await haptic(a,false);
-  assert.equal(await a.locator('#soundToggle').evaluate(n=>n.classList.contains('on')),true);await closeSettings(a);
+  assert.equal(await (await openFor(a,'#soundToggle'),a.locator('#soundToggle')).evaluate(n=>n.classList.contains('on')),true);await closeSettings(a);
   console.log(`${label} PASS preferences-only B edit leaves core equal, blocks A's Garden-to-Home navigation, and survives A's exit events and normal reload without changing other bytes`);
 
   // Settings remains fully functional in a current Garden tab.
-  await backup(a);const d=await Promise.all([a.waitForEvent('download'),a.locator('#exportRow').click()]);assert.ok(d[0].suggestedFilename().endsWith('.json'));
+  await backup(a);const d=await Promise.all([a.waitForEvent('download'),(await openFor(a,'#exportRow'),a.locator('#exportRow')).click()]);assert.ok(d[0].suggestedFilename().endsWith('.json'));
   const dlpath=await d[0].path();assert.equal(JSON.parse(fs.readFileSync(dlpath,'utf8')).core.habits[0].id,'old');
-  await a.locator('#p6Relay').click();await a.locator('#p6Apply').waitFor();await a.locator('#p6Apply').click();await a.locator('#p6DataPreview').waitFor({state:'hidden'});assert.deepEqual(requests,['GET','GET','PUT']);
+  await (await openFor(a,'#p6Relay'),a.locator('#p6Relay')).click();await a.locator('#p6Apply').waitFor();await a.locator('#p6Apply').click();await a.locator('#p6DataPreview').waitFor({state:'hidden'});assert.deepEqual(requests,['GET','GET','PUT']);
   await packs(a);
   const beforeFailure=await exact(a);
   await a.evaluate(K=>{window.packFailures=0;const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===K&&!packFailures++){throw new DOMException('QA: fail one core write','QuotaExceededError');}return original.call(this,k,v);};},K);
@@ -92,18 +94,18 @@ async function run(engine,label){
   await boot(b);await restoreFresh('نسخة محفوظة أحدث',{theme:'dark',sound:false});const baseline=await exact(b),n=downloads.length,net=requests.length;
   const prefsKey=P;const latestPrefs=JSON.parse(new Map(JSON.parse(baseline)).get(prefsKey));
   assert.equal(latestPrefs.theme,'dark');assert.equal(latestPrefs.sound,false);assert.equal(latestPrefs.haptic,false);
-  await garden(b);await reload(b);assert.equal(await exact(b),baseline);await haptic(b,false);assert.equal(await b.locator('#soundToggle').evaluate(n=>n.classList.contains('on')),false);await closeSettings(b);
-  await settings(a);await a.locator('#hapticToggle').click();await block(a);
+  await garden(b);await reload(b);assert.equal(await exact(b),baseline);await haptic(b,false);assert.equal(await (await openFor(b,'#soundToggle'),b.locator('#soundToggle')).evaluate(n=>n.classList.contains('on')),false);await closeSettings(b);
+  await settings(a);await (await openFor(a,'#hapticToggle'),a.locator('#hapticToggle')).click();await block(a);
   assert.equal(await exact(b),baseline);assert.deepEqual(JSON.parse(new Map(JSON.parse(await exact(b))).get(prefsKey)),latestPrefs);
   console.log(`${label} PASS stale Garden vibration toggle leaves the restored dark theme, sound, vibration, every untouched setting and all core/journal bytes exact`);
-  for(const selector of ['#exportRow','#exportCsvRow','#p6Relay','#releaseCloudRead']){await backup(a);await a.locator(selector).click();await block(a);assert.equal(await exact(b),baseline);}
+  for(const selector of ['#exportRow','#exportCsvRow','#p6Relay','#releaseCloudRead']){await backup(a);await openFor(a,selector);await a.locator(selector).click();await block(a);assert.equal(await exact(b),baseline);}
   await packs(a);await block(a);
   assert.equal(downloads.length,n);assert.equal(requests.length,net);assert.equal(await a.locator('#toastContainer').getByText(/تمت إضافة الحزمة/).count(),0);assert.equal(await exact(b),baseline);
   console.log(`${label} PASS actual stale Garden Settings blocks JSON/CSV download, cloud preview and pack opening; current Garden Settings downloads coherent JSON, sends its mocked merge, and persists the pack before success`);
 
   // Force a real storage change during the transport's async confirmation GET.
   await Promise.all([a.waitForEvent('load'),a.locator('#gardenReload').click()]);await a.waitForFunction(v=>window.__booted&&window.APP_BUILD===v,build);await garden(a);
-  remote={...remote,data:null};await backup(a);await a.locator('#p6Relay').click();await a.locator('#p6Apply').waitFor();
+  remote={...remote,data:null};await backup(a);await (await openFor(a,'#p6Relay'),a.locator('#p6Relay')).click();await a.locator('#p6Apply').waitFor();
   let release;hold=new Promise(resolve=>{release=resolve;});const beforePut=requests.filter(x=>x==='PUT').length;
   await a.locator('#p6Apply').click();for(let i=0;i<50&&!hits;i++)await new Promise(r=>setTimeout(r,50));assert.equal(hits,1);
   try{await restoreFresh('نسخة محفوظة أثناء التأكيد');}finally{release();}
@@ -127,24 +129,24 @@ async function run(engine,label){
   },{P,protectedKeys});
   await boot(recovery);assert.deepEqual(await recovery.evaluate(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),Object.keys(expected)),expected);
   assert.deepEqual(await recovery.evaluate(P=>['.restorePending','.settingsMirrorPending'].map(k=>localStorage.getItem(P.replace(/\.settings$/,k))),P),[null,null]);
-  await garden(recovery);await haptic(recovery,false);assert.equal(await recovery.locator('#soundToggle').evaluate(n=>n.classList.contains('on')),false);
+  await garden(recovery);await haptic(recovery,false);assert.equal(await (await openFor(recovery,'#soundToggle'),recovery.locator('#soundToggle')).evaluate(n=>n.classList.contains('on')),false);
   console.log(`${label} PASS restart after an interrupted restore rolls back exact preferences with core and four journals before applying the displayed settings`);
 
   const ha=await make(),hb=await make();await boot(ha);await boot(hb);
   await haptic(ha,false);await haptic(hb,false);
-  const homeStart=await exact(hb);assert.equal(await hb.locator('#soundToggle').evaluate(n=>n.classList.contains('on')),false);
-  await hb.locator('#soundToggle').click();
+  const homeStart=await exact(hb);assert.equal(await (await openFor(hb,'#soundToggle'),hb.locator('#soundToggle')).evaluate(n=>n.classList.contains('on')),false);
+  await (await openFor(hb,'#soundToggle'),hb.locator('#soundToggle')).click();
   const homeB=await exact(hb);assert.equal(apartFrom(homeB,choice('sound')),apartFrom(homeStart,choice('sound')));assert.equal(picked(homeB,'sound'),true);
-  await ha.locator('#hapticToggle').click();
+  await (await openFor(ha,'#hapticToggle'),ha.locator('#hapticToggle')).click();
   const homeA=await exact(ha);assert.equal(apartFrom(homeA,choice('haptic')),apartFrom(homeB,choice('haptic')));
   assert.equal(picked(homeA,'sound'),true);assert.equal(picked(homeA,'haptic'),true);
-  assert.equal(await ha.locator('#soundToggle').evaluate(n=>n.classList.contains('on')),true);
+  assert.equal(await (await openFor(ha,'#soundToggle'),ha.locator('#soundToggle')).evaluate(n=>n.classList.contains('on')),true);
   await ha.evaluate(P=>{window.prefFailures=0;const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===P&&!prefFailures++){throw new DOMException('QA: fail one preferences mirror write','QuotaExceededError');}return original.call(this,k,v);};},choice('haptic'));
-  await ha.locator('#hapticToggle').click();await ha.getByText(/تعذّر حفظ الإعداد/).first().waitFor();
-  assert.equal(await ha.locator('#hapticToggle').evaluate(n=>n.classList.contains('on')),true);
+  await (await openFor(ha,'#hapticToggle'),ha.locator('#hapticToggle')).click();await ha.getByText(/تعذّر حفظ الإعداد/).first().waitFor();
+  assert.equal(await (await openFor(ha,'#hapticToggle'),ha.locator('#hapticToggle')).evaluate(n=>n.classList.contains('on')),true);
   assert.equal(await exact(ha),homeA,'injected preferences failure must leave all persisted bytes unchanged');
-  await ha.locator('#hapticToggle').click();
-  assert.equal(await ha.locator('#hapticToggle').evaluate(n=>n.classList.contains('on')),false);
+  await (await openFor(ha,'#hapticToggle'),ha.locator('#hapticToggle')).click();
+  assert.equal(await (await openFor(ha,'#hapticToggle'),ha.locator('#hapticToggle')).evaluate(n=>n.classList.contains('on')),false);
   const retried=await exact(ha);assert.equal(apartFrom(retried,choice('haptic')),apartFrom(homeA,choice('haptic')));
   assert.equal(picked(retried,'haptic'),false);assert.equal(JSON.parse(map(retried).get(K)).settings.haptic,false);
   console.log(`${label} PASS two real ordinary Home tabs preserve B's sound alongside A's vibration edit; one failed preference write leaves every saved byte unchanged and displays the saved state with an error; real retry changes only vibration`);
@@ -159,7 +161,7 @@ async function run(engine,label){
   const jk=await b.evaluate(()=>HabitsApp.ReleaseData.journalKeys());
   for(const [k,key] of Object.entries(jk))assert.equal(JSON.parse(map(won).get(key)).witness,'real-competing-restore-'+k);
   const txnMark=P.replace(/\.settings$/,'.restorePending');assert.equal(map(won).get(txnMark),undefined);
-  await ha.locator('#hapticToggle').click();
+  await (await openFor(ha,'#hapticToggle'),ha.locator('#hapticToggle')).click();
   const final=await exact(b);assert.equal(apartFrom(final,choice('haptic')),apartFrom(won,choice('haptic')));
   assert.equal(picked(final,'haptic'),true);assert.deepEqual(await ha.evaluate(()=>prefWriteTrace),[['setItem',choice('haptic')]]);
   assert.equal(await ha.evaluate(()=>HabitsApp.Storage._savePending),false);

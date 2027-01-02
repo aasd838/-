@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const {createHash}=require('node:crypto');
 const {chromium,firefox}=require('playwright');
+const openFor=async(p,sel)=>{await p.evaluate(s=>{const el=document.querySelector(s);if(!el)return;const pg=el.closest('.settings-page');if(pg){if(pg.hidden&&window.HabitsApp.UI.openSettingsPage)window.HabitsApp.UI.openSettingsPage(pg.dataset.settingsPage,false);return;}const d=el.closest('details');if(d&&!d.open)d.open=true;},sel);};
 const {build}=require('../_pins/runtime-1.0.36-paper.json');
 const repo=process.env.HABITS_REPO||path.resolve(__dirname,'../..'), out=process.env.HABITS_QA_OUTPUT||path.join(process.cwd(),'qa-output');
 fs.mkdirSync(out,{recursive:true});
@@ -56,7 +57,7 @@ async function run(engine,label){
   const newType=async(type,name)=>{await p.locator('#fabBtn').click();await p.locator('#habitNameInput').fill(name);await p.locator(`#habitTypeSegmented [data-htype="${type}"]`).click();};
   const isTarget=async()=>editor.evaluate(root=>Array.from(root.querySelectorAll('button:not([disabled]),summary,input:not([disabled]),select,textarea')).filter(n=>{const closed=n.parentElement.closest('details:not([open])');return n.getClientRects().length&&(!closed||closed.querySelector(':scope > summary')===n)&&getComputedStyle(n).visibility==='visible';}).flatMap(n=>{const {width,height}=n.getBoundingClientRect();return width<43.99||height<43.99?[[n.id||n.className||n.textContent,width,height]]:[];}));
   const widthOk=()=>editor.evaluate(root=>{const modal=root.querySelector('.modal');return document.documentElement.scrollWidth<=innerWidth&&modal.scrollWidth<=modal.clientWidth+1&&getComputedStyle(modal).direction==='rtl';});
-  await p.locator('#settingsBtn').click();await p.locator('#importFile').setInputFiles({name:'legacy-backup-v4.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
+  await p.locator('#settingsBtn').click();await (await openFor(p,'#importFile'),p.locator('#importFile')).setInputFiles({name:'legacy-backup-v4.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
   await p.locator('#p6Apply').click();await card(normal.id).waitFor();await settle();
   assert.deepEqual((await habit(normal.id)).reminders,['06:30','12:45','21:00']);
   log('actual legacy backup upload with three unsorted times keeps the historical canonical import order');
@@ -103,8 +104,8 @@ async function run(engine,label){
   await p.reload();await p.waitForFunction(()=>window.__booted);await settle();await edit(normal.id);assert.equal(await p.locator('#habitNameInput').inputValue(),renamed);await toggle('reinforceOptions');assert.equal(await p.locator('#stackInput').inputValue(),start);assert.equal(await p.locator('#afterSelect').inputValue(),'lost-anchor');await save();assert.deepEqual(await readState(),expectName);assert.deepEqual(await snapshot(),expectSnapshot);assert.deepEqual(await sidecars(),sidecarsBefore);
   log('legacy rename-only, reload, reopen: whole stored core differs by name alone, including missing anchor ID, checklist IDs/marks, timestamps, journal, hidden window and three unsorted reminders. ReleaseData snapshot core + rescue/flex/connected/achievement journals and sync sidecars differ only by the intended core name');
   await p.locator('#settingsBtn').click();
-  await p.locator('details:has(> #exportRow) > summary').click();
-  const [dl]=await Promise.all([p.waitForEvent('download'),p.locator('#exportRow').click()]);
+  await openFor(p,'#exportRow');
+  const [dl]=await Promise.all([p.waitForEvent('download'),(await openFor(p,'#exportRow'),p.locator('#exportRow')).click()]);
   const exported=JSON.parse(fs.readFileSync(await dl.path(),'utf8'));assert.deepEqual(exported,expectSnapshot);assert.deepEqual(await snapshot(),expectSnapshot);assert.deepEqual(await readState(),expectName);await p.locator('#settingsClose').click();
   log('actual exported JSON retains the raw three-entry order and matches the expected full ReleaseData core and journals; export lastExport omitted from no-write evidence');
   const draft=()=>p.evaluate(k=>localStorage.getItem(k),draftKey);

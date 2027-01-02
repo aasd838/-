@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-release-build="release-1cd9268e0af9a1a5684b">
+<html lang="ar" dir="rtl" data-release-build="release-6ce0be6110c20d70ce29">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,10 +19,10 @@
 <meta property="og:description" content="تطبيق عربي احترافي لتتبع العادات اليومية وبناء عادات ثابتة">
 <meta property="og:locale" content="ar_AR">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://habits-pro-sync.mohamedawadnv.workers.dev; worker-src 'self'; form-action 'none';">
-<link rel="manifest" href="release-1cd9268e0af9a1a5684b-manifest.webmanifest">
-<link rel="icon" href="release-1cd9268e0af9a1a5684b-icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="release-1cd9268e0af9a1a5684b-icon-180.png">
-<link rel="stylesheet" href="release-1cd9268e0af9a1a5684b-styles.css">
+<link rel="manifest" href="release-6ce0be6110c20d70ce29-manifest.webmanifest">
+<link rel="icon" href="release-6ce0be6110c20d70ce29-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="release-6ce0be6110c20d70ce29-icon-180.png">
+<link rel="stylesheet" href="release-6ce0be6110c20d70ce29-styles.css">
 </head>
 <body>
 <a href="#main-content" class="skip-link">انتقل إلى المحتوى الرئيسي</a>
@@ -520,9 +520,68 @@
     <div class="modal-header">
       <button type="button" class="modal-btn muted" id="settingsClose">إغلاق</button>
       <div class="modal-title" id="settingsTitle">الإعدادات</div>
-      <div style="width:50px"></div>
+      <button type="button" class="modal-btn muted" id="settingsBack" hidden>رجوع</button>
     </div>
-    <div class="settings-section-title">المظهر</div>
+    <div class="settings-page" data-settings-page="index">
+      <section class="data-status-card" id="dataStatusCard" role="status" aria-live="polite">
+        <div class="dsc-head"><span class="dsc-title">حالة بياناتك</span><span class="dsc-chip" id="dscChip">…</span></div>
+        <div class="dsc-line"><span class="dsc-key">نسخة خارج الجهاز</span><span class="dsc-val" id="dscBackup">…</span></div>
+        <div class="dsc-line"><span class="dsc-key">المزامنة</span><span class="dsc-val" id="dscSync">…</span></div>
+        <div class="dsc-line"><span class="dsc-key">التثبيت</span><span class="dsc-val" id="dscInstall">…</span></div>
+        <div class="dsc-action-wrap" id="dscInstallWrap" hidden>    <button type="button" class="settings-row" id="installRow">
+      <span class="settings-row-left">
+        <span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v11m-4-4 4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span>
+        <span><span class="settings-row-label">تثبيت التطبيق</span><span class="field-hint" id="installRowHint"></span></span>
+      </span>
+    </button>
+</div>
+        <button type="button" class="dsc-action" id="dscBackupBtn">اعمل نسخة احتياطية الآن</button>
+      </section>
+      <nav class="settings-index" aria-label="أقسام الإعدادات">
+        <button type="button" class="settings-entry" data-settings-page="appearance">
+          <span class="settings-entry-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H13a2 2 0 0 1 0-4h4a4 4 0 0 0 4-4 5 5 0 0 0-5-5h-4Z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="11" cy="7.5" r="1"/></svg></span>
+          <span class="settings-entry-copy"><span class="settings-entry-label">المظهر والأصوات</span><span class="settings-entry-hint" id="entryHint-appearance">السمة، الأصوات، الاهتزاز</span></span>
+          <span class="settings-entry-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+        </button>
+        <button type="button" class="settings-entry" data-settings-page="reminders">
+          <span class="settings-entry-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.5 21a2 2 0 0 0 3 0"/></svg></span>
+          <span class="settings-entry-copy"><span class="settings-entry-label">التذكيرات</span><span class="settings-entry-hint" id="entryHint-reminders">تنبيهات السلسلة والتنبيهات الخلفية</span></span>
+          <span class="settings-entry-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+        </button>
+        <button type="button" class="settings-entry" data-settings-page="data">
+          <span class="settings-entry-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12a9 9 0 0 1-9 9 9 9 0 0 1-7.5-4"/><path d="M3 12a9 9 0 0 1 9-9 9 9 0 0 1 7.5 4"/><path d="M3 4v5h5M21 20v-5h-5"/></svg></span>
+          <span class="settings-entry-copy"><span class="settings-entry-label">النسخ الاحتياطي</span><span class="settings-entry-hint" id="entryHint-data">تصدير JSON وCSV، استيراد، استرجاع</span></span>
+          <span class="settings-entry-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+        </button>
+        <button type="button" class="settings-entry" data-settings-page="sync">
+          <span class="settings-entry-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></span>
+          <span class="settings-entry-copy"><span class="settings-entry-label">المزامنة</span><span class="settings-entry-hint" id="entryHint-sync">النسخ السحابي ونقل البيانات</span></span>
+          <span class="settings-entry-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+        </button>
+        <button type="button" class="settings-entry" data-settings-page="packs">
+          <span class="settings-entry-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span>
+          <span class="settings-entry-copy"><span class="settings-entry-label">الباقات</span><span class="settings-entry-hint" id="entryHint-packs">باقات العادات الجاهزة</span></span>
+          <span class="settings-entry-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+        </button>
+        <button type="button" class="settings-entry" data-settings-page="privacy">
+          <span class="settings-entry-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+          <span class="settings-entry-copy"><span class="settings-entry-label">القفل والخصوصية</span><span class="settings-entry-hint" id="entryHint-privacy">قفل التطبيق وإخفاء الأجزاء</span></span>
+          <span class="settings-entry-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+        </button>
+        <button type="button" class="settings-entry" data-settings-page="stats">
+          <span class="settings-entry-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+          <span class="settings-entry-copy"><span class="settings-entry-label">إحصائياتك</span><span class="settings-entry-hint" id="entryHint-stats">أرقامك الإجمالية</span></span>
+          <span class="settings-entry-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+        </button>
+        <button type="button" class="settings-entry" data-settings-page="about">
+          <span class="settings-entry-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></span>
+          <span class="settings-entry-copy"><span class="settings-entry-label">حول التطبيق</span><span class="settings-entry-hint" id="entryHint-about">الإصدار والتحديثات</span></span>
+          <span class="settings-entry-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+        </button>
+      </nav>
+    </div>
+    <div class="settings-page" data-settings-page="appearance" hidden>
+<div class="settings-section-title">المظهر</div>
     <div class="modal-section" style="padding-top:8px">
       <div class="theme-options" id="themeOptions">
         <button type="button" class="theme-option selected" data-theme="auto" aria-pressed="true">
@@ -543,18 +602,39 @@
         </button>
       </div>
     </div>
-    <button type="button" class="settings-row" id="installRow">
-      <span class="settings-row-left">
-        <span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v11m-4-4 4 4 4-4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span>
-        <span><span class="settings-row-label">تثبيت التطبيق</span><span class="field-hint" id="installRowHint"></span></span>
-      </span>
-    </button>
-    <details id="settingsBackup" class="settings-backup">
-      <summary>
-        <span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
-        <span class="backup-summary-copy"><span class="settings-row-label">النسخ الاحتياطي والبيانات</span><span class="field-hint">تصدير واستيراد البيانات واسترجاع النسخ</span></span>
-        <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
-      </summary>
+<div class="settings-section-title">الأصوات والاهتزاز</div>
+    <div class="settings-row" id="soundToggleRow">
+      <div class="settings-row-left">
+        <div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9h4l5-4v14l-5-4H3zm13 0a4 4 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/></svg></div>
+        <span class="settings-row-label">أصوات الإكمال</span>
+      </div>
+      <button type="button" class="reminder-toggle on" id="soundToggle" role="switch" aria-checked="true" aria-label="أصوات الإكمال"></button>
+    </div>
+    <div class="settings-row" id="hapticToggleRow">
+      <div class="settings-row-left">
+        <div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 7v10m16-10v10m-9 1h2"/></svg></div>
+        <div><span class="settings-row-label">الاهتزاز</span><div class="field-hint" id="hapticHint" style="display:none">لا يدعم iPhone الاهتزاز من المتصفح.</div></div>
+      </div>
+      <button type="button" class="reminder-toggle on" id="hapticToggle" role="switch" aria-checked="true" aria-label="الاهتزاز"></button>
+    </div>
+    </div>
+    <div class="settings-page" data-settings-page="reminders" hidden>
+    <div class="settings-row" id="riskToggleRow">
+      <div class="settings-row-left">
+        <div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/></svg></div>
+        <div><span class="settings-row-label">تنبيه السلسلة المعرّضة للضياع</span><div class="field-hint">إذا لم تسجّل اليوم عادةً لها سلسلة من 3 أيام أو أكثر، يظهر تنبيه عند فتح التطبيق بعد الساعة 5 مساءً. ويصلك إشعار الساعة 8:30 مساءً إذا كان التطبيق يعمل أو كان مثبّتاً وإشعاراته مفعّلة.</div></div>
+      </div>
+      <button type="button" class="reminder-toggle on" id="riskToggle" role="switch" aria-checked="true" aria-label="تنبيه السلسلة"></button>
+    </div>
+<div class="settings-section-title">التذكيرات الخلفية</div>
+    <p class="field-hint">على الآيفون، افتح التطبيق من أيقونته في الشاشة الرئيسية واسمح بالإشعارات. تذكيرات «كل عدة أيام» و«أيام الشهر» تعمل فقط والتطبيق مفتوح.</p>
+    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 17h14c-2-2-2-4-2-7a5 5 0 0 0-10 0c0 3 0 5-2 7zm5 3a2 2 0 0 0 4 0"/></svg></div><span class="settings-row-label">الحالة</span></div><span class="settings-row-value" id="pushState">—</span></div>
+    <button type="button" class="settings-row" id="pushEnableRow"><span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></span><span class="settings-row-label">تفعيل التذكيرات</span></span><span class="settings-row-arrow" aria-hidden="true">›</span></button>
+    <button type="button" class="settings-row" id="pushTestRow"><span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8 5 12 7-12 7z"/></svg></span><span class="settings-row-label">إرسال تنبيه تجريبي</span></span><span class="settings-row-arrow" aria-hidden="true">›</span></button>
+    <button type="button" class="settings-row" id="pushDisableRow"><span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></span><span class="settings-row-label">إيقاف التذكيرات الخلفية</span></span><span class="settings-row-arrow" aria-hidden="true">›</span></button>
+    </div>
+    <div class="settings-page" data-settings-page="data" hidden>
+      <div id="settingsBackup" class="settings-backup-page">
     <button type="button" class="settings-row local-data-action" id="exportRow">
       <span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M13 4h7v7m0-7-9 9"/></svg></span><span class="settings-row-label">تصدير JSON</span></span>
       <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
@@ -578,54 +658,12 @@
     <input type="file" id="importFile" accept=".json,application/json" style="display:none">
     <input type="file" id="importLoopFile" accept=".json,.csv" multiple style="display:none">
     <div class="settings-row" id="backupWarn" style="display:none"><div class="field-hint" style="color:var(--orange);font-weight:600;"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 2 20h20L12 3zm0 6v5m0 3h.01"/></svg> لا توجد نسخة خارج هذا الجهاز. ستفقد بيانات عاداتك إذا فقدت الهاتف أو حُذفت بيانات المتصفح.</div></div>
+      </div>
+    </div>
+    <div class="settings-page" data-settings-page="sync" hidden>
     <div class="settings-row" id="syncEnableRow" role="button" tabindex="0" style="display:none;cursor:pointer"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 18H6a4 4 0 0 1-.4-8 6.5 6.5 0 0 1 12.4-1 4.5 4.5 0 1 1 1 9h-2M12 21v-9m-3 3 3-3 3 3"/></svg></div><div><span class="settings-row-label">تفعيل النسخ السحابي</span><div class="field-hint">مفتاح جديد ونسخة أولى بخطوة واحدة</div></div></div></div>
     <p class="field-hint isolate-note">عاداتي برو: عاين البيانات قبل نقلها أو استبدالها.</p>
       <div id="backupReviewControls"></div>
-    </details>
-    <div class="settings-section-title">الأصوات والاهتزاز</div>
-    <div class="settings-row" id="soundToggleRow">
-      <div class="settings-row-left">
-        <div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9h4l5-4v14l-5-4H3zm13 0a4 4 0 0 1 0 6m3-8a7 7 0 0 1 0 10"/></svg></div>
-        <span class="settings-row-label">أصوات الإكمال</span>
-      </div>
-      <button type="button" class="reminder-toggle on" id="soundToggle" role="switch" aria-checked="true" aria-label="أصوات الإكمال"></button>
-    </div>
-    <div class="settings-row" id="hapticToggleRow">
-      <div class="settings-row-left">
-        <div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 7v10m16-10v10m-9 1h2"/></svg></div>
-        <div><span class="settings-row-label">الاهتزاز</span><div class="field-hint" id="hapticHint" style="display:none">لا يدعم iPhone الاهتزاز من المتصفح.</div></div>
-      </div>
-      <button type="button" class="reminder-toggle on" id="hapticToggle" role="switch" aria-checked="true" aria-label="الاهتزاز"></button>
-    </div>
-    <div class="settings-row" id="riskToggleRow">
-      <div class="settings-row-left">
-        <div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/></svg></div>
-        <div><span class="settings-row-label">تنبيه السلسلة المعرّضة للضياع</span><div class="field-hint">إذا لم تسجّل اليوم عادةً لها سلسلة من 3 أيام أو أكثر، يظهر تنبيه عند فتح التطبيق بعد الساعة 5 مساءً. ويصلك إشعار الساعة 8:30 مساءً إذا كان التطبيق يعمل أو كان مثبّتاً وإشعاراته مفعّلة.</div></div>
-      </div>
-      <button type="button" class="reminder-toggle on" id="riskToggle" role="switch" aria-checked="true" aria-label="تنبيه السلسلة"></button>
-    </div>
-    <button type="button" class="settings-row" id="lockRow" aria-haspopup="dialog">
-      <span class="settings-row-left">
-        <span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></span>
-        <span><span class="settings-row-label">قفل بالرقم السري</span><span class="field-hint" id="lockRowHint"></span></span>
-      </span>
-      <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
-    </button>
-    <details class="modal-advanced settings-advanced" id="settingsAdvanced">
-    <summary>متقدم</summary>
-    <button type="button" class="settings-row" id="packsRow">
-      <span class="settings-row-left">
-        <span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7zm0 0 9 4 9-4m-9 4v10M7.5 5l9 4"/></svg></span>
-        <span><span class="settings-row-label">حزم عادات جاهزة</span><span class="field-hint">صباح، دراسة، صحة</span></span>
-      </span>
-      <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
-    </button>
-    <div class="settings-section-title">التذكيرات الخلفية</div>
-    <p class="field-hint">على الآيفون، افتح التطبيق من أيقونته في الشاشة الرئيسية واسمح بالإشعارات. تذكيرات «كل عدة أيام» و«أيام الشهر» تعمل فقط والتطبيق مفتوح.</p>
-    <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 17h14c-2-2-2-4-2-7a5 5 0 0 0-10 0c0 3 0 5-2 7zm5 3a2 2 0 0 0 4 0"/></svg></div><span class="settings-row-label">الحالة</span></div><span class="settings-row-value" id="pushState">—</span></div>
-    <button type="button" class="settings-row" id="pushEnableRow"><span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></span><span class="settings-row-label">تفعيل التذكيرات</span></span><span class="settings-row-arrow" aria-hidden="true">›</span></button>
-    <button type="button" class="settings-row" id="pushTestRow"><span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8 5 12 7-12 7z"/></svg></span><span class="settings-row-label">إرسال تنبيه تجريبي</span></span><span class="settings-row-arrow" aria-hidden="true">›</span></button>
-    <button type="button" class="settings-row" id="pushDisableRow"><span class="settings-row-left"><span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></span><span class="settings-row-label">إيقاف التذكيرات الخلفية</span></span><span class="settings-row-arrow" aria-hidden="true">›</span></button>
     <div hidden>
     <div class="settings-section-title">المزامنة والنسخ السحابي</div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="8" cy="9" r="4"/><path d="m11 12 9 9m-3-3 3-3m-6 0 2-2"/></svg></div><span class="settings-row-label">مفتاح المزامنة</span></div></div>
@@ -643,15 +681,37 @@
     <div class="settings-row" id="syncRestoreRow"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v16m-6-6 6 6 6-6"/></svg></div><span class="settings-row-label">استعادة من السحابة</span></div><span class="settings-row-arrow">›</span></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></div><span class="settings-row-label">آخر نسخ</span></div><span class="settings-row-value" id="syncLast">—</span></div>
     </div>
-    <div class="settings-section-title">إحصائيات</div>
+    </div>
+    <div class="settings-page" data-settings-page="packs" hidden>
+    <button type="button" class="settings-row" id="packsRow">
+      <span class="settings-row-left">
+        <span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7zm0 0 9 4 9-4m-9 4v10M7.5 5l9 4"/></svg></span>
+        <span><span class="settings-row-label">حزم عادات جاهزة</span><span class="field-hint">صباح، دراسة، صحة</span></span>
+      </span>
+      <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+    </button>
+    </div>
+    <div class="settings-page" data-settings-page="privacy" hidden>
+    <button type="button" class="settings-row" id="lockRow" aria-haspopup="dialog">
+      <span class="settings-row-left">
+        <span class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></span>
+        <span><span class="settings-row-label">قفل بالرقم السري</span><span class="field-hint" id="lockRowHint"></span></span>
+      </span>
+      <span class="settings-row-arrow explicit-rtl-chevron" aria-hidden="true">‹</span>
+    </button>
+<div class="settings-section-title">إخفاء أجزاء</div>
+    <div id="hideList"></div>
+    </div>
+    <div class="settings-page" data-settings-page="stats" hidden>
+<div class="settings-section-title">إحصائيات</div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></div><span class="settings-row-label">عدد العادات</span></div><span class="settings-row-value" id="statHabitsCount">0</span></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22c-4 0-7-3-7-7 0-3 1-5 4-7 0 3 1 4 2 4 2-2 3-6 2-10 4 3 6 7 6 12 0 5-3 8-7 8Z"/></svg></div><span class="settings-row-label">إجمالي الإكمالات</span></div><span class="settings-row-value" id="statTotalCompletions">0</span></div>
-    <div class="settings-section-title">حول</div>
+    </div>
+    <div class="settings-page" data-settings-page="about" hidden>
+<div class="settings-section-title">حول</div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/></svg></div><span class="settings-row-label">عاداتي برو</span></div><span class="settings-row-value" id="aboutBuild" dir="ltr"></span></div>
     <div class="settings-row"><div class="settings-row-left"><div class="settings-icon" aria-hidden="true"><svg class="vi-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></div><span class="settings-row-label">يعمل بدون إنترنت</span></div><span class="settings-row-value" id="offlineState">…</span></div>
-    <div class="settings-section-title">إخفاء أجزاء</div>
-    <div id="hideList"></div>
-    </details>
+    </div>
   </div>
 </div>
 
@@ -726,12 +786,12 @@
     </section>
   </div>
 </dialog>
-<script src="release-1cd9268e0af9a1a5684b-phase1.js"></script>
-<script src="release-1cd9268e0af9a1a5684b-sync-client.js"></script>
-<script src="release-1cd9268e0af9a1a5684b-app.js"></script>
-<script src="release-1cd9268e0af9a1a5684b-qr.js"></script>
-<script src="release-1cd9268e0af9a1a5684b-version.js"></script>
-<script src="release-1cd9268e0af9a1a5684b-push.js"></script>
-<script src="release-1cd9268e0af9a1a5684b-boot.js"></script>
+<script src="release-6ce0be6110c20d70ce29-phase1.js"></script>
+<script src="release-6ce0be6110c20d70ce29-sync-client.js"></script>
+<script src="release-6ce0be6110c20d70ce29-app.js"></script>
+<script src="release-6ce0be6110c20d70ce29-qr.js"></script>
+<script src="release-6ce0be6110c20d70ce29-version.js"></script>
+<script src="release-6ce0be6110c20d70ce29-push.js"></script>
+<script src="release-6ce0be6110c20d70ce29-boot.js"></script>
 </body>
 </html>
