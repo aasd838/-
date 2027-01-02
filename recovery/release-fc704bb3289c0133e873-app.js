@@ -5464,20 +5464,32 @@ const UI = {
     if (!CONNECT_OPT_IN || !this.reviewKey().open) return '';
     return `${this.connectedCounts('review')}${this.connectedReasons('review')}${State.habits.length?`<div class="connected-panel">${this.connectedButton('open-review-actions','غيّر خطوة للأسبوع القادم')}</div>`:''}`;
   },
+  // عنوان التغيير المحفوظ: التجويد بالأسابيع الفعلية لا بصيغة المفرد العامة
+  connectActionTitle(type,weeks) {
+    const titles={goal:'خفّف الهدف الكمي',mini:'اضبط المصغّرة',reminder:'عدّل التذكير',week:'جمّد أسبوعاً'};
+    if (type!=='week') return titles[type] || '';
+    const w=Number(weeks)||1;
+    return w===1?'جمّد أسبوعاً':w===2?'جمّد أسبوعين':`جمّد ${arDigits(w)} أسابيع`;
+  },
   paintConnectedReview(target) {
     const host = target || this.el('responseBody');
     const rows=Connect.actions().filter(a=>!a.reverted&&(a.type!=='week' || a.end>DateUtils.todayStr()));
     const titles={goal:'خفّف الهدف الكمي',mini:'اضبط المصغّرة',reminder:'عدّل التذكير',week:'جمّد أسبوعاً'};
+    // بعد الحفظ (أو التراجع) يرجع النموذج لحالة محايدة: لا نوع مختار، ولا حقل قيمة، ولا معاينة،
+    // والعادة المختارة تبقى كما هي حتى يجرّب المستخدم تغييراً آخر على نفس العادة
+    const prevHabit=host.querySelector('#p4ReviewHabit')?.value;
+    const habitOptions=State.habits.map(h=>`<option value="${escapeAttr(h.id)}"${h.id===prevHabit?' selected':''}>${escapeHtml(h.name)}</option>`).join('');
     host.innerHTML=`<div class="connected-panel p4-review-fields">
-      <label>العادة<select id="p4ReviewHabit" class="text-input">${State.habits.map(h=>`<option value="${escapeAttr(h.id)}">${escapeHtml(h.name)}</option>`).join('')}</select></label>
-      <label>التغيير<select id="p4ReviewType" class="text-input" data-p4-change="change-type">${Object.entries(titles).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>
-      <label id="p4ValueLabel">الهدف الجديد<input id="p4ReviewValue" class="text-input" type="number" min="0" step="any" inputmode="decimal"></label>
-      ${this.connectedButton('preview-review','معاينة الأثر قبل الحفظ')}<div id="p4Preview" role="status"></div>
-    </div>${rows.map(a=>`<div class="connected-panel">${escapeHtml(Habits.getById(a.habit)?.name || 'عادة غير معروضة')}: ${titles[a.type]} ${this.connectedButton('undo-review','تراجع عن التغيير',`data-review-id="${escapeAttr(a.id)}"`)}</div>`).join('')}`;
+      <label>العادة<select id="p4ReviewHabit" class="text-input">${habitOptions}</select></label>
+      <label>التغيير<select id="p4ReviewType" class="text-input" data-p4-change="change-type"><option value="" selected>اختر نوع التغيير</option>${Object.entries(titles).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>
+      <label id="p4ValueLabel" hidden>الهدف الجديد<input id="p4ReviewValue" class="text-input" type="number" min="0" step="any" inputmode="decimal"></label>
+      ${this.connectedButton('preview-review','معاينة الأثر قبل الحفظ','disabled')}<div id="p4Preview" role="status"></div>
+    </div>${rows.map(a=>`<div class="connected-panel">${escapeHtml(Habits.getById(a.habit)?.name || 'عادة غير معروضة')}: ${this.connectActionTitle(a.type,a.weeks)} ${this.connectedButton('undo-review','تراجع عن التغيير',`data-review-id="${escapeAttr(a.id)}"`)}</div>`).join('')}`;
     this._p4Preview=null;
   },
   focusReviewPreview() {
-    this.el('responseBody').querySelector('[data-p4="preview-review"]')?.focus();
+    const b=this.el('responseBody').querySelector('[data-p4="preview-review"]');
+    (b && !b.disabled ? b : this.el('p4ReviewType'))?.focus();
   },
   formatConnectedPreview(p) {
     const h=Habits.getById(p.habit), v=x=>escapeHtml(String(x || 'بدون'));
@@ -5503,6 +5515,10 @@ const UI = {
       case 'change-type': {
         const t=this.el('p4ReviewType')?.value, v=this.el('p4ReviewValue'), l=this.el('p4ValueLabel');
         if (!v) return;
+        const pv0=this.el('p4Preview'), pbtn=this.el('responseBody').querySelector('[data-p4="preview-review"]');
+        this._p4Preview=null; if(pv0) pv0.textContent='';
+        if (!t) { if(l) l.hidden=true; v.value=''; v.type='number'; if(pbtn) pbtn.disabled=true; return; }
+        if (pbtn) pbtn.disabled=false;
         if (l) l.hidden=false;
         if (t==='reminder') { v.type='time'; v.removeAttribute('min'); v.removeAttribute('max'); v.removeAttribute('step'); v.removeAttribute('inputmode'); if(l&&l.firstChild) l.firstChild.textContent='وقت التذكير'; }
         else if (t==='week') { v.type='number'; v.min='1'; v.max='8'; v.step='1'; v.setAttribute('inputmode','numeric'); if(l&&l.firstChild) l.firstChild.textContent='عدد الأسابيع (١–٨)'; }
@@ -5512,7 +5528,8 @@ const UI = {
         return;
       }
       case 'preview-review': {
-        const h=Habits.getById(this.el('p4ReviewHabit').value), t=this.el('p4ReviewType').value;
+        const t0=this.el('p4ReviewType')?.value; if (!t0) return;
+        const h=Habits.getById(this.el('p4ReviewHabit').value), t=t0;
         const p=Connect.preview(h,t,this.el('p4ReviewValue').value);
         this._p4Preview=p;this.el('p4Preview').innerHTML=p?this.formatConnectedPreview(p):'<p>هذا التغيير غير صالح لهذه العادة. راجع القيمة أو اختر عادة مناسبة.</p>';return;
       }

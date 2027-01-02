@@ -713,6 +713,8 @@ body:has(.modal-overlay.active) #phase1Suggestion { visibility: hidden; }
 .stack-strip ol { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 4px 12px; padding-inline-start: 16px; }
 .p4-review-fields label:not([hidden]) { display: grid; gap: 4px; }
 .p4-review-fields #p4Preview .chip { margin-inline-end: 5px; }
+/* زر المعاينة معطّل حتى يُختار نوع التغيير، ويجب أن يبدو معطّلاً */
+.p4-review-fields .plan-chip:disabled { opacity: .45; cursor: default; }
 #otherView > .insights-container > .connected-counts { padding: 0 12px; }
 
 /* The four achievement tracks are only rendered by the Phase 5 synthetic preview. */
