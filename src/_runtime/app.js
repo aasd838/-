@@ -886,9 +886,14 @@ const Connect = {
       const prev=Habits.reminderTimes(h);before=prev.join('، ');value=String(value || '');
       if (h.hType==='window' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) || value===prev[0] || prev.slice(1).includes(value)) return null;
       next=[value,...prev.slice(1)].sort();
-    } else {before='حسب الجدول العادي';value='راحة لمدة 7 أيام';}
+    } else {
+      const weeks=Number(value);
+      if (!Number.isInteger(weeks) || weeks<1 || weeks>8) return null;
+      before='حسب الجدول العادي';value=weeks;
+      var label=`راحة لمدة ${weeks===1?'أسبوع':weeks===2?'أسبوعين':`${weeks} أسابيع`}`;
+    }
     const start=type==='goal'||type==='week'?tomorrow:today;
-    return {type,habit:h.id,before,value,start,...(next?{next}:{}),...(type==='week'?{end:Flex.shift(start,6)}:{})};
+    return {type,habit:h.id,before,value,start,...(next?{next}:{}),...(type==='week'?{end:Flex.shift(start,value*7-1),weeks:value,label}:{})};
   },
   commit(p,now=new Date()) {
     if (!p || !UI.reviewKey().open) return false;
@@ -4981,9 +4986,13 @@ const UI = {
     if (!input) return;
     const label = this.el('p4ValueLabel');
     if (!label) return;
-    let face = label.querySelector('.review-time-face');
-    if (input.type !== 'time') { if (face) face.textContent = ''; return; }
-    if (!face) {
+    const existing = input.closest('.review-time');
+    if (input.type !== 'time') {
+      if (existing && existing.parentNode) { existing.parentNode.insertBefore(input, existing); existing.remove(); }
+      return;
+    }
+    let face = existing && existing.querySelector('.review-time-face');
+    if (!existing) {
       const wrap = document.createElement('span');
       wrap.className = 'review-time';
       input.parentNode.insertBefore(wrap, input);
@@ -5254,8 +5263,9 @@ const UI = {
   },
   formatConnectedPreview(p) {
     const h=Habits.getById(p.habit), v=x=>escapeHtml(String(x || 'بدون'));
-    const timing=p.end?`<bdi>${p.start} – ${p.end}</bdi>`:p.start===DateUtils.todayStr()?'من اليوم':`من <bdi>${p.start}</bdi>`;
-    return `<p><b>${escapeHtml(h.name)} فقط</b></p><p>قبل: ${v(p.before)}<br>بعد: ${v(p.next?p.next.join('، '):p.value)}</p><p>${timing} • السجل السابق لا يتغيّر.</p>${this.connectedButton('commit-review','احفظ هذا التغيير')}${this.connectedButton('cancel-review','ألغ المعاينة')}`;
+    const arDay=iso=>String(DateUtils.formatArabic(DateUtils.parse(iso))).replace(/^[^،]*،\s*/, '');
+    const timing=p.end?`<bdi>${arDay(p.start)} – ${arDay(p.end)}</bdi>`:p.start===DateUtils.todayStr()?'من اليوم':`من <bdi>${arDay(p.start)}</bdi>`;
+    return `<p><b>${escapeHtml(h.name)} فقط</b></p><p>قبل: ${v(p.before)}<br>بعد: ${v(p.label || (p.next?p.next.join('، '):p.value))}</p><p>${timing} • السجل السابق لا يتغيّر.</p>${this.connectedButton('commit-review','احفظ هذا التغيير')}${this.connectedButton('cancel-review','ألغ المعاينة')}`;
   },
   onConnected(btn) {
     const action=btn.dataset.p4 || btn.dataset.p4Change;
@@ -5275,10 +5285,12 @@ const UI = {
       case 'change-type': {
         const t=this.el('p4ReviewType')?.value, v=this.el('p4ReviewValue'), l=this.el('p4ValueLabel');
         if (!v) return;
-        if (t==='reminder') { v.type='time'; v.removeAttribute('min'); v.removeAttribute('step'); v.removeAttribute('inputmode'); if(l&&l.firstChild) l.firstChild.textContent='وقت التذكير'; }
-        else if (t==='week') { v.type='number'; v.min='1'; v.max='8'; v.step='1'; v.setAttribute('inputmode','numeric'); if(l&&l.firstChild) l.firstChild.textContent='عدد الأسابيع'; }
-        else { v.type='number'; v.min='0'; v.step='any'; v.setAttribute('inputmode','decimal'); if(l&&l.firstChild) l.firstChild.textContent=t==='goal'?'الهدف الجديد':t==='mini'?'المصغّرة الجديدة':'القيمة'; }
-        v.value=''; v.focus();
+        if (l) l.hidden=false;
+        if (t==='reminder') { v.type='time'; v.removeAttribute('min'); v.removeAttribute('max'); v.removeAttribute('step'); v.removeAttribute('inputmode'); if(l&&l.firstChild) l.firstChild.textContent='وقت التذكير'; }
+        else if (t==='week') { v.type='number'; v.min='1'; v.max='8'; v.step='1'; v.setAttribute('inputmode','numeric'); if(l&&l.firstChild) l.firstChild.textContent='عدد الأسابيع (١–٨)'; }
+        else { v.type='number'; v.min='0'; v.removeAttribute('max'); v.step='any'; v.setAttribute('inputmode','decimal'); if(l&&l.firstChild) l.firstChild.textContent=t==='goal'?'الهدف الجديد':t==='mini'?'المصغّرة الجديدة':'القيمة'; }
+        v.value=''; UI.paintReviewTimeFace(v); this._p4Preview=null; const pv=this.el('p4Preview'); if(pv) pv.textContent='';
+        v.focus();
         return;
       }
       case 'preview-review': {
@@ -7624,7 +7636,6 @@ const Events = {
     });
     this.on('click','#riskToggle',()=>{if(setting('riskAlert',!Settings.data.riskAlert))Notifications.syncRisk();});
     if (CONNECT_OPT_IN) {
-      this.on('change','#p4ReviewType',function(){const input=UI.el('p4ReviewValue'),label=UI.el('p4ValueLabel');label.hidden=this.value==='week';label.firstChild.textContent=({goal:'الهدف الجديد',mini:'نص النسخة المصغّرة',reminder:'وقت أول تذكير',week:'المدة'})[this.value];input.type=({goal:'number',mini:'text',reminder:'time',week:'text'})[this.value];input.value='';UI.paintReviewTimeFace(input);UI._p4Preview=null;UI.el('p4Preview').textContent='';});
       this.on('change','#p4ReviewHabit',()=>{UI._p4Preview=null;UI.el('p4Preview').textContent='';});
       this.on('input','#p4ReviewValue',()=>{UI._p4Preview=null;UI.el('p4Preview').textContent='';UI.paintReviewTimeFace(UI.el('p4ReviewValue'));});
     }
