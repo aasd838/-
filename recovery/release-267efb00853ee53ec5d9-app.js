@@ -7024,6 +7024,22 @@ const UI = {
     const w = this.el('dscInstallWrap'); if (w) w.hidden = Install.standalone();
     const instLine = this.el('dscInstall')?.closest('.dsc-line'); if (instLine) instLine.hidden = !Install.standalone();
     set('entryHint-data', !last ? 'لا توجد نسخة خارج الجهاز' : (stale ? 'آخر نسخة ' + ago + ' — قديمة' : 'آخر نسخة ' + ago));
+    // الصندوق: سطر الوجهات + التحذير من الحالة الحقيقية، وكل الأرقام من التخزين
+    const banner = this.el('backupWarn'); if (banner) banner.hidden = !!(last || syncOn);
+    set('destDevice', State.habits.length ? uiCount(State.habits.length,'habit',true) : 'ما في عادات بعد');
+    set('destFile', last ? 'آخر تصدير ' + ago : 'ما في تصدير');
+    set('destCloud', syncOn ? 'مفتاح مربوط' : 'غير مربوطة');
+    const dot = (id, ok) => { const el = this.el(id); if (el) el.classList.toggle('on', !!ok); };
+    dot('destDotDevice', State.habits.length); dot('destDotFile', !!last); dot('destDotCloud', syncOn);
+    let local = null;
+    try { const raw = localStorage.getItem(BACKUP_KEY); if (raw) local = (JSON.parse(raw).habits || []).length; } catch (_) {}
+    set('restoreLocalHint', local === null ? 'ما في نسخة محفوظة' : local + ' عادة');
+    const cloudBtn = this.el('releaseCloudRead'), slot = this.el('cloudRestoreSlot');
+    if (cloudBtn && slot) {
+      if (cloudBtn.textContent !== 'استعادة من السحابة') cloudBtn.textContent = 'استعادة من السحابة';
+      cloudBtn.classList.add('sunduq-cloud-row');
+      if (cloudBtn.parentElement !== slot) slot.appendChild(cloudBtn);
+    }
     set('entryHint-sync', syncOn ? 'مفعّلة' : 'مغلقة');
     set('entryHint-privacy', Lock.enabled() ? 'القفل مفعّل' : 'القفل مغلق');
     set('entryHint-stats', State.habits.length + ' عادة · ' + Habits.totalCompletions().total + ' إنجاز');
@@ -9895,6 +9911,7 @@ const Events = {
     this.on('click', '.settings-entry', (e) => { const b = e.target.closest('.settings-entry'); if (b) UI.openSettingsPage(b.dataset.settingsPage); });
     this.on('click', '#settingsBack', () => UI.closeSettingsPage());
     this.on('click', '#dscBackupBtn', () => UI.el('exportRow')?.click());
+    this.on('click', '#sunduqExport', () => UI.el('exportRow')?.click());
     this.on('click', '#exportRow', () => {
       if(!Garden.allowData())return;
       if (Storage._locked) {UI.toast('بياناتك على هذا الجهاز من إصدار أحدث، فلا يمكن تصديرها من هنا. صدّرها من لوحة الاسترجاع في أعلى الشاشة، أو حدّث التطبيق. لم نغيّر بياناتك.','error');return;}

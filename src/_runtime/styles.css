@@ -2343,3 +2343,19 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .dsc-install-line { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--vi-warm-line); border-radius: 12px; background: var(--vi-warm-soft); color: var(--vi-warm-ink); font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.4; text-align: start; cursor: pointer; }
 .dsc-install-text { flex: 1 1 auto; min-width: 0; }
 .dsc-install-arrow { color: inherit; opacity: .8; }
+
+/* ---------- الصندوق: تحذير + وجهات + مجموعات ---------- */
+.sunduq-banner { margin: 12px 12px 0; padding: 11px 13px; border: 1px solid var(--vi-warm-line); border-radius: 14px; background: var(--vi-warm-soft); color: var(--vi-warm-ink); display: grid; gap: 8px; }
+.sunduq-banner[hidden] { display: none; }
+.sunduq-banner-text { font-size: 13px; font-weight: 600; line-height: 1.5; }
+.sunduq-banner-btn { min-height: 36px; border-radius: 11px; border: 1px solid var(--vi-warm-line); background: var(--vi-sheet); color: var(--vi-warm-ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.dest-card { margin: 12px 12px 0; padding: 12px 13px; border: 1px solid var(--vi-line); border-radius: 14px; background: var(--vi-sheet); display: grid; gap: 7px; }
+.dest-title { font-size: 12px; font-weight: 600; color: var(--vi-muted); }
+.dest-row { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.dest-label { color: var(--vi-ink); font-weight: 600; }
+.dest-val { margin-inline-start: auto; color: var(--vi-muted); }
+.dest-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--vi-warm-ink); opacity: .35; }
+.dest-dot.on { background: var(--vi-primary); opacity: 1; }
+.sunduq-foot { margin: 10px 16px 4px; font-size: 12px; line-height: 1.6; color: var(--vi-muted); }
+.sunduq-slot .chip::after { content: '‹'; color: var(--vi-muted); margin-inline-start: 8px; }
+.sunduq-slot .chip { margin: 0; width: 100%; justify-content: space-between; min-height: 52px; padding: 12px 20px; border: 0; border-block-start: 1px solid var(--hairline); border-radius: 0; background: none; color: var(--vi-ink); font-size: var(--fs-md); font-weight: 600; text-align: start; }

@@ -748,12 +748,12 @@ body:has(.modal-overlay.active) #phase1Suggestion { visibility: hidden; }
 #settingsOverlay [hidden] { display:none !important; }
 
 /* Habits Pro: local RTL presentation layer. */
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-65a57262e03db180a6b2-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-65a57262e03db180a6b2-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
-@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-65a57262e03db180a6b2-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-267efb00853ee53ec5d9-plex-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-267efb00853ee53ec5d9-plex-arabic-600.woff2') format('woff2');font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:'IBM Plex Sans Arabic';src:url('./release-267efb00853ee53ec5d9-plex-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap}
 /* عنوان «ورق» أميري ويُشحن مع التطبيق، فيُرسم على كل هاتف بدل الاعتماد على خط النظام */
-@font-face{font-family:'Amiri';src:url('./release-65a57262e03db180a6b2-amiri-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
-@font-face{font-family:'Amiri';src:url('./release-65a57262e03db180a6b2-amiri-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Amiri';src:url('./release-267efb00853ee53ec5d9-amiri-arabic-400.woff2') format('woff2');font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Amiri';src:url('./release-267efb00853ee53ec5d9-amiri-arabic-700.woff2') format('woff2');font-style:normal;font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FEFF}
 :root{
   --font:'IBM Plex Sans Arabic',system-ui,sans-serif;
   --ui-paper:#f3f5fa;--ui-ink:#14233e;--ui-muted:#405370;--ui-line:#dce3ee;
@@ -2343,3 +2343,19 @@ body[data-ui-view="insights"] .header-top > .ui-section-heading {
 .dsc-install-line { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--vi-warm-line); border-radius: 12px; background: var(--vi-warm-soft); color: var(--vi-warm-ink); font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.4; text-align: start; cursor: pointer; }
 .dsc-install-text { flex: 1 1 auto; min-width: 0; }
 .dsc-install-arrow { color: inherit; opacity: .8; }
+
+/* ---------- الصندوق: تحذير + وجهات + مجموعات ---------- */
+.sunduq-banner { margin: 12px 12px 0; padding: 11px 13px; border: 1px solid var(--vi-warm-line); border-radius: 14px; background: var(--vi-warm-soft); color: var(--vi-warm-ink); display: grid; gap: 8px; }
+.sunduq-banner[hidden] { display: none; }
+.sunduq-banner-text { font-size: 13px; font-weight: 600; line-height: 1.5; }
+.sunduq-banner-btn { min-height: 36px; border-radius: 11px; border: 1px solid var(--vi-warm-line); background: var(--vi-sheet); color: var(--vi-warm-ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.dest-card { margin: 12px 12px 0; padding: 12px 13px; border: 1px solid var(--vi-line); border-radius: 14px; background: var(--vi-sheet); display: grid; gap: 7px; }
+.dest-title { font-size: 12px; font-weight: 600; color: var(--vi-muted); }
+.dest-row { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.dest-label { color: var(--vi-ink); font-weight: 600; }
+.dest-val { margin-inline-start: auto; color: var(--vi-muted); }
+.dest-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--vi-warm-ink); opacity: .35; }
+.dest-dot.on { background: var(--vi-primary); opacity: 1; }
+.sunduq-foot { margin: 10px 16px 4px; font-size: 12px; line-height: 1.6; color: var(--vi-muted); }
+.sunduq-slot .chip::after { content: '‹'; color: var(--vi-muted); margin-inline-start: 8px; }
+.sunduq-slot .chip { margin: 0; width: 100%; justify-content: space-between; min-height: 52px; padding: 12px 20px; border: 0; border-block-start: 1px solid var(--hairline); border-radius: 0; background: none; color: var(--vi-ink); font-size: var(--fs-md); font-weight: 600; text-align: start; }
