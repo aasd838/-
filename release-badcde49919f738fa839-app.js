@@ -1457,7 +1457,8 @@ const Storage = {
     reader.readAsText(file);
   },
   // يقبل ملفاً أو عدة ملفات (Habits.csv مع Checkmarks.csv يعطيان النوع والتكرار والأرقام والتاريخ)
-  importLoopDB(files, cb) {
+  // يحلّل ملفات Loop ويحسب النتيجة بدون أي كتابة: يستخدمه «الميزان» قبل الحفظ
+  parseLoopDB(files, cb) {
     files = Array.from(files);
     const read = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res({ name: f.name, text: String(r.result) }); r.onerror = rej; r.readAsText(f); });
     Promise.all(files.map(read)).then(list => {
@@ -1480,22 +1481,31 @@ const Storage = {
         const fresh = mapped.filter(m => { const k = this._nameKey(m.name); if (seen.has(k)) return false; seen.add(k); return true; });
         const skipped = mapped.length - fresh.length;
         if (!fresh.length) { cb(false, 0, 'dup'); return; }
-        if (STABILIZE_OPT_IN) {
-          // Use the same complete backup and transaction as local JSON restore.
-          // Validation and duplicate handling above do not touch the restore point.
-          try {
-            const before=ReleaseData.snapshot(), next=structuredClone(before);
-            next.core.habits=this.dedupeIds(next.core.habits.concat(fresh.map(m => this.normalizeHabit(m))));
-            ReleaseData.apply(before,next);
-          } catch (_) { cb(false,0,'loop-backup'); return; }
-        } else {
-          try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch (e) {}
-          State.habits = this.dedupeIds(State.habits.concat(fresh.map(m => Storage.normalizeHabit(m))));
-          Storage.saveNow();
-        }
-        cb(true, fresh.length, skipped, loopDropped ? `dropped:${loopDropped}` : undefined);
+        cb(true, fresh.length, skipped, loopDropped || 0, fresh, list.map(f => f.name));
+        return;
       } catch (err) { cb(false, 0, 'bad'); }
     }).catch(() => cb(false, 0));
+  },
+  // الكتابة بعد موافقة «الميزان»: نفس النسخة الكاملة والمعاملة المستخدمة في استرجاع JSON
+  importLoopFresh(fresh, cb) {
+    try {
+      if (STABILIZE_OPT_IN) {
+        const before=ReleaseData.snapshot(), next=structuredClone(before);
+        next.core.habits=this.dedupeIds(next.core.habits.concat(fresh.map(m => this.normalizeHabit(m))));
+        ReleaseData.apply(before,next);
+      } else {
+        try { const prev = localStorage.getItem(STORAGE_KEY); if (prev !== null) localStorage.setItem(BACKUP_KEY, prev); } catch (e) {}
+        State.habits = this.dedupeIds(State.habits.concat(fresh.map(m => Storage.normalizeHabit(m))));
+        Storage.saveNow();
+      }
+      cb(true, fresh.length);
+    } catch (_) { cb(false, 0, 'loop-backup'); }
+  },
+  importLoopDB(files, cb) {
+    this.parseLoopDB(files, (ok, count, skipped, dropped, fresh) => {
+      if (!ok) { cb(ok, count, skipped); return; }
+      this.importLoopFresh(fresh, (done, n, err) => cb(done, n, err || (skipped || undefined)));
+    });
   },
   _nameKey(name) { return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); },
   // شكل تصدير التطبيق: كائن فيه habits[] كل عادة لها schedule وcompletions، مع exportedAt أو version
@@ -3612,6 +3622,51 @@ const ReleaseData = {
     }catch(e){if(e.message==='garden-data'){Garden.reportDataBlock();return;}this.message(e.message==='empty-cloud'?'لا توجد نسخة محفوظة لهذا المفتاح.':window.HabitsReleaseSync.message(e.message));}});
   },
   message(t) {UI.toast(t,'error');},
+  // «الميزان» لمسار Loop: نفس الجدول والزرين، والأرقام محسوبة قبل أي كتابة
+  previewLoop(fresh, skipped, dropped, sourceLabel) {
+    if (!this.dialog) return;
+    const before = this.snapshot();
+    const next = structuredClone(before);
+    next.core.habits = Storage.dedupeIds(next.core.habits.concat(fresh.map(m => Storage.normalizeHabit(m))));
+    const cur = RELEASE_STAGE ? this.stageCounts(before) : this.summary(before);
+    const aft = RELEASE_STAGE ? this.stageCounts(next) : this.summary(next);
+    const rows = [
+      ['عادات', cur.habits, aft.habits],
+      ['تواريخ تسجيل', cur.days, aft.days],
+      ['عادات موجودة مسبقاً بتتخطى', '—', String(skipped || 0)],
+      ['صفوف ما اتعرفش', '—', String(dropped || 0)]
+    ];
+    this.staged = {mode:'loop', before, candidate:next, conflicts:[], fresh, skipped, dropped, loop:true};
+    const table = rows.map(([label, a, b]) => `<tr><th scope="row">${label}</th><td class="mz-now"><bdi>${a}</bdi></td><td class="mz-after"><bdi>${b}</bdi>${mzDelta(a, b)}</td></tr>`).join('');
+    this.dialog.innerHTML = `<h2 id="p6DataTitle">معاينة الاستيراد</h2>`
+      + `<p class="mz-source">من ${escapeHtml(sourceLabel || 'Loop')}</p>`
+      + `<p>الاستيراد من Loop بيضيف بس، ما بيحذف شي. بنحفظ نسخة كاملة من بياناتك الحالية قبل الإضافة.</p>`
+      + `<table class="mizan-table"><thead><tr><th scope="col">الفئة</th><th scope="col">الآن</th><th scope="col">بعد</th></tr></thead><tbody>${table}</tbody></table>`
+      + `<div class="chip-row"><button type="button" class="chip" id="p6Cancel">إلغاء، ما تغيّر شي</button><button type="button" class="chip plan-chip" id="p6Apply">حفظ بعد المعاينة</button></div>`
+      + `<p id="p6DataResult" role="status"></p>`;
+    this.dialog.querySelector('#p6Cancel').addEventListener('click', () => this.dialog.close());
+    this.dialog.querySelector('#p6Apply').addEventListener('click', () => void this.commitLoop());
+    if (!this.dialog.open) this.dialog.showModal();
+  },
+  async commitLoop() {
+    const stage = this.staged;
+    if (!stage?.loop) return;
+    const btn = this.dialog.querySelector('#p6Apply');
+    if (btn) { btn.disabled = true; btn.textContent = 'بنحفظ…'; }
+    Storage.importLoopFresh(stage.fresh, (ok, count, err) => {
+      if (ok) {
+        this.staged = null;
+        this.dialog.close();
+        Notifications.scheduleAll();
+        UI.toast(`تم استيراد ${uiCount(count, 'habit', true)} ✓` + (stage.skipped ? ` (تجاوزنا ${stage.skipped} من العادات الموجودة بالأسماء نفسها)` : ''), 'success');
+        UI.render(); UI.closeSettings();
+      } else {
+        if (btn) { btn.disabled = false; btn.textContent = 'حفظ بعد المعاينة'; }
+        const out = this.dialog.querySelector('#p6DataResult');
+        if (out) out.textContent = 'تعذّر حفظ نسخة التراجع الكاملة. ما اتغيّر شي.';
+      }
+    });
+  },
   stage(mode,incoming,peer) {
     Garden.assertData();
     const before=this.snapshot();
@@ -9955,14 +10010,14 @@ const Events = {
     });
     this.on('change', '#importLoopFile', (e) => {
       const file = e.target.files; if (!file || !file.length) return;
-      if (!confirm('سنضيف عادات الملف إلى عاداتك الحالية (لن نحذف شيئاً). سنحفظ نسخة احتياطية قبل الإضافة. متابعة؟')) { e.target.value = ''; return; }
-      Storage.importLoopDB(file, (ok, count, extra) => {
-        if (ok) { Notifications.scheduleAll(); UI.toast(`تم استيراد ${uiCount(count,'habit',true)} ✓` + (extra ? ` (تجاوزنا ${extra} من العادات الموجودة بالأسماء نفسها)` : ''), 'success'); UI.render(); UI.closeSettings(); }
-        else if (extra === 'own') { UI.toast('هذا ملف تصدير «عاداتي برو» نفسه. استخدم «استيراد JSON» لاسترجاعه', 'error'); }
+      const names = [...file].map(f => f.name).join(' + ');
+      Storage.parseLoopDB(file, (ok, count, extra, dropped, fresh) => {
+        e.target.value = '';
+        if (ok) { ReleaseData.previewLoop(fresh, extra || 0, dropped || 0, names); return; }
+        if (extra === 'own') { UI.toast('هذا ملف تصدير «عاداتي برو» نفسه. استخدم «استيراد JSON» لاسترجاعه', 'error'); }
         else if (extra === 'dup') { UI.toast('جميع عادات الملف موجودة بالأسماء نفسها. لم تُضف أي عادة.', 'info'); }
         else if (extra === 'loop-backup') { UI.toast('تعذّر حفظ نسخة تراجع كاملة. لم نضف أي عادة.', 'error'); }
         else { UI.toast('تعذّر الاستيراد — تأكد أن الملف JSON أو CSV مُصدَّر من تطبيق Loop', 'error'); }
-        e.target.value = '';
       });
     });
     const setting=(key,value)=>{
