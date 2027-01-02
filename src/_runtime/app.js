@@ -1453,7 +1453,7 @@ const Storage = {
         // لا نضيف عادة اسمها موجود عندك (أو مكرر داخل الملف)
         // Loop files can carry a numeric reading too: the same check runs here so
         // an invalid amount never reaches storage through this path either.
-        const loopDropped = this.dropBadReadings(mapped);
+        const loopDropped = ReleaseData.dropBadReadings(mapped);
         const seen = new Set(State.habits.map(h => this._nameKey(h.name)));
         const fresh = mapped.filter(m => { const k = this._nameKey(m.name); if (seen.has(k)) return false; seen.add(k); return true; });
         const skipped = mapped.length - fresh.length;
