@@ -103,6 +103,34 @@ async function run(engine,label){
   // الإنهاء بعد النهاردة يعني النهاردة لسه راحة، والفترة القادمة «قادمة»
   ok('H2 today stays a rest day, the edit link is gone, the future one reads «قادمة»',states.length===2&&states[0].state==='شغالة'&&states[0].edit===false&&states.some(s=>s.state==='قادمة'),JSON.stringify(states));
 
+  // K. المانع ١: البداية السارية في الصف تطابق بطاقة الحالة
+  const past = {id:'p9',kind:'vacation',start:day(-10),effective:day(0),end:day(2),scope:'all',habits:[]};
+  await p.evaluate(({FLEX,past})=>{const f=JSON.parse(localStorage.getItem(FLEX));f.periods.push(past);localStorage.setItem(FLEX,JSON.stringify(f));},{FLEX,past});
+  await p.evaluate(()=>{HabitsApp.UI.render();HabitsApp.UI.paintFlexVacation();});await p.waitForTimeout(400);
+  const clamped=await p.evaluate(()=>{
+    const row=document.querySelector('[data-period-row="p9"] .flex-period-dates')?.textContent.replace(/\s+/g,' ').trim();
+    const p9=JSON.parse(localStorage.getItem('habitsProductionV2.flex')).periods.find(x=>x.id==='p9');
+    const U=window.HabitsApp.UI;
+    return {row,start:p9.start,effective:p9.effective,end:p9.end,day:U.flexPeriodDay(p9),total:U.flexPeriodTotal(p9)};
+  });
+  ok('K1 the row shows the effective start, so row and status agree',clamped.row.startsWith('٢ –'),JSON.stringify(clamped));
+  ok('K2 the clamped period is day one of three, though it was saved ten days back',clamped.start!==clamped.effective&&clamped.day===1&&clamped.total===3,JSON.stringify(clamped));
+
+  // L. المانع ٢: بعد الإنهاء الطول على النهاية الفعلية، ولا زر إنهاء
+  const endedCard=await p.evaluate(()=>{
+    const id=JSON.parse(localStorage.getItem('habitsProductionV2.flex')).periods.find(x=>x.id==='p9').id;
+    window.HabitsApp.Flex.endVacation(id);
+    window.HabitsApp.UI.render();window.HabitsApp.UI.paintFlexVacation();
+    const st=window.HabitsApp.UI.flexActivePeriod();
+    return {total:st?window.HabitsApp.UI.flexPeriodTotal(st):null,day:st?window.HabitsApp.UI.flexPeriodDay(st):null,
+      meta:(document.querySelector('.flex-status-meta')||{}).textContent.replace(/\s+/g,' ').trim(),
+      endBtn:document.querySelectorAll('.flex-status [data-flex="end-vacation"]').length,
+      extBtn:document.querySelectorAll('.flex-status [data-flex="extend-vacation"]').length,
+      note:((document.querySelector('.flex-status-done')||{}).textContent||'').trim()};
+  });
+  ok('L1 the total follows the ended date',endedCard.total===1&&endedCard.day===1,JSON.stringify(endedCard));
+  ok('L2 the End action is gone and the card says it finished',endedCard.endBtn===0&&endedCard.extBtn===0&&endedCard.note.length>0,JSON.stringify(endedCard));
+
   // I. الإعدادات: المفتاح انتقل إليها ويحفظ القيمة
   const morning=await p.evaluate(()=>{
     HabitsApp.UI.openSettings();HabitsApp.UI.openSettingsPage('reminders',false);

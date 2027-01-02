@@ -2524,6 +2524,8 @@ html[data-theme=amoled]{--mood-clay:#E08B6A;--mood-clay-soft:rgba(224,139,106,.1
 .flex-status-meta{margin:0;font-size:12.5px;color:var(--vi-muted)}
 .flex-status-impact{margin:0;font-size:11.5px;line-height:1.6;color:var(--vi-muted)}
 .flex-status-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.flex-status-actions.single{grid-template-columns:1fr}
+.flex-status-done{margin:0;font-size:11.5px;line-height:1.6;color:var(--vi-muted)}
 .flex-act{min-height:44px;padding:10px 8px;border-radius:13px;border:1px solid var(--vi-line);background:var(--vi-sheet);color:var(--vi-ink);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 .flex-act.dark{background:var(--vi-ink);border-color:var(--vi-ink);color:var(--vi-sheet)}
 .flex-quick,.flex-periods{padding:14px;border:1px solid var(--vi-line);border-radius:18px;background:var(--vi-sheet);display:grid;gap:9px}
@@ -2560,7 +2562,8 @@ html[data-theme=amoled]{--mood-clay:#E08B6A;--mood-clay-soft:rgba(224,139,106,.1
 .flex-kind-badge{font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px}
 .flex-kind-badge.sick{background:var(--flex-sick-soft,#f9e7e1);color:var(--vi-warm-ink)}
 .flex-kind-badge.vacation{background:color-mix(in srgb,var(--vi-primary) 12%,var(--vi-sheet));color:var(--vi-primary)}
-.flex-period-dates{font-size:12px;color:var(--vi-ink)}
+.flex-period-dates{font-size:13px;color:var(--vi-ink)}
+.flex-period-dates bdi{font-weight:700;font-variant-numeric:tabular-nums}
 .flex-period-state{font-size:10.5px;color:var(--vi-muted)}
 .flex-period-row[data-state="شغالة"] .flex-period-state{color:var(--vi-warm-ink);font-weight:700}
 .flex-link{background:none;border:0;padding:4px 6px;min-height:32px;font:inherit;font-size:11.5px;font-weight:700;color:var(--vi-primary);text-decoration:underline;text-underline-offset:3px;cursor:pointer}

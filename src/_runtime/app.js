@@ -5809,7 +5809,7 @@ const UI = {
   },
   // ---- «إجازة أو مرض»: الحالة أولاً، ثم ضغطة سريعة، ثم فترة مخططة، ثم فتراتك ----
   flexIsActive(p, today = DateUtils.todayStr()) { return today >= p.effective && today <= (p.ended || p.end); },
-  flexPeriodTotal(p) { return Math.max(1, this.flexDaysCount(p.effective, p.end)); },
+  flexPeriodTotal(p) { return Math.max(1, this.flexDaysCount(p.effective, p.ended || p.end)); },
   flexPeriodDay(p, today = DateUtils.todayStr()) { return Math.max(1, Math.round((DateUtils.parse(today) - DateUtils.parse(p.effective)) / 864e5) + 1); },
   flexDaysCount(a, b) { return Math.max(0, Math.round((DateUtils.parse(b) - DateUtils.parse(a)) / 864e5) + 1); },
   flexActivePeriod() {
@@ -5858,9 +5858,10 @@ const UI = {
       <h3 class="flex-status-title">في راحة — ${p.kind === 'sick' ? 'مرض' : 'إجازة'}</h3>
       <p class="flex-status-meta">يوم <bdi>${arDigits(day)}</bdi> من <bdi>${arDigits(total)}</bdi> · لحد ${this.flexDayLabel(p.ended || p.end)}</p>
       <p class="flex-status-impact"><bdi>${arDigits(impact.saved)}</bdi> ${impact.saved === 1 ? 'سلسلة محفوظة' : 'سلاسل محفوظة'}، والتذكيرات واقفة. الأرقام الطويلة ما بتتغيّرش.</p>
-      <div class="flex-status-actions">
-        <button type="button" class="flex-act dark" data-flex="end-vacation" data-period="${escapeAttr(p.id)}">أنهِ الراحة بعد النهاردة</button>
-        ${canExtend ? `<button type="button" class="flex-act" data-flex="extend-vacation" data-period="${escapeAttr(p.id)}">مدّد يوم · لحد ${this.flexShortDay(next)}</button>` : ''}
+      <div class="flex-status-actions${p.ended ? ' single' : ''}">
+        ${p.ended
+          ? '<p class="flex-status-done">الراحة خلصت من بكرة، والنهاردة آخر يوم محايد.</p>'
+          : `<button type="button" class="flex-act dark" data-flex="end-vacation" data-period="${escapeAttr(p.id)}">أنهِ الراحة بعد النهاردة</button>${canExtend ? `<button type="button" class="flex-act" data-flex="extend-vacation" data-period="${escapeAttr(p.id)}">مدّد يوم · لحد ${this.flexShortDay(next)}</button>` : ''}`}
       </div>
     </section>`;
   },
@@ -5923,9 +5924,10 @@ const UI = {
     const scope = p.scope === 'all' ? 'الكل' : `${arDigits(n)} ${n === 1 ? 'عادة' : n === 2 ? 'عادتان' : 'عادات'}`;
     return `<div class="flex-period-row" data-period-row="${escapeAttr(p.id)}" data-state="${state}">
       <span class="flex-kind-badge ${p.kind === 'sick' ? 'sick' : 'vacation'}">${p.kind === 'sick' ? 'مرض' : 'إجازة'}</span>
-      <span class="flex-period-dates"><bdi>${arDigits(DateUtils.parse(p.start).getDate())}</bdi> – <bdi>${this.flexShortDay(end)}</bdi> · ${scope}</span>
+      <span class="flex-period-dates"><bdi>${arDigits(DateUtils.parse(p.effective).getDate())}</bdi> – <bdi>${this.flexShortDay(end)}</bdi> · ${scope}</span>
       <span class="flex-period-state">${state}</span>
-      ${active && !p.ended ? `<button type="button" class="flex-link" data-flex="edit-vacation" data-period="${escapeAttr(p.id)}">تعديل</button>` : ''}
+      ${active && !p.ended ? `<button type="button" class="flex-link" data-flex="edit-vacation" data-period="${escapeAttr(p.id)}">تعديل</button>`
+        : (!p.ended && p.start > today ? `<button type="button" class="flex-link" data-flex="end-vacation" data-period="${escapeAttr(p.id)}">إلغاء</button>` : '')}
     </div>`;
   },
   paintFlexVacation() {
