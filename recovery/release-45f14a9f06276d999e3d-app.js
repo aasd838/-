@@ -5072,6 +5072,28 @@ const UI = {
     const back = (d.getDay() + 2) % 7; // الجمعة = 5: عدد الأيام منذ آخر جمعة
     return { key: DateUtils.format(DateUtils.addDays(d, -back)), open: back <= 2 };
   },
+  // الحصيلة: كل الأرقام من weeklyInsights() نفسها، ما في حساب مكرر
+  reviewInsightHtml() {
+    const w = Analytics.weeklyInsights();
+    if (!w || !w.days.length) return '';
+    const ar = iso => String(DateUtils.formatArabic(DateUtils.parse(iso))).replace(/^[^،]*،\s*/, '');
+    const pct = w.thisPct === null ? '—' : w.thisPct + '٪';
+    const lastPct = w.lastPct === null ? '—' : w.lastPct + '٪';
+    const trend = !w.trend ? '' : (w.trend > 0 ? '+' : '−') + Math.abs(w.trend);
+    const compare = w.trend === null ? '' : `<div class="hs-compare"><bdi>${lastPct}</bdi> <span class="hs-arrow" aria-hidden="true">←</span> <bdi class="hs-now">${pct}</bdi><span class="hs-trend${w.trend > 0 ? ' up' : w.trend < 0 ? ' down' : ''}">${trend}</span></div>`;
+    const best = w.peakDay ? `<div class="hs-best">أحسن يوم: <b>${w.peakDay.label}</b></div>` : '';
+    const strip = w.days.map(d => {
+      const lvl = d.future || d.value === null ? 'none' : d.value >= 80 ? 'full' : d.value >= 40 ? 'mid' : d.value > 0 ? 'low' : 'zero';
+      const title = d.future ? `${d.label}: لسه` : d.scheduled ? `${d.label}: ${d.done} من ${d.scheduled}` : `${d.label}: ما في جدول`;
+      return `<div class="hs-day hs-${lvl}${d.isToday ? ' today' : ''}" title="${title}"><span class="hs-day-bar"></span><span class="hs-day-label">${d.label}</span></div>`;
+    }).join('');
+    return `<section class="hasila-card" id="hasilaCard" aria-label="حصيلة الأسبوع">
+      <div class="hs-range">أسبوع السبت <bdi>${ar(w.from)}</bdi> – الجمعة <bdi>${ar(w.through)}</bdi></div>
+      <div class="hs-figure"><span class="hs-pct"><bdi>${pct}</bdi></span><span class="hs-count"><bdi>${w.thisWeekDone}</bdi> من <bdi>${w.thisWeekTotal}</bdi></span></div>
+      ${compare || `<div class="hs-compare">الأسبوع اللي فات <bdi>${lastPct}</bdi></div>`}${best}
+      <div class="hs-strip" role="img" aria-label="أيام الأسبوع">${strip}</div>
+    </section>`;
+  },
   reviewCardHtml() {
     const { key, open } = this.reviewKey();
     const r = State.reviews[key];
@@ -5080,7 +5102,10 @@ const UI = {
     const qs = [['a', 'ما العادة الأسهل عليك هذا الأسبوع؟'], ['b', 'ما الذي عطّلك؟'], ['c', 'ما الذي تغيّره الأسبوع القادم؟']];
     const form = (open || r) ? qs.map(([k, q]) => `<label class="review-q">${q}<textarea class="review-input" data-rk="${k}" data-review-key="${key}" rows="2" maxlength="600">${escapeHtml((r && r[k]) || '')}</textarea></label>`).join('') : '<div class="insight-note">المراجعة تفتح الجمعة.</div>';
     const hist = past.map(k => { const x = State.reviews[k]; return `<div class="review-past"><b>${DateUtils.formatArabic(DateUtils.parse(k))}</b><div>${escapeHtml([x.a, x.b, x.c].filter(Boolean).join(' • '))}</div></div>`; }).join('');
-    return `<div class="weekly-review-form">${open || r ? `<p class="insight-note" data-review-date>أسبوع الجمعة <bdi dir="ltr">${key}</bdi></p>` : ''}${form}${this.connectedReview()}${hist ? '<div class="modal-label" style="margin-top:12px">السابقة</div>' + hist : ''}</div>`;
+    const stepTrigger = (CONNECT_OPT_IN && (open || r) && State.habits.length)
+      ? `<div class="connected-panel review-step-trigger">${this.connectedButton('open-review-actions','غيّر خطوة للأسبوع القادم')}</div>`
+      : '';
+    return `<div class="weekly-review-form">${this.reviewInsightHtml()}${form}${stepTrigger}<div id="reviewStepSlot" class="review-step-slot" hidden></div>${this.connectedCounts('review')}${this.connectedReasons('review')}${hist ? '<div class="modal-label" style="margin-top:12px">الأسابيع اللي فاتت</div>' + hist : ''}</div>`;
   },
   openWeeklyReview(opener, fromAction = false) {
     if (State.currentView!=='home') return;
@@ -5313,10 +5338,11 @@ const UI = {
     if (!CONNECT_OPT_IN || !this.reviewKey().open) return '';
     return `${this.connectedCounts('review')}${this.connectedReasons('review')}${State.habits.length?`<div class="connected-panel">${this.connectedButton('open-review-actions','غيّر خطوة للأسبوع القادم')}</div>`:''}`;
   },
-  paintConnectedReview() {
+  paintConnectedReview(target) {
+    const host = target || this.el('responseBody');
     const rows=Connect.actions().filter(a=>!a.reverted&&(a.type!=='week' || a.end>DateUtils.todayStr()));
     const titles={goal:'خفّف الهدف الكمي',mini:'اضبط المصغّرة',reminder:'عدّل التذكير',week:'جمّد أسبوعاً'};
-    this.el('responseBody').innerHTML=`<div class="connected-panel p4-review-fields">
+    host.innerHTML=`<div class="connected-panel p4-review-fields">
       <label>العادة<select id="p4ReviewHabit" class="text-input">${State.habits.map(h=>`<option value="${escapeAttr(h.id)}">${escapeHtml(h.name)}</option>`).join('')}</select></label>
       <label>التغيير<select id="p4ReviewType" class="text-input">${Object.entries(titles).map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label>
       <label id="p4ValueLabel">الهدف الجديد<input id="p4ReviewValue" class="text-input" type="number" min="0" step="any"></label>
@@ -5335,14 +5361,17 @@ const UI = {
   onConnected(btn) {
     const action=btn.dataset.p4;
     if (['preview-review','cancel-review','commit-review','undo-review'].includes(action) &&
-        (State.currentView!=='home' || this._response?.kind!=='connected-review' || !this.el('responseBody').contains(btn))) return;
+        (State.currentView!=='home' || !['connected-review','weekly-review'].includes(this._response?.kind) || !this.el('responseBody').contains(btn))) return;
     switch(action) {
       case 'mood-order': {
         if (Connect.setMoodOrder(!Connect.moodOrder())) {this.renderFocusView();this.el('otherView').querySelector('[data-p4="mood-order"]')?.focus();}return;
       }
       case 'open-review-actions': {
         if (State.currentView!=='home' || this._response?.kind!=='weekly-review' || !this.reviewKey().open || !this.el('responseBody').contains(btn)) return;
-        this._response={kind:'connected-review'};this.el('responseTitle').textContent='غيّر عادة واحدة';this.el('responseOverlay').classList.add('active');this.paintConnectedReview();this.el('responseClose').focus();return;
+        this.paintConnectedReview(this.el('reviewStepSlot'));
+        const slot=this.el('reviewStepSlot');
+        if (slot) { slot.hidden=false; slot.scrollIntoView({block:'nearest'}); slot.querySelector('select, input, button')?.focus(); }
+        return;
       }
       case 'preview-review': {
         const h=Habits.getById(this.el('p4ReviewHabit').value), t=this.el('p4ReviewType').value;
@@ -5352,10 +5381,10 @@ const UI = {
       case 'cancel-review': this._p4Preview=null;this.el('p4Preview').textContent='أُلغيت المعاينة. لم يتغيّر شيء.';this.focusReviewPreview();return;
       case 'commit-review': {
         if (!Connect.commit(this._p4Preview)) {this.el('p4Preview').textContent='لم يُحفظ. أعد المعاينة وتأكد أن المراجعة مفتوحة.';this.focusReviewPreview();return;}
-        Notifications.scheduleAll();this.render();this.paintConnectedReview();this.el('p4Preview').textContent='حُفظ التغيير للعادة المحددة فقط.';this.focusReviewPreview();return;
+        Notifications.scheduleAll();this.render();this.paintConnectedReview(this.el('reviewStepSlot'));const pv=this.el('p4Preview');if(pv)pv.textContent='حُفظ التغيير للعادة المحددة فقط.';this.focusReviewPreview();return;
       }
       case 'undo-review': {
-        if (Connect.undo(btn.dataset.reviewId)) {Notifications.scheduleAll();this.render();this.paintConnectedReview();this.el('p4Preview').textContent='تم التراجع مع حفظ الأيام السابقة.';this.focusReviewPreview();}return;
+        if (Connect.undo(btn.dataset.reviewId)) {Notifications.scheduleAll();this.render();this.paintConnectedReview(this.el('reviewStepSlot'));const pv2=this.el('p4Preview');if(pv2)pv2.textContent='تم التراجع مع حفظ الأيام السابقة.';this.focusReviewPreview();}return;
       }
       case 'edit-slip': {
         const h=Habits.getById(btn.dataset.habitId);if (!h || !Rescue.events(h).some(e=>e.id===btn.dataset.eventId)) return;
